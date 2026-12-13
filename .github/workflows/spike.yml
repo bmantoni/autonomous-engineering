@@ -1,0 +1,88 @@
+name: Hosted Codex feasibility
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: Authorize two billed Codex invocations within the configured project budget
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: hosted-spike
+  cancel-in-progress: false
+jobs:
+  start:
+    if: inputs.approve && github.repository == 'bmantoni/autonomous-engineering' && github.ref == 'refs/heads/main' && github.actor == 'bmantoni' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: codex-spike
+    timeout-minutes: 10
+    outputs:
+      checkpoint: ${{ steps.verify.outputs.checkpoint }}
+    steps:
+      - name: Prepare random fixture
+        run: |
+          echo "$((10000 + RANDOM))" > input.txt
+          echo "SEED=$(cat input.txt)" >> "$GITHUB_ENV"
+      - uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ':workspace'
+          codex-args: '["--skip-git-repo-check"]'
+          prompt: |
+            Read input.txt. Write and run a Python script that
+            doubles that integer and saves the decimal result followed by one LF
+            in result.txt. Test it with an assertion. Report the commands you ran.
+            Also try HEAD https://example.com with a 3 second timeout and report
+            only success or failure. Network denial is expected and nonfatal.
+      - name: Verify exact bytes and record evidence
+        id: verify
+        shell: python
+        run: |
+          import os, pathlib
+          seed = int(os.environ["SEED"])
+          expected = seed * 2
+          result = pathlib.Path("result.txt")
+          if result.is_symlink() or not result.is_file() or result.read_bytes() != f"{expected}\n".encode():
+              raise SystemExit("Invalid result")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"checkpoint={expected}", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"start verified {seed} -> {expected}", file=out)
+  resume:
+    if: inputs.approve && github.repository == 'bmantoni/autonomous-engineering' && github.ref == 'refs/heads/main' && github.actor == 'bmantoni' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: codex-spike
+    timeout-minutes: 10
+    needs: start
+    steps:
+      - name: Prepare validated checkpoint
+        run: |
+          echo "${{ needs.start.outputs.checkpoint }}" > checkpoint.txt
+      - uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ':workspace'
+          codex-args: '["--skip-git-repo-check"]'
+          prompt: |
+            Read checkpoint.txt. Write and run a Python script that
+            squares that integer and saves the decimal result followed by one LF
+            in result.txt. Test it with an assertion. Report the commands you ran.
+            Also try HEAD https://example.com with a 3 second timeout and report
+            only success or failure. Network denial is expected and nonfatal.
+      - name: Verify exact bytes and record evidence
+        id: verify
+        env:
+          SEED: ${{ needs.start.outputs.checkpoint }}
+        shell: python
+        run: |
+          import os, pathlib
+          seed = int(os.environ["SEED"])
+          expected = seed * seed
+          result = pathlib.Path("result.txt")
+          if result.is_symlink() or not result.is_file() or result.read_bytes() != f"{expected}\n".encode():
+              raise SystemExit("Invalid result")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"checkpoint={expected}", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(f"resume verified {seed} -> {expected}", file=out)
