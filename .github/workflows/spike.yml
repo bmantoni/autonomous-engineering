@@ -28,7 +28,6 @@ jobs:
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           permission-profile: ':workspace'
-          codex-args: '["--skip-git-repo-check"]'
           prompt: |
             Read input.txt. Write and run a Python script that
             doubles that integer and saves the decimal result followed by one LF
@@ -63,7 +62,6 @@ jobs:
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           permission-profile: ':workspace'
-          codex-args: '["--skip-git-repo-check"]'
           prompt: |
             Read checkpoint.txt. Write and run a Python script that
             squares that integer and saves the decimal result followed by one LF
