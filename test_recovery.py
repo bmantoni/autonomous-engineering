@@ -20,7 +20,8 @@ class RecoveryTest(unittest.TestCase):
                             user=dict(login=r.OWNER, type="User"), body="multiply it by itself",
                             updated_at="a", created_at="a")
         self.pr = dict(state="open", base=dict(ref="main"),
-                       head=dict(ref=r.BRANCH, repo=dict(full_name=r.REPO)))
+                       head=dict(ref=r.BRANCH, sha="head", repo=dict(full_name=r.REPO)))
+        self.signed = True
         self.posts = []
         self.run_id = 0
         mock = patch.object(r, "api", self.api)
@@ -34,7 +35,12 @@ class RecoveryTest(unittest.TestCase):
         if path == "issues/6/comments":
             self.posts.append(data["body"])
             return {"id": 10 * len(self.posts)}
-        if path == "issues/comments/15":
+        if path == "commits/head":
+            run = r.parse(self.body)["run"]
+            return dict(author=dict(login="github-actions[bot]"),
+                        commit=dict(verification=dict(verified=self.signed),
+                                    message=f"Checkpoint #5: {r.WAIT} (run {run})"))
+        if path == f"issues/comments/{self.comment['id']}":
             return self.comment
         if method == "PUT":
             self.assertEqual(data["sha"], "sha")
@@ -116,3 +122,64 @@ class RecoveryTest(unittest.TestCase):
     def test_changed_input(self):
         with self.assertRaises(ValueError):
             r.parse(self.body.replace("37872", "1"))
+
+    def arm(self, approve="true"):
+        self.step("capture")
+        self.step("claim")
+        self.step("finish")
+        self.output.unlink()
+        self.step("arm", APPROVED=approve, GITHUB_EVENT_NAME="workflow_dispatch")
+        self.comment.update(id=35, body="twice that please")
+
+    def test_auto_once(self):
+        self.arm()
+        self.step("capture")
+        self.assertIn("claimed=35", self.output.read_text())
+        self.step("finish", COMMENT_ID="35", ANSWER='{"choice":"double"}')
+        self.output.unlink()
+        self.step("capture")
+        self.comment.update(id=36)
+        self.step("capture")
+        self.assertFalse(self.output.exists())
+        self.assertEqual(r.parse(self.body)["processed"], [15, 35])
+
+    def test_auto_clarification_is_unfunded(self):
+        self.arm()
+        self.step("capture")
+        self.step("finish", COMMENT_ID="35", ANSWER='{"choice":"clarify"}')
+        self.output.unlink()
+        self.comment.update(id=55)
+        self.step("capture")
+        self.assertEqual(r.parse(self.body)["status"], "PENDING_APPROVAL")
+        self.assertFalse(self.output.exists())
+
+    def test_no_approval(self):
+        with self.assertRaises(ValueError):
+            self.arm("false")
+
+    def test_expiry(self):
+        self.arm()
+        with patch("recovery.time.time", return_value=r.parse(self.body)["approval"]["expires"]):
+            self.step("capture")
+        self.assertFalse(self.output.exists())
+        self.assertEqual(r.parse(self.body)["status"], "PENDING_APPROVAL")
+
+    def test_disarm(self):
+        self.arm()
+        self.step("disarm")
+        self.step("capture")
+        self.assertFalse(self.output.exists())
+
+    def test_unsigned(self):
+        self.arm()
+        self.signed = False
+        with self.assertRaises(ValueError):
+            self.step("capture")
+        self.assertFalse(self.output.exists())
+
+    def test_unauthorized_does_not_consume(self):
+        self.arm()
+        self.comment["user"]["login"] = "other"
+        self.step("capture")
+        self.assertIn("approval", r.parse(self.body))
+        self.assertFalse(self.output.exists())

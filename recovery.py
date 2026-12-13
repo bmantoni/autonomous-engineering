@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 
 REPO = "bmantoni/autonomous-engineering"
@@ -70,8 +71,10 @@ def post(message):
 def main():
     mode = os.environ["MODE"]
     run = int(os.environ["GITHUB_RUN_ID"])
-    check_pr(api(f"pulls/{PR}"))
-    file = api("contents/TASK.md?ref=" + BRANCH)
+    pr = api(f"pulls/{PR}")
+    check_pr(pr)
+    head = pr["head"]["sha"]
+    file = api("contents/TASK.md?ref=" + head)
     body = base64.b64decode(file["content"]).decode("utf-8-sig")
 
     def save():
@@ -92,6 +95,26 @@ def main():
     if mode == "inspect":
         print("Recovered", s["status"], "from run", int(s["run"]))
         return
+    if mode == "arm":
+        if (os.environ.get("APPROVED") != "true" or s["status"] != "VERIFIED"
+                or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"):
+            raise ValueError("Requires explicit one-use approval after verification")
+        expires = int(time.time()) + 86400
+        qid = post(f"{QUESTION}\n\nThe next eligible owner comment within 24 hours "
+                   "will automatically use one approved Codex invocation. "
+                   "Please post only your answer. Edits are ignored.")
+        for key in ("result", "reply", "digest"):
+            s.pop(key, None)
+        s.update(status=WAIT, question_id=qid, approval=dict(run=run, expires=expires),
+                 next="Await one owner reply. Automatic approval expires after 24 hours.")
+        save()
+        return
+    if mode == "disarm":
+        if s["status"] != WAIT or not s.pop("approval", None):
+            raise ValueError("No unused automatic approval")
+        s.update(status="VERIFIED", next="Automatic approval canceled. Review prior history.")
+        save()
+        return
     if mode == "capture":
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
         if event["issue"]["number"] != PR or not event["issue"].get("pull_request"):
@@ -99,12 +122,26 @@ def main():
         c = event["comment"]
         if not eligible(c, s):
             return
+        approval = s.pop("approval", None)
         s.update(status="PENDING_APPROVAL", reply=c["id"],
                  digest=hashlib.sha256(c["body"].encode()).hexdigest(),
                  next="Approve interpretation of this comment ID by manual dispatch.")
-        save()
-        return
-    cid = int(os.environ["COMMENT_ID"])
+        if not approval or time.time() >= approval["expires"]:
+            save()
+            return
+        # Never let a task-branch edit grant a paid invocation.
+        commit = api(f"commits/{head}")
+        expected = f"Checkpoint #5: {WAIT} (run {approval['run']})"
+        if ((commit.get("author") or {}).get("login") != "github-actions[bot]"
+                or not commit["commit"]["verification"]["verified"]
+                or commit["commit"]["message"].strip() != expected
+                or approval["run"] != s["run"]):
+            raise ValueError("Untrusted approval checkpoint")
+        cid = c["id"]
+        mode = "claim"
+    else:
+        approval = None
+        cid = int(os.environ["COMMENT_ID"])
     if mode == "claim":
         if s["status"] != "PENDING_APPROVAL" or s["reply"] != cid:
             raise ValueError("Stale or duplicate approval")
@@ -112,10 +149,16 @@ def main():
         if (c["id"] != cid or not eligible(c, dict(s, status=WAIT))
                 or hashlib.sha256(c["body"].encode()).hexdigest() != s["digest"]):
             raise ValueError("Reply changed or unauthorized")
+        if approval:
+            if time.time() >= approval["expires"]:
+                save()
+                return
+            s["consumed_approval"] = approval["run"]
         s["processed"].append(cid)
         s.update(status="IN_PROGRESS", next="Verify model classification. Review failed runs manually.")
         save()
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+            print(f"claimed={cid}", file=out)
             print("payload=" + json.dumps(dict(question=QUESTION, reply=c["body"])), file=out)
         return
     if mode != "finish" or (s["status"], s["run"], s["reply"]) != ("IN_PROGRESS", run, cid):

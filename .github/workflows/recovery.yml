@@ -6,14 +6,14 @@ on:
     inputs:
       operation:
         type: choice
-        options: [inspect, start, interpret]
+        options: [inspect, start, interpret, arm, disarm]
         required: true
-        description: Start posts a question. Interpret uses one paid Codex invocation.
+        description: Arm posts a fresh question. Disarm cancels unused approval.
       comment_id:
         type: string
         description: Exact captured owner comment ID for interpretation
       approve:
-        description: Authorize one billed invocation for this reply within the key limit
+        description: Authorize one billed invocation within the key limit (interpret this ID or arm the next eligible reply for 24 hours)
         type: boolean
         default: false
 permissions: {}
@@ -31,7 +31,9 @@ jobs:
       ((github.event_name == 'issue_comment' && github.event.issue.number == 6 &&
       github.event.issue.pull_request && github.event.comment.user.login == 'bmantoni') ||
       (github.event_name == 'workflow_dispatch' &&
-      (inputs.operation != 'interpret' || (inputs.approve && inputs.comment_id != ''))))
+      (contains(fromJSON('["inspect","start","disarm"]'), inputs.operation) ||
+      (inputs.approve && (inputs.operation == 'arm' ||
+      (inputs.operation == 'interpret' && inputs.comment_id != ''))))))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -39,6 +41,7 @@ jobs:
       pull-requests: write
     outputs:
       payload: ${{ steps.control.outputs.payload }}
+      claimed: ${{ steps.control.outputs.claimed }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -47,10 +50,17 @@ jobs:
         id: control
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED: ${{ inputs.approve }}
           MODE: ${{ github.event_name == 'issue_comment' && 'capture' || inputs.operation == 'interpret' && 'claim' || inputs.operation }}
   classify:
     needs: controller
-    if: github.event_name == 'workflow_dispatch' && inputs.approve && inputs.operation == 'interpret' && needs.controller.outputs.payload != ''
+    if: >-
+      github.run_attempt == 1 && needs.controller.outputs.payload != '' &&
+      needs.controller.outputs.claimed != '' &&
+      ((github.event_name == 'issue_comment' && github.event.action == 'created' &&
+      github.event.comment.id == needs.controller.outputs.claimed) ||
+      (github.event_name == 'workflow_dispatch' && inputs.approve &&
+      inputs.operation == 'interpret' && inputs.comment_id == needs.controller.outputs.claimed))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: codex-spike
@@ -85,5 +95,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: finish
+          COMMENT_ID: ${{ needs.controller.outputs.claimed }}
           OUTCOME: ${{ needs.classify.result }}
           ANSWER: ${{ needs.classify.outputs.answer }}
