@@ -2,7 +2,7 @@
 
 Tracking [framework issue 1](https://github.com/bmantoni/autonomous-engineering/issues/1) for [visualizer issue 24](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/24).
 
-**WAITING_FOR_INPUT** · [Draft PR #2](https://github.com/bmantoni/autonomous-engineering/pull/2). Next action: owner review for merge and environment setup. What spending limit applies to the two calls?
+**BLOCKED** · [Run 1](https://github.com/bmantoni/autonomous-engineering/actions/runs/49179484081) failed before model execution. The pinned action already supplies --skip-git-repo-check. Removed duplicate from both jobs and added regression checks. Next action: repeat the approved experiment.
 
 | Milestone | State | Evidence |
 | --- | --- | --- |
@@ -12,3 +12,4 @@ Tracking [framework issue 1](https://github.com/bmantoni/autonomous-engineering/
 | Modal CLI deployment | Blocked | Separate approval and budget required |
 
 Decision: use a synthetic task before any rendering. No comments processed. No credentials required for local tests.
+

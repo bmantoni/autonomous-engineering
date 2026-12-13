@@ -11,6 +11,8 @@ with tempfile.TemporaryDirectory() as directory, chdir(directory):
 
     seed = 12345
     for name, expected in [("start", 24690), ("resume", 609596100)]:
+        # The pinned action supplies this flag automatically.
+        assert "--skip-git-repo-check" not in jobs[name]["steps"][1]["with"].get("codex-args", "")
         check = jobs[name]["steps"][-1]["run"]
         with patch.dict(os.environ, SEED=str(seed), GITHUB_OUTPUT="output", GITHUB_STEP_SUMMARY="summary"):
             for invalid in [b"", b"0\n", f"{expected}\nextra".encode()]:
