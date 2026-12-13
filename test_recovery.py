@@ -116,4 +116,3 @@ class RecoveryTest(unittest.TestCase):
     def test_changed_input(self):
         with self.assertRaises(ValueError):
             r.parse(self.body.replace("37872", "1"))
-
