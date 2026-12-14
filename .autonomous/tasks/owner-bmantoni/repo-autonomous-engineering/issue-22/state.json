@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "d6820d0726abdccf1ba15b8ab15c36613fb51dd2335228895a8956ef4439169c",
+  "checksum": "9ad835df15ae3f83bc48e83fc4de13edcebb2bb26dc9557848736176471039d8",
   "events": [
     {
       "at": "2026-12-14T00:52:52.494284+00:00",
@@ -23,6 +23,53 @@
         "pr": 24
       },
       "next": "Plan milestones against the criteria."
+    },
+    {
+      "at": "2026-12-14T01:06:20.973119+00:00",
+      "action": "plan",
+      "data": {
+        "title": "Format elapsed seconds",
+        "criterion": 1
+      },
+      "next": "Implement formatter"
+    },
+    {
+      "at": "2026-12-14T01:06:20.985402+00:00",
+      "action": "begin",
+      "data": {
+        "milestone": 1
+      },
+      "next": "Run independent checks"
+    },
+    {
+      "at": "2026-12-14T01:06:20.995012+00:00",
+      "action": "implement",
+      "data": {
+        "evidence": "autonomous/elapsed.py SHA256 e96b66ed787c36f5483ba0a6acecea4167863b28d7dac5005fb3b1d398ea3fb2"
+      },
+      "next": "Check behavior"
+    },
+    {
+      "at": "2026-12-14T01:06:20.996939+00:00",
+      "action": "test",
+      "data": {
+        "evidence": "20 cases passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49189286561"
+      },
+      "next": "Compare results"
+    },
+    {
+      "at": "2026-12-14T01:06:20.999060+00:00",
+      "action": "verify",
+      "data": {
+        "evidence": "Controller matched all expected results. https://github.com/bmantoni/autonomous-engineering/actions/runs/49189286561"
+      },
+      "next": "Prepare review"
+    },
+    {
+      "at": "2026-12-14T01:06:21.000903+00:00",
+      "action": "review",
+      "data": {},
+      "next": "Owner review required. No automatic merge."
     }
   ],
   "state": {
@@ -34,16 +81,36 @@
     "criteria": [
       "Format nonnegative integer seconds as H:MM:SS and reject invalid inputs as specified, passing all independent elapsed-time checks."
     ],
-    "status": "PLANNING",
-    "milestones": [],
+    "status": "READY_FOR_REVIEW",
+    "milestones": [
+      {
+        "title": "Format elapsed seconds",
+        "criterion": 1,
+        "status": "VERIFIED",
+        "evidence": [
+          {
+            "action": "implement",
+            "detail": "autonomous/elapsed.py SHA256 e96b66ed787c36f5483ba0a6acecea4167863b28d7dac5005fb3b1d398ea3fb2"
+          },
+          {
+            "action": "test",
+            "detail": "20 cases passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49189286561"
+          },
+          {
+            "action": "verify",
+            "detail": "Controller matched all expected results. https://github.com/bmantoni/autonomous-engineering/actions/runs/49189286561"
+          }
+        ]
+      }
+    ],
     "decisions": [],
     "processed": [],
     "pending": null,
     "suspended": null,
     "active": null,
-    "revision": 2,
-    "activity": "attach_pr",
-    "updated": "2026-12-14T00:52:56.654500+00:00",
-    "next": "Plan milestones against the criteria."
+    "revision": 8,
+    "activity": "review",
+    "updated": "2026-12-14T01:06:21.000903+00:00",
+    "next": "Owner review required. No automatic merge."
   }
 }
