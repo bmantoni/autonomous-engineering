@@ -1,6 +1,9 @@
 name: Execute one milestone
 on:
   workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: true
     inputs:
       slot:
         required: true
@@ -9,7 +12,22 @@ permissions: {}
 env:
   SLOT: ${{ inputs.slot }}
 jobs:
+  credential:
+    if: >-
+      github.repository == 'bmantoni/autonomous-engineering' && github.ref == 'refs/heads/main' &&
+      github.actor == 'bmantoni' && github.triggering_actor == 'bmantoni' &&
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: codex-spike
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Verify key availability without invoking Codex
+        env:
+          KEY_PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: test "$KEY_PRESENT" = true
   claim:
+    needs: credential
     if: >-
       github.repository == 'bmantoni/autonomous-engineering' && github.ref == 'refs/heads/main' &&
       github.actor == 'bmantoni' && github.triggering_actor == 'bmantoni' &&
