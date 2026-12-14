@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "756e05192d40114b6efd96342f6cde9093b1512b16ccdf43178fd70745651f17",
+  "checksum": "2d047987969cd169c6c2dfd4e7e9edf796f31f5bb63183fe596c0d070a220b7d",
   "events": [
     {
       "at": "2026-12-14T08:54:43.853775+00:00",
@@ -71,6 +71,47 @@
         "digest": "29a34823fe430016279254684e1046d1a3ea37e40178a84a699e29f5ebc5fad4"
       },
       "next": "Run 49250429506 reserved a call. Never retry automatically."
+    },
+    {
+      "at": "2026-12-14T09:05:53.150199+00:00",
+      "action": "resolve",
+      "data": {
+        "run": 49250429506,
+        "now": 1797239153,
+        "decision": "markdown",
+        "feedback": "include"
+      },
+      "next": "Apply the choice or await clarification."
+    },
+    {
+      "at": "2026-12-14T09:05:53.152954+00:00",
+      "action": "implement",
+      "data": {
+        "evidence": "Prepared review.md from the owner choice."
+      },
+      "next": "Validate the brief."
+    },
+    {
+      "at": "2026-12-14T09:05:53.154726+00:00",
+      "action": "test",
+      "data": {
+        "evidence": "Format and link checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49250429506"
+      },
+      "next": "Check output digest."
+    },
+    {
+      "at": "2026-12-14T09:05:53.156512+00:00",
+      "action": "verify",
+      "data": {
+        "evidence": "review.md SHA256 40a8136e32377ef135a25f7ad3e64ce2a03f0325d0e646b28e91635b0afeed9b"
+      },
+      "next": "Prepare review."
+    },
+    {
+      "at": "2026-12-14T09:05:53.158008+00:00",
+      "action": "review",
+      "data": {},
+      "next": "Owner review required."
     }
   ],
   "state": {
@@ -82,26 +123,45 @@
     "criteria": [
       "Generate one review brief reflecting the owner's format choice and link preference, verify the output, and publish the evidence to the draft PR."
     ],
-    "status": "WAITING_FOR_INPUT",
+    "status": "READY_FOR_REVIEW",
     "milestones": [
       {
         "title": "Generate review brief",
         "criterion": 1,
-        "status": "PLANNED",
-        "evidence": []
+        "status": "VERIFIED",
+        "evidence": [
+          {
+            "action": "implement",
+            "detail": "Prepared review.md from the owner choice."
+          },
+          {
+            "action": "test",
+            "detail": "Format and link checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49250429506"
+          },
+          {
+            "action": "verify",
+            "detail": "review.md SHA256 40a8136e32377ef135a25f7ad3e64ce2a03f0325d0e646b28e91635b0afeed9b"
+          }
+        ]
       }
     ],
-    "decisions": [],
+    "decisions": [
+      {
+        "comment": 7693204725,
+        "question": "Would you like the review brief as a Markdown checklist or a JSON handoff?",
+        "decision": "markdown"
+      }
+    ],
     "processed": [
       7693204725
     ],
-    "pending": "Would you like the review brief as a Markdown checklist or a JSON handoff?",
-    "suspended": "IMPLEMENTING",
-    "active": 1,
-    "revision": 7,
-    "activity": "reserve",
-    "updated": "2026-12-14T09:05:13.825016+00:00",
-    "next": "Run 49250429506 reserved a call. Never retry automatically.",
+    "pending": null,
+    "suspended": null,
+    "active": null,
+    "revision": 12,
+    "activity": "review",
+    "updated": "2026-12-14T09:05:53.158008+00:00",
+    "next": "Owner review required.",
     "budget": {
       "limit": 3,
       "start": 1797238861,
@@ -111,13 +171,13 @@
       "runs": [
         49250429506
       ],
-      "claim": {
-        "run": 49250429506,
-        "now": 1797239113,
-        "comment": 7693204725,
-        "digest": "29a34823fe430016279254684e1046d1a3ea37e40178a84a699e29f5ebc5fad4"
-      }
+      "claim": null
     },
-    "feedback": []
+    "feedback": [
+      {
+        "comment": 7693204725,
+        "decision": "include"
+      }
+    ]
   }
 }
