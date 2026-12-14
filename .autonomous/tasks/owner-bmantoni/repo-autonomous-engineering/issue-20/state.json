@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "checksum": "ff3603b0da09ebacb625e1dec66151e85897bdea70bf8280a714624100a64311",
+  "events": [
+    {
+      "at": "2026-12-14T00:38:21.924737+00:00",
+      "action": "create",
+      "data": {
+        "repository": "bmantoni/autonomous-engineering",
+        "issue": 20,
+        "branch": "task/issue-20",
+        "requirements": "Intake smoke test · Create one recoverable draft PR\n\nLive validation of #11. Intake only. Keep the generated PR in draft. No implementation worker, inference or deployment.\n\n## Acceptance criteria\n- [ ] Create one task branch and one draft PR linked to a readable progress tracker.\n- [ ] Preserve all criteria and attach the PR number in a revision 2 PLANNING checkpoint.\n- [ ] Repeat intake without changing the branch commit or creating another PR.",
+        "criteria": [
+          "Create one task branch and one draft PR linked to a readable progress tracker.",
+          "Preserve all criteria and attach the PR number in a revision 2 PLANNING checkpoint.",
+          "Repeat intake without changing the branch commit or creating another PR."
+        ]
+      },
+      "next": "Open a draft PR and attach its number."
+    }
+  ],
+  "state": {
+    "repository": "bmantoni/autonomous-engineering",
+    "issue": 20,
+    "requirements": "Intake smoke test · Create one recoverable draft PR\n\nLive validation of #11. Intake only. Keep the generated PR in draft. No implementation worker, inference or deployment.\n\n## Acceptance criteria\n- [ ] Create one task branch and one draft PR linked to a readable progress tracker.\n- [ ] Preserve all criteria and attach the PR number in a revision 2 PLANNING checkpoint.\n- [ ] Repeat intake without changing the branch commit or creating another PR.",
+    "branch": "task/issue-20",
+    "pr": null,
+    "criteria": [
+      "Create one task branch and one draft PR linked to a readable progress tracker.",
+      "Preserve all criteria and attach the PR number in a revision 2 PLANNING checkpoint.",
+      "Repeat intake without changing the branch commit or creating another PR."
+    ],
+    "status": "PLANNING",
+    "milestones": [],
+    "decisions": [],
+    "processed": [],
+    "pending": null,
+    "suspended": null,
+    "active": null,
+    "revision": 1,
+    "activity": "create",
+    "updated": "2026-12-14T00:38:21.924737+00:00",
+    "next": "Open a draft PR and attach its number."
+  }
+}
