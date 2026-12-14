@@ -1,12 +1,12 @@
 # bmantoni/autonomous-engineering #25
 
-**PLANNING** · Revision 1 · 2026-12-14T01:16:04.276095+00:00
+**PLANNING** · Revision 2 · 2026-12-14T01:16:07.854612+00:00
 
-Branch task/issue-25 · PR pending
+Branch task/issue-25 · PR 26
 
-Latest activity — create
+Latest activity — attach_pr
 
-Next — Open a draft PR and attach its number.
+Next — Plan milestones against the criteria.
 
 ## Original request
 
