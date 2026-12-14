@@ -123,6 +123,15 @@ assert c.claim(t, 2, 72)
         self.assertFalse(c.claim(self.reopen(), 2, 71))
         self.assertIn("runs/71", state["pending"])
 
+    def test_only_known_unbilled_checkpoint_can_resume(self):
+        c.claim(self.task, 1, 49193412599)
+        c.finish(self.task, 1, 49193412599, None)
+        self.assertFalse(c.claim(self.task, 1, 72, "unrelated"))
+        self.assertTrue(c.claim(self.task, 1, 72, c.UNBILLED_HEAD))
+        self.assertFalse(c.claim(self.task, 1, 73, "claimed"))
+        c.finish(self.task, 1, 72, COUNTS)
+        self.assertTrue(c.claim(self.task, 2, 72))
+
     def test_second_failure_preserves_first(self):
         self.first()
         c.claim(self.task, 2, 71)

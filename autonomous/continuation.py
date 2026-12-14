@@ -15,6 +15,8 @@ from .worker import REPO, candidate, isolated
 ISSUE, PR = 25, 26
 BRANCH = "task/issue-25"
 BASE = "1487a87b8e5b6de596e419d9e794c7b060da1364"
+# This specific run stopped before model execution (run_codex was skipped).
+UNBILLED_HEAD = "c9e0143437268f6bd89a694b49093c164b9fb0a8"
 PLAN = {
     1: ("autonomous/counts.py", "milestone_counts", ("statuses",)),
     2: ("autonomous/progress.py", "progress_label", ("verified", "total")),
@@ -59,9 +61,16 @@ def decode(slot, env):
                      parameters=parameters)
 
 
-def claim(task, slot, run):
+def claim(task, slot, run, head=None):
     require(slot in PLAN, "Milestone budget exhausted")
     state = task.load()
+    if head == UNBILLED_HEAD and slot == 1:
+        require(state["status"] == "BLOCKED" and state["active"] == 1 and
+                state["revision"] == 6 and state["pending"].endswith("/49193412599"),
+                "Unexpected recovery checkpoint")
+        task.apply(6, "resume", reason="Run 49193412599 skipped Codex. Key forwarding repaired.",
+                   next_action=f"Run {run} claimed milestone 1. Inspect before retrying.")
+        return True
     if state["status"] == "PLANNING":
         require(slot == 1 and state["revision"] == 2 and len(state["criteria"]) == 2,
                 "Expected a two-criterion intake")
@@ -170,7 +179,7 @@ def main(mode):
         root = Path(tmp)
         task, head = load_task(api, root)
         if mode == "claim":
-            if not claim(task, slot, run):
+            if not claim(task, slot, run, head):
                 print("No eligible milestone", slot, task.load()["status"])
                 return
             sha = save(api, root, task, head, slot, run)
