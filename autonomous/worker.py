@@ -33,13 +33,13 @@ def expected(value):
     return f"{value // 3600}:{value // 60 % 60:02}:{value % 60:02}"
 
 
-def candidate(payload, report):
+def candidate(payload, report, *, target=TARGET, function="format_elapsed", parameters=("seconds",)):
     require(len(payload) <= 24000 and len(report) <= 4096, "Oversized worker output")
     change = json.loads(base64.b64decode(payload, validate=True))
     fields(change, "path", "source")
     result = json.loads(report)
     fields(result, "file", "summary", "test_command", "status")
-    require(result["file"] == change["path"] == TARGET, "Unexpected path")
+    require(result["file"] == change["path"] == target, "Unexpected path")
     require(result["status"] == "tested", "Worker reported a blocker")
     text(result["summary"])
     text(result["test_command"])
@@ -47,13 +47,13 @@ def candidate(payload, report):
     require(len(source.encode()) <= 8192 and "\0" not in source, "Invalid source")
     tree = ast.parse(source)
     functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
-    require(len(functions) == 1 and functions[0].name == "format_elapsed"
+    require(len(functions) == 1 and functions[0].name == function
             and not functions[0].decorator_list, "Expected one plain formatter")
     fn = functions[0]
     args = fn.args
-    require(len(args.args) == 1 and args.args[0].arg == "seconds"
+    require(tuple(a.arg for a in args.args) == parameters
             and not (args.defaults or args.vararg or args.kwarg or args.kwonlyargs
-                     or args.posonlyargs or args.args[0].annotation or fn.returns
+                     or args.posonlyargs or any(a.annotation for a in args.args) or fn.returns
                      or getattr(fn, "type_params", None)), "Unexpected signature")
     for node in tree.body:
         require(node is functions[0] or (isinstance(node, ast.Expr)
@@ -83,14 +83,18 @@ print(json.dumps(answers))
 """
 
 
-def check(source):
+def isolated(harness, inputs):
     cmd = ["docker", "run", "--rm", "-i", "--network=none", "--read-only",
            "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=65534:65534",
            "--pids-limit=32", "--memory=128m", "--cpus=1", IMAGE,
-           "python", "-I", "-S", "-B", "-c", HARNESS]
-    result = subprocess.run(cmd, input=json.dumps([source, CHECKS]), text=True,
+           "python", "-I", "-S", "-B", "-c", harness]
+    result = subprocess.run(cmd, input=json.dumps(inputs), text=True,
                             capture_output=True, timeout=90, check=True)
-    verify_answers(result.stdout)
+    return result.stdout
+
+
+def check(source):
+    verify_answers(isolated(HARNESS, [source, CHECKS]))
 
 
 def verify_answers(raw):
