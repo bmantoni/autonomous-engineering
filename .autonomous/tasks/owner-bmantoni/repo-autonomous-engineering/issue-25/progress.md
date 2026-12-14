@@ -1,12 +1,14 @@
 # bmantoni/autonomous-engineering #25
 
-**IMPLEMENTING** · Revision 5 · 2026-12-14T01:42:14.282744+00:00
+**BLOCKED** · Revision 6 · 2026-12-14T01:42:51.665315+00:00
 
 Branch task/issue-25 · PR 26
 
-Latest activity — begin
+Latest activity — block
 
-Next — Run 49193412599 claimed milestone 1. Inspect before retrying.
+Next — Review failed job. No automatic retry.
+
+Attention — Milestone 1 failed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49193412599
 
 ## Original request
 

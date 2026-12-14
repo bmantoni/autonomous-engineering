@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "52afe776fd7147b3e82c243022cb5a1b944ca1277ed25e120194aa6a8dbb88fc",
+  "checksum": "015c524ff898bf838d3570bf22ab8a965d557d685e2d038f1021e71e9626ad37",
   "events": [
     {
       "at": "2026-12-14T01:16:04.276095+00:00",
@@ -50,6 +50,14 @@
         "milestone": 1
       },
       "next": "Run 49193412599 claimed milestone 1. Inspect before retrying."
+    },
+    {
+      "at": "2026-12-14T01:42:51.665315+00:00",
+      "action": "block",
+      "data": {
+        "reason": "Milestone 1 failed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49193412599"
+      },
+      "next": "Review failed job. No automatic retry."
     }
   ],
   "state": {
@@ -62,7 +70,7 @@
       "Add autonomous/counts.py with milestone_counts(statuses) returning the tuple (verified, total). Only exact VERIFIED counts as verified. An empty list returns (0, 0).",
       "Add autonomous/progress.py with progress_label(verified, total) returning \"2/3 verified (66%)\" for 2 of 3, using integer floor percentages. For zero total return \"0/0 verified (0%)\". Inputs are valid counts. Demonstrate both helpers together."
     ],
-    "status": "IMPLEMENTING",
+    "status": "BLOCKED",
     "milestones": [
       {
         "title": "milestone_counts",
@@ -79,12 +87,12 @@
     ],
     "decisions": [],
     "processed": [],
-    "pending": null,
-    "suspended": null,
+    "pending": "Milestone 1 failed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49193412599",
+    "suspended": "IMPLEMENTING",
     "active": 1,
-    "revision": 5,
-    "activity": "begin",
-    "updated": "2026-12-14T01:42:14.282744+00:00",
-    "next": "Run 49193412599 claimed milestone 1. Inspect before retrying."
+    "revision": 6,
+    "activity": "block",
+    "updated": "2026-12-14T01:42:51.665315+00:00",
+    "next": "Review failed job. No automatic retry."
   }
 }
