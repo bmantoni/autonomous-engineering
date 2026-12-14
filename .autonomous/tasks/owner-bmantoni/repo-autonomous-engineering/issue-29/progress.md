@@ -1,16 +1,16 @@
 # bmantoni/autonomous-engineering #29
 
-**WAITING_FOR_INPUT** · Revision 6 · 2026-12-14T09:01:02.111738+00:00
+**WAITING_FOR_INPUT** · Revision 7 · 2026-12-14T09:05:13.825016+00:00
 
 Branch task/issue-29 · PR 30
 
-Latest activity — grant
+Latest activity — reserve
 
-Next — Await owner reply on the PR.
+Next — Run 49250429506 reserved a call. Never retry automatically.
 
 Attention — Would you like the review brief as a Markdown checklist or a JSON handoff?
 
-Invocations reserved 0/3 · Expires 2026-12-15T09:01:01+00:00 · Paid retries 0
+Invocations reserved 1/3 · Expires 2026-12-15T09:01:01+00:00 · Paid retries 0
 
 ## Original request
 
