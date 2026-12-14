@@ -100,6 +100,10 @@ class TaskStore:
         self.path = self.directory / "state.json"
         self.tracker = self.directory / "progress.md"
 
+    def inspect(self):
+        """Read one validated snapshot and its events without locking or repairing."""
+        return self._read()
+
     def _read(self):
         doc = json.loads(self.path.read_text(encoding="utf-8"))
         require(isinstance(doc, dict) and type(doc.get("version")) is int
