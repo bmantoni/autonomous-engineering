@@ -1,12 +1,14 @@
 # bmantoni/autonomous-engineering #15
 
-**PLANNING** · Revision 2 · 2026-12-14T09:34:15.218339+00:00
+**WAITING_FOR_INPUT** · Revision 6 · 2026-12-14T09:35:11.984128+00:00
 
 Branch task/issue-15 · PR 33
 
-Latest activity — attach_pr
+Latest activity — ask
 
-Next — Plan milestones against the criteria.
+Next — Await owner reply on PR #33 comment 7693992286
+
+Attention — Should validate fail on missing or stale progress.md when state.json is valid?
 
 ## Original request
 
@@ -22,5 +24,8 @@ Next — Plan milestones against the criteria.
 
 | # | Work | Criterion | Status | Evidence |
 | --- | --- | --- | --- | --- |
+| 1 | Build status and history views | 1 | PLANNED |  |
+| 2 | Evaluate checkpoint validity and report progress | 2 | PLANNED |  |
+| 3 | Verify fresh continuation and owner decision | 3 | PLANNED |  |
 
 ## Decisions
