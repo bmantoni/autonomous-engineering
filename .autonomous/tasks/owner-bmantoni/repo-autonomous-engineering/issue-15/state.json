@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "1a024d380f092b4a0db094ffb89cacc2409da36b1835cf255d210d94012c80d0",
+  "checksum": "0860269230db2d7282a90ba8957ea1c2120ba721f4bc5364e477ed5ec8df3638",
   "events": [
     {
       "at": "2026-12-14T09:34:10.345207+00:00",
@@ -17,6 +17,14 @@
         ]
       },
       "next": "Open a draft PR and attach its number."
+    },
+    {
+      "at": "2026-12-14T09:34:15.218339+00:00",
+      "action": "attach_pr",
+      "data": {
+        "pr": 33
+      },
+      "next": "Plan milestones against the criteria."
     }
   ],
   "state": {
@@ -24,7 +32,7 @@
     "issue": 15,
     "requirements": "6/8 · Proving task: implement a checkpoint inspection CLI autonomously\n\nParent #9. Depends on #14.\n\nUse the framework to build the first real deliverable in this repository.\n\n## Acceptance criteria\n- [ ] Implement python -m autonomous status, validate and history with --issue selection and JSON output.\n- [ ] Report milestone progress and detect inconsistent checkpoints with meaningful exit codes. Include tests and documentation.\n- [ ] Show at least two independently tested milestones, a PR decision, fresh continuation and draft PR evidence. Leave merge to the owner.",
     "branch": "task/issue-15",
-    "pr": null,
+    "pr": 33,
     "criteria": [
       "Implement python -m autonomous status, validate and history with --issue selection and JSON output.",
       "Report milestone progress and detect inconsistent checkpoints with meaningful exit codes. Include tests and documentation.",
@@ -37,9 +45,9 @@
     "pending": null,
     "suspended": null,
     "active": null,
-    "revision": 1,
-    "activity": "create",
-    "updated": "2026-12-14T09:34:10.345207+00:00",
-    "next": "Open a draft PR and attach its number."
+    "revision": 2,
+    "activity": "attach_pr",
+    "updated": "2026-12-14T09:34:15.218339+00:00",
+    "next": "Plan milestones against the criteria."
   }
 }
