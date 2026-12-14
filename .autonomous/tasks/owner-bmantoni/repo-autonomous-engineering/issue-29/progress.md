@@ -1,12 +1,16 @@
 # bmantoni/autonomous-engineering #29
 
-**PLANNING** · Revision 2 · 2026-12-14T08:54:47.481752+00:00
+**WAITING_FOR_INPUT** · Revision 6 · 2026-12-14T09:01:02.111738+00:00
 
 Branch task/issue-29 · PR 30
 
-Latest activity — attach_pr
+Latest activity — grant
 
-Next — Plan milestones against the criteria.
+Next — Await owner reply on the PR.
+
+Attention — Would you like the review brief as a Markdown checklist or a JSON handoff?
+
+Invocations reserved 0/3 · Expires 2026-12-15T09:01:01+00:00 · Paid retries 0
 
 ## Original request
 
@@ -20,5 +24,6 @@ Steering trial · Generate a review brief in the owner's preferred format  Exerc
 
 | # | Work | Criterion | Status | Evidence |
 | --- | --- | --- | --- | --- |
+| 1 | Generate review brief | 1 | PLANNED |  |
 
 ## Decisions
