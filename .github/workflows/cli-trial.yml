@@ -1,0 +1,62 @@
+name: Build checkpoint CLI
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: Authorize up to two paid invocations for issue 15 under the key limit. Unchecked runs preflight only.
+        type: boolean
+        default: false
+        required: true
+permissions: {}
+concurrency:
+  group: engineering-issue-15
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: >-
+      github.repository == 'bmantoni/autonomous-engineering' && github.ref == 'refs/heads/main' &&
+      github.actor == 'bmantoni' && github.triggering_actor == 'bmantoni' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python -m autonomous.cli_trial inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT: '1'
+      - run: python -m unittest test_cli_trial test_continuation test_worker test_controller
+        env:
+          TEST_CONTAINER: '1'
+  first:
+    needs: preflight
+    if: inputs.approve && github.run_attempt == 1
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    uses: ./.github/workflows/milestone.yml
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    with:
+      cli: true
+      slot: 1
+  second:
+    needs: first
+    if: inputs.approve && github.run_attempt == 1
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    uses: ./.github/workflows/milestone.yml
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    with:
+      cli: true
+      slot: 2

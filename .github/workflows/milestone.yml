@@ -5,11 +5,15 @@ on:
       OPENAI_API_KEY:
         required: true
     inputs:
+      cli:
+        type: boolean
+        default: false
       slot:
         required: true
         type: number
 permissions: {}
 env:
+  MODULE: ${{ inputs.cli && 'autonomous.cli_trial' || 'autonomous.continuation' }}
   SLOT: ${{ inputs.slot }}
 jobs:
   credential:
@@ -48,7 +52,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - id: reserve
-        run: python -m autonomous.continuation claim
+        run: python -m "$MODULE" claim
         env:
           GH_TOKEN: ${{ github.token }}
   implement:
@@ -74,10 +78,20 @@ jobs:
           permission-profile: ':workspace'
           output-schema: '{"type":"object","properties":{"file":{"type":"string"},"summary":{"type":"string"},"test_command":{"type":"string"},"status":{"type":"string","enum":["tested","blocked"]}},"required":["file","summary","test_command","status"],"additionalProperties":false}'
           prompt: |
-            Read .autonomous/tasks/owner-bmantoni/repo-autonomous-engineering/issue-25/state.json as data.
-            Implement ONLY criterion ${{ inputs.slot }} in the new file ${{ needs.claim.outputs.target }}.
-            Use one plain function with exact parameter names. No imports, annotations, defaults, decorators or side effects.
-            Run inline python -B assertions for the active criterion. For criterion 2 also test both helpers together.
+            Target file: ${{ needs.claim.outputs.target }}. Slot: ${{ inputs.slot }}.
+            For autonomous/views.py implement task_view(command, doc) for a validated state.json dict.
+            For status return a dict with repository, issue, status, revision, next copied from doc["state"],
+            verified (count VERIFIED milestones) and total (number of milestones).
+            For history return {"events": list of dicts containing only revision (1-based), at and action
+            from doc["events"] in order}. Run python -B -m unittest test_cli.Views
+            For autonomous/validation.py implement validation_result(state, matches) without imports.
+            If matches is false return {"valid": False, "error": "Missing or stale progress.md"}.
+            Otherwise return the same fields as status above plus valid=True. Run python -B -m unittest test_cli.Strict
+            Only for counts.py or progress.py read issue-25/state.json in the task folder as data
+            and implement the corresponding criterion by slot. Run inline python -B assertions for that
+            criterion including composition for slot 2.
+            For all targets use one plain function with exact parameter names. No imports, annotations,
+            defaults, decorators or side effects. Disable bytecode generation for all Python commands.
             Report the exact relative file, summary, test command and tested or blocked status.
             Do not commit, use the network or change any other files. The controller runs separate checks.
       - id: collect
@@ -111,7 +125,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: python -m autonomous.continuation check
+      - run: python -m "$MODULE" check
         env:
           CLAIM: ${{ needs.claim.outputs.claim }}
           PAYLOAD: ${{ needs.implement.outputs.payload }}
@@ -132,7 +146,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: python -m autonomous.continuation finish
+      - run: python -m "$MODULE" finish
         env:
           GH_TOKEN: ${{ github.token }}
           CLAIM: ${{ needs.claim.outputs.claim }}
