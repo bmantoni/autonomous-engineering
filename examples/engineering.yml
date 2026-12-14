@@ -1,5 +1,7 @@
 name: Engineering intake
 on:
+  issues:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       issue:
@@ -9,10 +11,13 @@ on:
 permissions: {}
 jobs:
   intake:
+    if: >-
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'autonomous')
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@fccb180a05bc2265f079f96e204798e2f2cde365
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@b02a096f7123a7989b75a9e530f35b4631e735f2
     with:
-      issue: ${{ inputs.issue }}
+      issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}

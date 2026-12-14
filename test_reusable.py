@@ -79,6 +79,13 @@ class Reusable(unittest.TestCase):
 
     def test_interface(self):
         caller = yaml.safe_load(Path("examples/engineering.yml").read_text())["jobs"]["intake"]
+        triggers = yaml.load(Path("examples/engineering.yml").read_text(), Loader=yaml.BaseLoader)["on"]
+        self.assertEqual(triggers["issues"]["types"], ["labeled"])
+        self.assertIn("workflow_dispatch", triggers)
+        self.assertIn("github.event.issue.number", caller["with"]["issue"])
+        for gate in (caller["if"], self.job["if"]):
+            self.assertIn("github.event.label.name == 'autonomous'", gate)
+            self.assertIn("github.actor == github.repository_owner", gate)
         self.assertRegex(caller["uses"], r"/reusable-intake.yml@[a-f0-9]{40}$")
         self.assertNotIn("secrets", caller)
         self.assertEqual(caller["permissions"], self.job["permissions"])

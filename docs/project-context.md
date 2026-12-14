@@ -16,7 +16,7 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 
 ## Cross-repository intake
 
-[The caller](../examples/engineering.yml) pins a reusable workflow that checks out the caller as data and runs a separately pinned controller. The token belongs to the caller. Repository identity, issue number and progress links follow that caller. Owner dispatch and isolated smoke pushes share the same intake logic. See [permissions and recovery](../REUSABLE.md).
+[The caller](../examples/engineering.yml) pins a reusable workflow that checks out the caller as data and runs a separately pinned controller. The token belongs to the caller. Repository identity, issue number and progress links follow that caller. Owner label events, manual dispatch and isolated smoke pushes share the same intake logic. See [permissions and recovery](../REUSABLE.md).
 
 ## Recovery and trust boundaries
 
