@@ -27,3 +27,5 @@ remain separate gates. See the [action manifest](https://github.com/openai/codex
 See [cross-run recovery](RECOVERY.md) for the next experiment.
 
 See the [generic task controller](CONTROLLER.md) for the offline Python API, checkpoint format and validation tests.
+
+See [issue intake](INTAKE.md) for owner-authorized task branches and draft PRs.
