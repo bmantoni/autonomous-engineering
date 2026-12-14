@@ -21,7 +21,7 @@ def number(value):
 
 def identity(repo, issue):
     require(isinstance(repo, str) and re.fullmatch(r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+", repo)
-            and repo.split("/")[1].strip("."), "Invalid owner/repository")
+            and not repo.endswith("."), "Invalid owner/repository")
     return repo.lower(), number(issue)
 
 

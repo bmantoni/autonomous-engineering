@@ -60,7 +60,7 @@ def _event(action, data, next_action):
 
 def markdown(s):
     def safe(value):
-        # Keep issue text inert, including pipes and line breaks in tables.
+        # Escape HTML and table delimiters. Markdown is for display only.
         return " ".join(str(value).splitlines()).replace("&", "&amp;").replace(
             "<", "&lt;").replace(">", "&gt;").replace("|", "&#124;")
 
@@ -100,7 +100,7 @@ class TaskStore:
         events = doc.get("events")
         require(doc.get("checksum") == _digest(events), "Damaged history")
         state = replay(events)
-        require(doc.get("state") == state, "Snapshot disagrees with history")
+        require(_digest(doc.get("state")) == _digest(state), "Snapshot disagrees with history")
         require((state["repository"], state["issue"]) == self.key, "Wrong task")
         return doc
 
