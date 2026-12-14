@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "checksum": "552f7f4d9092af4706a2363c441e9ccbe92f0a9136e30195c8129452629cd347",
+  "events": [
+    {
+      "at": "2026-12-14T01:16:04.276095+00:00",
+      "action": "create",
+      "data": {
+        "repository": "bmantoni/autonomous-engineering",
+        "issue": 25,
+        "branch": "task/issue-25",
+        "requirements": "Continuation trial · Build a milestone progress summary in two verified steps\n\nTrial for #13. Implement two deterministic Python helpers for progress reports. Add one plain function per file, without imports, annotations or side effects. Use statuses as a list of uppercase strings from the controller. Unknown statuses count toward the total only.\n\n## Acceptance criteria\n- [ ] Add autonomous/counts.py with milestone_counts(statuses) returning the tuple (verified, total). Only exact VERIFIED counts as verified. An empty list returns (0, 0).\n- [ ] Add autonomous/progress.py with progress_label(verified, total) returning \"2/3 verified (66%)\" for 2 of 3, using integer floor percentages. For zero total return \"0/0 verified (0%)\". Inputs are valid counts. Demonstrate both helpers together.",
+        "criteria": [
+          "Add autonomous/counts.py with milestone_counts(statuses) returning the tuple (verified, total). Only exact VERIFIED counts as verified. An empty list returns (0, 0).",
+          "Add autonomous/progress.py with progress_label(verified, total) returning \"2/3 verified (66%)\" for 2 of 3, using integer floor percentages. For zero total return \"0/0 verified (0%)\". Inputs are valid counts. Demonstrate both helpers together."
+        ]
+      },
+      "next": "Open a draft PR and attach its number."
+    }
+  ],
+  "state": {
+    "repository": "bmantoni/autonomous-engineering",
+    "issue": 25,
+    "requirements": "Continuation trial · Build a milestone progress summary in two verified steps\n\nTrial for #13. Implement two deterministic Python helpers for progress reports. Add one plain function per file, without imports, annotations or side effects. Use statuses as a list of uppercase strings from the controller. Unknown statuses count toward the total only.\n\n## Acceptance criteria\n- [ ] Add autonomous/counts.py with milestone_counts(statuses) returning the tuple (verified, total). Only exact VERIFIED counts as verified. An empty list returns (0, 0).\n- [ ] Add autonomous/progress.py with progress_label(verified, total) returning \"2/3 verified (66%)\" for 2 of 3, using integer floor percentages. For zero total return \"0/0 verified (0%)\". Inputs are valid counts. Demonstrate both helpers together.",
+    "branch": "task/issue-25",
+    "pr": null,
+    "criteria": [
+      "Add autonomous/counts.py with milestone_counts(statuses) returning the tuple (verified, total). Only exact VERIFIED counts as verified. An empty list returns (0, 0).",
+      "Add autonomous/progress.py with progress_label(verified, total) returning \"2/3 verified (66%)\" for 2 of 3, using integer floor percentages. For zero total return \"0/0 verified (0%)\". Inputs are valid counts. Demonstrate both helpers together."
+    ],
+    "status": "PLANNING",
+    "milestones": [],
+    "decisions": [],
+    "processed": [],
+    "pending": null,
+    "suspended": null,
+    "active": null,
+    "revision": 1,
+    "activity": "create",
+    "updated": "2026-12-14T01:16:04.276095+00:00",
+    "next": "Open a draft PR and attach its number."
+  }
+}
