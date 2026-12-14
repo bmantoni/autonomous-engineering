@@ -29,3 +29,5 @@ See [cross-run recovery](RECOVERY.md) for the next experiment.
 See the [generic task controller](CONTROLLER.md) for the offline Python API, checkpoint format and validation tests.
 
 See [issue intake](INTAKE.md) for owner-authorized task branches and draft PRs.
+
+See the [engineering worker trial](WORKER.md) for independent checks and controlled publication.
