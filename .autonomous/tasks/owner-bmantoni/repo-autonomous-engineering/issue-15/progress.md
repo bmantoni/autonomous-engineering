@@ -1,14 +1,12 @@
 # bmantoni/autonomous-engineering #15
 
-**WAITING_FOR_INPUT** · Revision 6 · 2026-12-14T09:35:11.984128+00:00
+**PLANNING** · Revision 7 · 2026-12-14T09:37:31.959531+00:00
 
 Branch task/issue-15 · PR 33
 
-Latest activity — ask
+Latest activity — answer
 
-Next — Await owner reply on PR #33 comment 7693992286
-
-Attention — Should validate fail on missing or stale progress.md when state.json is valid?
+Next — Build status and history views. Validate both JSON and progress.md.
 
 ## Original request
 
@@ -29,3 +27,5 @@ Attention — Should validate fail on missing or stale progress.md when state.js
 | 3 | Verify fresh continuation and owner decision | 3 | PLANNED |  |
 
 ## Decisions
+
+- Comment 7694058149 · Should validate fail on missing or stale progress.md when state.json is valid? — Use strict
