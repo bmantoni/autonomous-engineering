@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import yaml
 
 from autonomous.intake import intake
 from autonomous.planner import process, validate
@@ -47,6 +48,24 @@ class Service(Remote):
 
 
 class Planner(unittest.TestCase):
+    def test_workflow_isolation(self):
+        caller = yaml.safe_load(Path("examples/engineering.yml").read_text())
+        self.assertFalse(caller[True]["workflow_dispatch"]["inputs"]["approve"]["default"])
+        job = caller["jobs"]["plan"]
+        self.assertEqual(job["needs"], "intake")
+        self.assertNotIn("secrets", job)
+        jobs = yaml.safe_load(Path(".github/workflows/reusable-plan.yml").read_text())["jobs"]
+        model = jobs["propose"]
+        self.assertEqual(model["permissions"], {})
+        self.assertEqual(model["needs"], "claim")
+        self.assertEqual(model["environment"], "engineering-planner")
+        self.assertNotIn("checkout", str(model))
+        self.assertNotIn("OPENAI_API_KEY", str([jobs["claim"], jobs["publish"]]))
+        args = model["steps"][-1]["with"]
+        self.assertEqual(args["permission-profile"], ":read-only")
+        schema = json.loads(args["output-schema"])
+        self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)))
+
     def setUp(self):
         self.api = Service()
         intake(self.api, "org/project", "org", "issues", 11)

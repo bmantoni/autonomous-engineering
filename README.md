@@ -60,6 +60,10 @@ Validation additionally compares `progress.md` with the reconstructed report, al
 
 A new issue needs its own reviewed plan, permitted files, independent checks and spending authorization before hosted execution. For intake in a second repository, install the [pinned caller](examples/engineering.yml) using the [adoption guide](REUSABLE.md).
 
+## Request a milestone plan
+
+The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. The controller checks coverage and pauses for owner review. A label alone carries no spending authority.
+
 ## Review the execution trials
 
 - [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.

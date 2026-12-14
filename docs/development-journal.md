@@ -1,5 +1,9 @@
 # Development journal
 
+## December 14, 2026 · Separating planning from execution
+
+We preserved the [interactive six-milestone baseline](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/34) before testing hosted decomposition. A fresh intake will exclude that branch from the planner input. The baseline verified offline video handling only. Local planning tests cover validation and interruption. A live comparison remains pending.
+
 These entries preserve the observations behind engineering decisions for future contributors and the separate blogging project. Dates use New York time. Each result applies to the linked trial.
 
 ## December 13, 2026
