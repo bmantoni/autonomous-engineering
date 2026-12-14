@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "30d9abd90f87ab8d8a6585e1bcb5498837369601b0deb4d91aabf0dada5645c8",
+  "checksum": "52afe776fd7147b3e82c243022cb5a1b944ca1277ed25e120194aa6a8dbb88fc",
   "events": [
     {
       "at": "2026-12-14T01:16:04.276095+00:00",
@@ -24,6 +24,32 @@
         "pr": 26
       },
       "next": "Plan milestones against the criteria."
+    },
+    {
+      "at": "2026-12-14T01:42:14.278847+00:00",
+      "action": "plan",
+      "data": {
+        "title": "milestone_counts",
+        "criterion": 1
+      },
+      "next": "Begin first unverified criterion"
+    },
+    {
+      "at": "2026-12-14T01:42:14.280783+00:00",
+      "action": "plan",
+      "data": {
+        "title": "progress_label",
+        "criterion": 2
+      },
+      "next": "Begin first unverified criterion"
+    },
+    {
+      "at": "2026-12-14T01:42:14.282744+00:00",
+      "action": "begin",
+      "data": {
+        "milestone": 1
+      },
+      "next": "Run 49193412599 claimed milestone 1. Inspect before retrying."
     }
   ],
   "state": {
@@ -36,16 +62,29 @@
       "Add autonomous/counts.py with milestone_counts(statuses) returning the tuple (verified, total). Only exact VERIFIED counts as verified. An empty list returns (0, 0).",
       "Add autonomous/progress.py with progress_label(verified, total) returning \"2/3 verified (66%)\" for 2 of 3, using integer floor percentages. For zero total return \"0/0 verified (0%)\". Inputs are valid counts. Demonstrate both helpers together."
     ],
-    "status": "PLANNING",
-    "milestones": [],
+    "status": "IMPLEMENTING",
+    "milestones": [
+      {
+        "title": "milestone_counts",
+        "criterion": 1,
+        "status": "PLANNED",
+        "evidence": []
+      },
+      {
+        "title": "progress_label",
+        "criterion": 2,
+        "status": "PLANNED",
+        "evidence": []
+      }
+    ],
     "decisions": [],
     "processed": [],
     "pending": null,
     "suspended": null,
-    "active": null,
-    "revision": 2,
-    "activity": "attach_pr",
-    "updated": "2026-12-14T01:16:07.854612+00:00",
-    "next": "Plan milestones against the criteria."
+    "active": 1,
+    "revision": 5,
+    "activity": "begin",
+    "updated": "2026-12-14T01:42:14.282744+00:00",
+    "next": "Run 49193412599 claimed milestone 1. Inspect before retrying."
   }
 }
