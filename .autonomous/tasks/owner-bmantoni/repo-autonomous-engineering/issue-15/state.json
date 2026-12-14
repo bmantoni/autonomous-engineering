@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "18366d24e791603db9a2cd83b57fcd56d3e3b2b96837b3c73bfa43aaeaaf5a73",
+  "checksum": "be645ba8e7b0514fe1b3eb9c2c420eeabed9b1db4d6244211120d4e65b329317",
   "events": [
     {
       "at": "2026-12-14T09:34:10.345207+00:00",
@@ -109,6 +109,68 @@
         "milestone": 2
       },
       "next": "Run 49257258896 claimed milestone 2. Inspect before retrying."
+    },
+    {
+      "at": "2026-12-14T09:46:46.383719+00:00",
+      "action": "implement",
+      "data": {
+        "evidence": "autonomous/validation.py SHA256 6b628ba69d6b231966ff245d28ca36368743f2256633eb41989d5d54f97f860d"
+      },
+      "next": "Continue to the next unverified criterion."
+    },
+    {
+      "at": "2026-12-14T09:46:46.385992+00:00",
+      "action": "test",
+      "data": {
+        "evidence": "Isolated checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+      },
+      "next": "Continue to the next unverified criterion."
+    },
+    {
+      "at": "2026-12-14T09:46:46.387975+00:00",
+      "action": "verify",
+      "data": {
+        "evidence": "Matched independent expectations for criterion 2. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+      },
+      "next": "Continue to the next unverified criterion."
+    },
+    {
+      "at": "2026-12-14T09:46:46.389711+00:00",
+      "action": "begin",
+      "data": {
+        "milestone": 3
+      },
+      "next": "Record evidence"
+    },
+    {
+      "at": "2026-12-14T09:46:46.391484+00:00",
+      "action": "implement",
+      "data": {
+        "evidence": "https://github.com/bmantoni/autonomous-engineering/pull/33#issuecomment-7694058149"
+      },
+      "next": "Review evidence"
+    },
+    {
+      "at": "2026-12-14T09:46:46.393390+00:00",
+      "action": "test",
+      "data": {
+        "evidence": "Fresh job composed both modules and exercised strict CLI behavior. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+      },
+      "next": "Review evidence"
+    },
+    {
+      "at": "2026-12-14T09:46:46.395356+00:00",
+      "action": "verify",
+      "data": {
+        "evidence": "Both independent checks passed on draft #33. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+      },
+      "next": "Review evidence"
+    },
+    {
+      "at": "2026-12-14T09:46:46.397335+00:00",
+      "action": "review",
+      "data": {},
+      "next": "Owner review of CLI and checks"
     }
   ],
   "state": {
@@ -122,7 +184,7 @@
       "Report milestone progress and detect inconsistent checkpoints with meaningful exit codes. Include tests and documentation.",
       "Show at least two independently tested milestones, a PR decision, fresh continuation and draft PR evidence. Leave merge to the owner."
     ],
-    "status": "IMPLEMENTING",
+    "status": "READY_FOR_REVIEW",
     "milestones": [
       {
         "title": "Build status and history views",
@@ -146,14 +208,40 @@
       {
         "title": "Evaluate checkpoint validity and report progress",
         "criterion": 2,
-        "status": "PLANNED",
-        "evidence": []
+        "status": "VERIFIED",
+        "evidence": [
+          {
+            "action": "implement",
+            "detail": "autonomous/validation.py SHA256 6b628ba69d6b231966ff245d28ca36368743f2256633eb41989d5d54f97f860d"
+          },
+          {
+            "action": "test",
+            "detail": "Isolated checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+          },
+          {
+            "action": "verify",
+            "detail": "Matched independent expectations for criterion 2. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+          }
+        ]
       },
       {
         "title": "Verify fresh continuation and owner decision",
         "criterion": 3,
-        "status": "PLANNED",
-        "evidence": []
+        "status": "VERIFIED",
+        "evidence": [
+          {
+            "action": "implement",
+            "detail": "https://github.com/bmantoni/autonomous-engineering/pull/33#issuecomment-7694058149"
+          },
+          {
+            "action": "test",
+            "detail": "Fresh job composed both modules and exercised strict CLI behavior. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+          },
+          {
+            "action": "verify",
+            "detail": "Both independent checks passed on draft #33. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+          }
+        ]
       }
     ],
     "decisions": [
@@ -168,10 +256,10 @@
     ],
     "pending": null,
     "suspended": null,
-    "active": 2,
-    "revision": 12,
-    "activity": "begin",
-    "updated": "2026-12-14T09:45:40.357739+00:00",
-    "next": "Run 49257258896 claimed milestone 2. Inspect before retrying."
+    "active": null,
+    "revision": 20,
+    "activity": "review",
+    "updated": "2026-12-14T09:46:46.397335+00:00",
+    "next": "Owner review of CLI and checks"
   }
 }
