@@ -1,0 +1,172 @@
+"""Prepare one planning call and publish only a validated proposal for review."""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+
+from .controller import fields, identity, number, require
+from .intake import GitHub, authorize, criteria, publish
+from .store import TaskStore
+
+
+def line(value, limit):
+    require(type(value) is str and value == value.strip() and 0 < len(value) <= limit
+            and value.isprintable() and not any(c in value for c in "<>@[]`|")
+            and "://" not in value, "Unsafe or empty plan text")
+    return value
+
+
+def validate(raw, count):
+    require(0 < len(raw.encode()) <= 24000, "Invalid proposal size")
+    plan = json.loads(raw)
+    fields(plan, "milestones")
+    items = plan["milestones"]
+    require(type(items) is list and count <= len(items) <= 16, "Invalid milestone count")
+    titles, covered = set(), set()
+    for index, item in enumerate(items, 1):
+        fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval")
+        title = line(item["title"], 100).casefold()
+        require(title not in titles, "Duplicate title")
+        titles.add(title)
+        criterion = number(item["criterion"])
+        require(criterion <= count, "Unknown criterion")
+        covered.add(criterion)
+        deps = item["depends_on"]
+        require(type(deps) is list and all(type(d) is int and 0 < d < index for d in deps)
+                and len(set(deps)) == len(deps), "Expected distinct earlier dependencies")
+        line(item["verification"], 300)
+        line(item["risk"], 200)
+        require(item["approval"] in ("review", "spend", "deployment", "destructive", "clarify"),
+                "Unknown review category")
+    require(covered == set(range(1, count+1)), "Missing acceptance criterion")
+    return items
+
+
+def propose(task, raw, run):
+    state = task.load()
+    require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
+            "Expected a fresh linked intake")
+    items = validate(raw, len(state["criteria"]))
+    for item in items:
+        deps = ", ".join(map(str, item["depends_on"])) or "none"
+        title = (f"{item['title']} — Depends on {deps}. Check: {item['verification']} "
+                 f"Risk: {item['risk']} Review: {item['approval']}")
+        state = task.apply(state["revision"], "plan", criterion=item["criterion"],
+                           title=title, next_action="Review the complete proposal")
+    task.apply(state["revision"], "ask", reason=f"Review proposed plan from run {run}. What should change?",
+               next_action="Owner review required. No execution or spending authorized.")
+    (task.directory / "proposal.json").write_text(json.dumps({"milestones": items}, indent=2)
+                                                   + "\n", encoding="utf-8")
+
+
+def read_file(api, path, sha, maximum):
+    data = api(f"/contents/{path}?ref={sha}")
+    require(data["type"] == "file" and data["encoding"] == "base64"
+            and data["size"] <= maximum, "Invalid snapshot file")
+    return base64.b64decode(data["content"]).decode("utf-8")
+
+
+def snapshot(api, base, state):
+    files = api(f"/contents?ref={base}")
+    names = sorted(f["name"] for f in files if not f["name"].startswith("."))[:120]
+    context = {"repository": state["repository"], "base": base, "entries": names,
+               "request": state["requirements"], "criteria": state["criteria"]}
+    if "README.md" in names:
+        context["readme"] = read_file(api, "README.md", base, 500000)[:12000]
+    payload = json.dumps(context, ensure_ascii=True)
+    require(len(payload) <= 48000 and len(state["criteria"]) <= 16, "Request exceeds planning limits")
+    return payload
+
+
+def gate(env, now):
+    raw = env["ISSUE_NUMBER"]
+    require(re.fullmatch("[1-9][0-9]{0,9}", raw), "Invalid issue")
+    repo, issue = identity(env["GITHUB_REPOSITORY"], int(raw))
+    require(env["GITHUB_REF"] == "refs/heads/main" and env["GITHUB_RUN_ATTEMPT"] == "1"
+            and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower() == repo.split("/")[0],
+            "Owner on main, first attempt only")
+    event = env["GITHUB_EVENT_NAME"]
+    if event == "issues":
+        grant = env.get("PLAN_GRANT", "")
+        require(re.fullmatch(raw + ":[0-9]{10}", grant)
+                and now + 600 <= int(grant.split(":")[1]) <= now + 86400, "Missing or expired grant")
+    else:
+        require(event == "workflow_dispatch" and env["APPROVE"] == "true", "No approval")
+    return repo, issue
+
+
+def signed(api, sha, message):
+    commit = api(f"/commits/{sha}")
+    require((commit.get("author") or {}).get("login") == "github-actions[bot]"
+            and commit["commit"]["verification"]["verified"]
+            and commit["commit"]["message"].rstrip() == message and len(commit["parents"]) == 1,
+            "Unexpected task commit")
+    return commit["parents"][0]["sha"]
+
+
+def process(api, root, env, mode, now):
+    repo, issue = gate(env, now)
+    run = number(int(env["GITHUB_RUN_ID"]))
+    branch = f"task/issue-{issue}"
+    live = api(f"/issues/{issue}")
+    authorize(repo, env["GITHUB_ACTOR"].lower(), env["GITHUB_EVENT_NAME"], issue, live)
+    head = api(f"/git/ref/heads/{branch}")["object"]["sha"]
+    reservation = f"Reserve one planning call for issue #{issue}, run {run}"
+    initial = head
+    if mode == "finish":
+        require(head == env["CLAIM"], "Task changed during planning")
+        initial = signed(api, head, reservation)
+    else:
+        require(mode == "claim", "Unknown operation")
+    message = f"Checkpoint intake for issue #{issue}"
+    base = signed(api, signed(api, initial, message), message)
+    require(base == env["GITHUB_SHA"], "Intake must match the caller revision")
+    task = TaskStore(root, repo, issue)
+    task.directory.mkdir(parents=True)
+    task.path.write_text(read_file(api, task.path.relative_to(root).as_posix(), head, 200000),
+                         encoding="utf-8")
+    state = task.load()
+    require(state["revision"] == 2 and state["status"] == "PLANNING" and state["branch"] == branch
+            and state["requirements"] == live["title"] + "\n\n" + live["body"]
+            and state["criteria"] == criteria(live["body"]), "Stale request")
+    pid = number(state["pr"])
+    pr = api(f"/pulls/{pid}")
+    require(pr["draft"] and pr["state"] == "open" and pr["base"]["ref"] == "main"
+            and pr["head"]["ref"] == branch and pr["head"]["sha"] == head
+            and pr["head"]["repo"]["full_name"].lower() == repo, "Unexpected draft")
+    if mode == "claim":
+        payload = snapshot(api, base, state)
+        tree = api(f"/git/commits/{head}")["tree"]["sha"]
+        claim = api("/git/commits", "POST", message=reservation, parents=[head], tree=tree)["sha"]
+        api(f"/git/refs/heads/{branch}", "PATCH", sha=claim, force=False)
+        return dict(claim=claim, payload=payload)
+    proposal = None
+    try:
+        propose(task, env.get("ANSWER", ""), run)
+        proposal = task.directory / "proposal.json"
+    except (ValueError, RecursionError):
+        require(task.load()["revision"] == 2, "Unexpected partial proposal")
+        task.apply(2, "block", reason=f"Planning failed or invalid response in run {run}",
+                   next_action="Inspect run and usage. No automatic retry.")
+    sha = publish(api, task, root, head, branch, False, proposal=proposal)
+    url = f"https://github.com/{repo}/blob/{sha}/{task.directory.relative_to(root).as_posix()}"
+    body = (f"Review the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json). "
+            "What should change before implementation? Execution is paused." if proposal else
+            "Planning blocked. Inspect the run before considering another call.")
+    api(f"/issues/{pid}/comments", "POST", body=body + f" [Run](https://github.com/{repo}/actions/runs/{run})")
+    require(proposal, "No acceptable proposal")
+    return {}
+
+
+if __name__ == "__main__":
+    env = os.environ
+    with tempfile.TemporaryDirectory() as tmp:
+        outputs = process(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp),
+                          env, sys.argv[1], int(time.time()))
+        with open(env["GITHUB_OUTPUT"], "a") as stream:
+            for key, value in outputs.items():
+                print(f"{key}={value}", file=stream)
