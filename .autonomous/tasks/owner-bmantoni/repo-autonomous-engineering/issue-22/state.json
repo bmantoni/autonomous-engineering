@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "checksum": "401a8477fa284e2d0fdf7492543f894f171bd9e9d751797ebc7f00a0c0705e0e",
+  "events": [
+    {
+      "at": "2026-12-14T00:52:52.494284+00:00",
+      "action": "create",
+      "data": {
+        "repository": "bmantoni/autonomous-engineering",
+        "issue": 22,
+        "branch": "task/issue-22",
+        "requirements": "Worker trial · Format elapsed seconds for engineering reports\n\nTrial for #12. Implement format_elapsed(seconds) in autonomous/elapsed.py with no imports or side effects. Use integer arithmetic for unbounded hours. Reject booleans and non-integers with TypeError and negative integers with ValueError. Leave all other files unchanged. Use the trusted elapsed-time checks provided by the controller.\n\n## Acceptance criteria\n- [ ] Format nonnegative integer seconds as H:MM:SS and reject invalid inputs as specified, passing all independent elapsed-time checks.",
+        "criteria": [
+          "Format nonnegative integer seconds as H:MM:SS and reject invalid inputs as specified, passing all independent elapsed-time checks."
+        ]
+      },
+      "next": "Open a draft PR and attach its number."
+    }
+  ],
+  "state": {
+    "repository": "bmantoni/autonomous-engineering",
+    "issue": 22,
+    "requirements": "Worker trial · Format elapsed seconds for engineering reports\n\nTrial for #12. Implement format_elapsed(seconds) in autonomous/elapsed.py with no imports or side effects. Use integer arithmetic for unbounded hours. Reject booleans and non-integers with TypeError and negative integers with ValueError. Leave all other files unchanged. Use the trusted elapsed-time checks provided by the controller.\n\n## Acceptance criteria\n- [ ] Format nonnegative integer seconds as H:MM:SS and reject invalid inputs as specified, passing all independent elapsed-time checks.",
+    "branch": "task/issue-22",
+    "pr": null,
+    "criteria": [
+      "Format nonnegative integer seconds as H:MM:SS and reject invalid inputs as specified, passing all independent elapsed-time checks."
+    ],
+    "status": "PLANNING",
+    "milestones": [],
+    "decisions": [],
+    "processed": [],
+    "pending": null,
+    "suspended": null,
+    "active": null,
+    "revision": 1,
+    "activity": "create",
+    "updated": "2026-12-14T00:52:52.494284+00:00",
+    "next": "Open a draft PR and attach its number."
+  }
+}
