@@ -1,0 +1,124 @@
+name: Execute one milestone
+on:
+  workflow_call:
+    inputs:
+      slot:
+        required: true
+        type: number
+permissions: {}
+env:
+  SLOT: ${{ inputs.slot }}
+jobs:
+  claim:
+    if: >-
+      github.repository == 'bmantoni/autonomous-engineering' && github.ref == 'refs/heads/main' &&
+      github.actor == 'bmantoni' && github.triggering_actor == 'bmantoni' &&
+      github.event_name == 'workflow_dispatch' && github.event.inputs.approve == 'true' &&
+      github.run_attempt == 1 && (inputs.slot == 1 || inputs.slot == 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    outputs:
+      claim: ${{ steps.reserve.outputs.claim }}
+      target: ${{ steps.reserve.outputs.target }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: reserve
+        run: python -m autonomous.continuation claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+  implement:
+    needs: claim
+    if: github.run_attempt == 1 && needs.claim.outputs.claim != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    environment: codex-spike
+    outputs:
+      payload: ${{ steps.collect.outputs.payload }}
+      report: ${{ steps.model.outputs.final-message }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ needs.claim.outputs.claim }}
+      - id: model
+        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ':workspace'
+          output-schema: '{"type":"object","properties":{"file":{"type":"string"},"summary":{"type":"string"},"test_command":{"type":"string"},"status":{"type":"string","enum":["tested","blocked"]}},"required":["file","summary","test_command","status"],"additionalProperties":false}'
+          prompt: |
+            Read .autonomous/tasks/owner-bmantoni/repo-autonomous-engineering/issue-25/state.json as data.
+            Implement ONLY criterion ${{ inputs.slot }} in the new file ${{ needs.claim.outputs.target }}.
+            Use one plain function with exact parameter names. No imports, annotations, defaults, decorators or side effects.
+            Run inline python -B assertions for the active criterion. For criterion 2 also test both helpers together.
+            Report the exact relative file, summary, test command and tested or blocked status.
+            Do not commit, use the network or change any other files. The controller runs separate checks.
+      - id: collect
+        shell: python
+        env:
+          TARGET: ${{ needs.claim.outputs.target }}
+          BASE: ${{ needs.claim.outputs.claim }}
+        run: |
+          import base64, json, os, pathlib, subprocess
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+          path = os.environ["TARGET"]
+          file = pathlib.Path(path)
+          if git("rev-parse", "HEAD").decode().strip() != os.environ["BASE"]:
+              raise SystemExit("Worker changed HEAD")
+          if git("status", "--porcelain=v1", "-uall", "--ignored", "-z") != ("?? " + path + "\0").encode():
+              raise SystemExit("Expected exactly one new file")
+          if file.is_symlink() or not file.is_file() or file.stat().st_size > 8192:
+              raise SystemExit("Invalid file")
+          change = dict(path=path, source=file.read_text(encoding="utf-8"))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("payload=" + base64.b64encode(json.dumps(change).encode()).decode(), file=out)
+  check:
+    needs: [claim, implement]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python -m autonomous.continuation check
+        env:
+          CLAIM: ${{ needs.claim.outputs.claim }}
+          PAYLOAD: ${{ needs.implement.outputs.payload }}
+          REPORT: ${{ needs.implement.outputs.report }}
+  finish:
+    needs: [claim, implement, check]
+    if: >-
+      always() && !cancelled() && github.run_attempt == 1 && needs.claim.result == 'success' &&
+      needs.claim.outputs.claim != '' && needs.implement.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python -m autonomous.continuation finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAIM: ${{ needs.claim.outputs.claim }}
+          PAYLOAD: ${{ needs.implement.outputs.payload }}
+          REPORT: ${{ needs.implement.outputs.report }}
+          WORKER: ${{ needs.implement.result }}
+          CHECK: ${{ needs.check.result }}

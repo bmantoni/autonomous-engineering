@@ -31,3 +31,5 @@ See the [generic task controller](CONTROLLER.md) for the offline Python API, che
 See [issue intake](INTAKE.md) for owner-authorized task branches and draft PRs.
 
 See the [engineering worker trial](WORKER.md) for independent checks and controlled publication.
+
+See [milestone continuation](CONTINUATION.md) for the two-step trial and recovery rules.
