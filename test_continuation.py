@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from autonomous import TaskStore
 from autonomous import continuation as c
@@ -30,7 +31,7 @@ class ContinuationTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.task = self.reopen()
-        self.task.create(requirements="Report", branch=c.BRANCH,
+        self.task.create(requirements="Report\n\nBody", branch=c.BRANCH,
                          criteria=["Counts", "Label"], next_action="Open PR")
         self.task.apply(1, "attach_pr", pr=c.PR, next_action="Plan")
 
@@ -75,6 +76,45 @@ assert c.claim(t, 2, 72)
     def test_no_skip(self):
         with self.assertRaises(ValueError):
             c.claim(self.task, 2, 71)
+        with self.assertRaises(ValueError):
+            c.claim(self.task, 3, 71)
+
+    def test_round_trip_from_branch_files(self):
+        original = self.task.path.read_bytes()
+        self.first()
+        api = Mock(side_effect=[{"tree": {"sha": "tree"}}, {"sha": "next"},
+                                {"sha": "commit"}, {}])
+        c.save(api, self.root, self.task, "claim", 1, 71, COUNTS)
+        self.assertFalse(api.call_args.kwargs["force"])
+        self.assertEqual(api.call_args_list[2].kwargs["parents"], ["claim"])
+        files = {f["path"]: f["content"].encode()
+                 for f in api.call_args_list[1].kwargs["tree"]}
+        self.assertEqual(len(files), 3)
+        self.assertEqual(files[c.PLAN[1][0]], COUNTS.encode())
+
+        def git(command, *args):
+            if command == "merge-base":
+                return b""
+            if command == "diff":
+                return "\n".join(files).encode()
+            ref, path = args[0].split(":", 1)
+            return original if ref == c.BASE else files[path]
+
+        def read(path):
+            if path.startswith("/git/ref/"):
+                return {"object": {"sha": "commit"}}
+            if path.startswith("/pulls/"):
+                return dict(state="open", draft=True, base=dict(ref="main"),
+                            head=dict(sha="commit", ref=c.BRANCH, repo=dict(full_name=c.REPO)))
+            return dict(state="open", title="Report", body="Body")
+
+        with patch.object(c, "git", git):
+            restored, head = c.load_task(read, self.root / "fresh")
+            self.assertEqual(head, "commit")
+            self.assertTrue(c.claim(restored, 2, 72))
+            files[c.PLAN[1][0]] += b"# edited"
+            with self.assertRaisesRegex(ValueError, "Prior source changed"):
+                c.load_task(read, self.root / "edited")
 
     def test_first_failure(self):
         c.claim(self.task, 1, 71)
