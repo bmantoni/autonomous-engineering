@@ -21,6 +21,9 @@ jobs:
       github.triggering_actor == github.repository_owner &&
       github.event.repository.default_branch == 'main' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'issues' && github.ref == 'refs/heads/main' &&
+        github.event.action == 'labeled' && github.event.label.name == 'autonomous' &&
+        inputs.issue == format('{0}', github.event.issue.number)) ||
        (github.event_name == 'push' && !github.event.deleted &&
         github.ref == format('refs/heads/intake-smoke/{0}', inputs.issue)))
     runs-on: ubuntu-latest
@@ -58,17 +61,24 @@ jobs:
           ISSUE_NUMBER: ${{ inputs.issue }}
         run: |
           python -I -B - <<'PY'
-          import os, re, subprocess, sys
+          import json, os, re, subprocess, sys
           sys.path.insert(0, os.getcwd())
           from autonomous.controller import require
           from autonomous.intake import GitHub, intake
 
-          def start(api, repo, actor, raw, sha):
+          def start(api, repo, actor, raw, sha, event, payload):
               require(re.fullmatch(r"[1-9][0-9]{0,9}", raw), "Expected positive decimal issue")
               actual = subprocess.check_output(["git", "-C", "../caller", "rev-parse", "HEAD"], text=True)
               require(actual.strip() == sha, "Wrong caller checkout")
-              # Both permitted triggers represent explicit owner intake, never a label or PR event.
-              pid, tracker = intake(api, repo, actor, "workflow_dispatch", int(raw))
+              require(event in ("issues", "workflow_dispatch", "push"), "Unsupported trigger")
+              if event == "issues":
+                  require(payload.get("action") == "labeled"
+                          and payload.get("label", {}).get("name") == "autonomous"
+                          and payload.get("issue", {}).get("number") == int(raw),
+                          "Label event does not match requested issue")
+              # The pinned controller rechecks the live label for issue events.
+              trigger = "issues" if event == "issues" else "workflow_dispatch"
+              pid, tracker = intake(api, repo, actor, trigger, int(raw))
               marker = f"<!-- intake-progress:{repo.lower()}:{raw} -->"
               path = f"/issues/{pid}/comments"
               for page in range(1, 11):
@@ -87,8 +97,10 @@ jobs:
           if __name__ == "__main__":
               env = os.environ
               repo = env["GITHUB_REPOSITORY"]
+              with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
+                  payload = json.load(stream)
               pid, tracker = start(GitHub(repo, env["GH_TOKEN"]), repo, env["GITHUB_ACTOR"],
-                                   env["ISSUE_NUMBER"], env["GITHUB_SHA"])
+                                   env["ISSUE_NUMBER"], env["GITHUB_SHA"], env["GITHUB_EVENT_NAME"], payload)
               with open(env["GITHUB_OUTPUT"], "a") as out:
                   print(f"pr={pid}\ntracker={tracker}", file=out)
               with open(env["GITHUB_STEP_SUMMARY"], "a") as out:

@@ -33,9 +33,31 @@ class Reusable(unittest.TestCase):
         script = self.job["steps"][-1]["run"].splitlines()
         exec("\n".join(script[1:-1]), self.scope)
 
-    def call(self, raw="11", actor="org", head="abc"):
+    def call(self, raw="11", actor="org", head="abc", event="workflow_dispatch", payload=None):
         with patch("subprocess.check_output", return_value=head):
-            return self.scope["start"](self.api, "Org/Project", actor, raw, "abc")
+            return self.scope["start"](self.api, "Org/Project", actor, raw, "abc", event, payload)
+
+    def test_label_and_manual_recovery(self):
+        payload = dict(action="labeled", label=dict(name="autonomous"), issue=dict(number=11))
+        first = self.call(event="issues", payload=payload)
+        head = self.api.head
+        self.assertEqual(first, self.call(event="issues", payload=payload))
+        self.api.issue["labels"] = []
+        self.assertEqual(first, self.call())
+        self.assertEqual(head, self.api.head)
+        self.assertEqual(len(self.api.comments), 1)
+
+    def test_label_authorization(self):
+        payload = dict(action="labeled", label=dict(name="autonomous"), issue=dict(number=11))
+        for change in [dict(action="opened"), dict(label=dict(name="other")), dict(issue=dict(number=12))]:
+            with self.assertRaises(ValueError):
+                self.call(event="issues", payload={**payload, **change})
+        with self.assertRaises(ValueError):
+            self.call(event="issues", actor="stranger", payload=payload)
+        self.api.issue["labels"] = []
+        with self.assertRaisesRegex(ValueError, "label removed"):
+            self.call(event="issues", payload=payload)
+        self.assertFalse(self.api.writes)
 
     def test_recovery_and_repeat(self):
         self.api.comments.append(dict(user=dict(login="someone"), body="<!-- intake-progress:org/project:11 -->"))
