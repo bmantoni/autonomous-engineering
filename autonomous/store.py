@@ -70,6 +70,13 @@ def markdown(s):
              "", f"Latest activity — {s['activity']}", "", f"Next — {safe(s['next'])}"]
     if s["pending"] or s.get("reason"):
         lines += ["", f"Attention — {safe(s['pending'] or s['reason'])}"]
+    if "budget" in s:
+        b = s["budget"]
+        deadline = datetime.fromtimestamp(b["expires"], timezone.utc).isoformat()
+        lines += ["", f"Invocations reserved {len(b['runs'])}/{b['limit']} · "
+                  f"Expires {deadline} · Paid retries 0"]
+        for entry in s["feedback"]:
+            lines += ["", f"Comment {entry['comment']} · {safe(entry['decision'])}"]
     lines += ["", "## Original request", "", safe(s["requirements"]),
               "", "## Acceptance criteria", ""]
     lines.extend(f"{i}. {safe(c)}" for i, c in enumerate(s["criteria"], 1))

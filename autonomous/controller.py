@@ -44,8 +44,17 @@ def initial(data):
 def transition(s, action, d):
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
+    if action in {"grant", "reserve", "resolve", "expire", "abort"}:
+        from .budget import govern
+        govern(s, action, d)
+        return
+    if "budget" in s:
+        require(action not in {"answer", "resume"} and
+                (not s["budget"]["claim"] or action == "cancel"), "Use the budget controller")
     if action == "cancel":
         fields(d, "reason")
+        if "budget" in s:
+            s["budget"]["claim"] = None
         s.update(status="CANCELLED", reason=text(d["reason"]), pending=None,
                  suspended=None, active=None)
     elif action == "attach_pr" and s["pr"] is None:
