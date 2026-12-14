@@ -25,3 +25,5 @@ from branch and PR state, comment authorization and remote deployment
 remain separate gates. See the [action manifest](https://github.com/openai/codex-action/blob/7c536bb5d85a1862fb9196883f1e73ac7f857114/action.yml).
 
 See [cross-run recovery](RECOVERY.md) for the next experiment.
+
+See the [generic task controller](CONTROLLER.md) for the offline Python API, checkpoint format and validation tests.

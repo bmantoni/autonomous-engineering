@@ -1,0 +1,125 @@
+"""Deterministic transitions. No network, filesystem, credentials or model calls."""
+
+import re
+from datetime import datetime
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def text(value):
+    require(isinstance(value, str) and value.strip(), "Expected nonempty text")
+    return value
+
+
+def number(value):
+    require(type(value) is int and value > 0, "Expected positive integer")
+    return value
+
+
+def identity(repo, issue):
+    require(isinstance(repo, str) and re.fullmatch(r"[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+", repo)
+            and not repo.endswith("."), "Invalid owner/repository")
+    return repo.lower(), number(issue)
+
+
+def fields(data, *names):
+    require(isinstance(data, dict) and set(data) == set(names), f"Expected fields {names}")
+
+
+def initial(data):
+    fields(data, "repository", "issue", "requirements", "criteria", "branch")
+    repo, issue = identity(data["repository"], data["issue"])
+    criteria = data["criteria"]
+    require(isinstance(criteria, list) and criteria, "Missing acceptance criteria")
+    require(len(set(map(text, criteria))) == len(criteria), "Duplicate criterion")
+    return dict(repository=repo, issue=issue, requirements=text(data["requirements"]),
+                branch=text(data["branch"]), pr=None, criteria=criteria,
+                status="PLANNING", milestones=[], decisions=[], processed=[],
+                pending=None, suspended=None, active=None)
+
+
+def transition(s, action, d):
+    status = s["status"]
+    require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
+    if action == "cancel":
+        fields(d, "reason")
+        s.update(status="CANCELLED", reason=text(d["reason"]), pending=None,
+                 suspended=None, active=None)
+    elif action == "attach_pr" and s["pr"] is None:
+        fields(d, "pr")
+        s["pr"] = number(d["pr"])
+    elif action == "answer" and status == "WAITING_FOR_INPUT":
+        fields(d, "comment", "decision")
+        cid = number(d["comment"])
+        require(cid not in s["processed"], "Comment already processed")
+        s["processed"].append(cid)
+        s["decisions"].append(dict(comment=cid, question=s["pending"],
+                                   decision=text(d["decision"])))
+        s.update(status=s["suspended"], suspended=None, pending=None)
+    elif action == "resume" and status in {"BLOCKED", "BUDGET_EXHAUSTED"}:
+        fields(d, "reason")
+        text(d["reason"])
+        s.update(status=s["suspended"], suspended=None, pending=None)
+    elif action in {"ask", "block", "exhaust"} and not s["suspended"]:
+        fields(d, "reason")
+        target = {"ask": "WAITING_FOR_INPUT", "block": "BLOCKED",
+                  "exhaust": "BUDGET_EXHAUSTED"}[action]
+        s.update(status=target, suspended=status, pending=text(d["reason"]))
+    elif action == "plan" and status == "PLANNING":
+        fields(d, "title", "criterion")
+        criterion = number(d["criterion"])
+        require(criterion <= len(s["criteria"]), "Unknown criterion")
+        s["milestones"].append(dict(title=text(d["title"]), criterion=criterion,
+                                    status="PLANNED", evidence=[]))
+    elif action == "begin" and status in {"PLANNING", "IMPLEMENTING"}:
+        fields(d, "milestone")
+        require(s["active"] is None, "Another milestone is active")
+        items = s["milestones"]
+        require({m["criterion"] for m in items} == set(range(1, len(s["criteria"]) + 1)),
+                "Plan must cover all criteria")
+        index = number(d["milestone"])
+        require(index <= len(items) and items[index-1]["status"] == "PLANNED",
+                "Expected planned milestone")
+        s.update(active=index, status="IMPLEMENTING")
+    elif action == "review" and status == "IMPLEMENTING":
+        fields(d)
+        require(s["active"] is None and s["milestones"] and
+                all(m["status"] == "VERIFIED" for m in s["milestones"]),
+                "Unverified milestones")
+        s["status"] = "READY_FOR_REVIEW"
+    elif s["active"] and status in {"IMPLEMENTING", "VALIDATING"}:
+        fields(d, "evidence")
+        item = s["milestones"][s["active"]-1]
+        targets = {("PLANNED", "implement"): "IMPLEMENTED",
+                   ("IMPLEMENTED", "test"): "TESTED",
+                   ("IMPLEMENTED", "fail"): "PLANNED",
+                   ("TESTED", "fail"): "PLANNED",
+                   ("TESTED", "verify"): "VERIFIED"}
+        target = targets.get((item["status"], action))
+        require(target, "Illegal milestone transition")
+        item["evidence"].append(dict(action=action, detail=text(d["evidence"])))
+        item["status"] = target
+        s["status"] = "VALIDATING" if target in {"IMPLEMENTED", "TESTED"} else "IMPLEMENTING"
+        if target == "VERIFIED":
+            s["active"] = None
+    else:
+        raise ValueError(f"Cannot {action} from {status}")
+
+
+def replay(events):
+    require(isinstance(events, list) and events, "Empty history")
+    for index, event in enumerate(events):
+        fields(event, "at", "action", "data", "next")
+        require(datetime.fromisoformat(text(event["at"])).tzinfo, "Missing timezone")
+        action = text(event["action"])
+        if index == 0:
+            require(action == "create", "Missing creation event")
+            state = initial(event["data"])
+        else:
+            transition(state, action, event["data"])
+        state.update(revision=index + 1, activity=action, updated=event["at"],
+                     next=text(event["next"]))
+    return state
