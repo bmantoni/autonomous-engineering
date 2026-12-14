@@ -31,6 +31,20 @@ The report should show the active milestone and next action. The branch name is 
 
 For your project, use a persistent working directory, your repository name and the issue number. Call `create` once. On subsequent runs, call `load()` and use the returned revision for the next transition. If another writer wins, reload and reassess before repeating any work. See the [controller guide](CONTROLLER.md) for verification, suspension and recovery.
 
+## Inspect a local task
+
+From the checkout root, use the issue number on the current task branch.
+
+```sh
+python -m autonomous status --issue 15
+python -m autonomous history --issue 15 --json
+python -m autonomous validate --issue 15 --json
+```
+
+All commands support `--json` and `--repository OWNER/REPO`. Specify the repository when an issue number occurs in multiple stores. Status shows the revision, verified and total milestones and next action. History lists revisions, timestamps and actions in order. Both use the replayed checkpoint even when the Markdown report is stale.
+
+Validation additionally compares `progress.md` with the reconstructed report, allowing platform line endings. No command repairs files. Exit codes are 0 for success, 1 for inconsistent data or ambiguous selection, 2 for argument errors and 3 for missing or unreadable checkpoints. With `--json`, result and checkpoint error objects go to stdout. Argument errors use stderr. Run `python -m unittest test_cli test_inspection` to check the interface.
+
 ## Start a hosted task in the trial repository
 
 1. Give an open, unlocked issue a clear description and a checklist like this one.

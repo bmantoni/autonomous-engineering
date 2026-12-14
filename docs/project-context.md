@@ -32,4 +32,4 @@ python test_spike.py
 
 At this snapshot, #10 and #11 are closed. #12 through #14 remain open despite successful bounded trials. Compare each requirement with the [journal](development-journal.md) before closing any issue.
 
-The [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) has a [two-worker trial](../CLI-TRIAL.md) prepared for draft #33. The owner chose strict validation. Hosted results are pending. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the Modal trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and GPU spending require their own authorization.
+The [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) passed its [two-worker trial](../CLI-TRIAL.md) on draft #33. All three commands use read-only checkpoint replay. Strict validation also checks the derived report. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the Modal trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and GPU spending require their own authorization.
