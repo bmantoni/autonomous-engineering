@@ -1,6 +1,6 @@
 # Project context
 
-This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9). The [README](../README.md) covers use, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence. This snapshot describes main at `d450f35` on December 14, 2026.
+This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9). The [README](../README.md) covers use, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence. Updated December 14, 2026.
 
 ## Why GitHub holds the state
 
@@ -13,6 +13,10 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 3. **Execution.** The worker trial in `autonomous/worker.py` accepts a structured report and candidate source. Trusted checks constrain the path and syntax, then exercise behavior in a resource-limited offline container. A separate job with GitHub write access publishes accepted code and evidence. A failed candidate must stay out of the task branch.
 4. **Continuation.** `autonomous/continuation.py` selects the next step of a fixed two-step plan. Each invocation starts from a checked branch head. A persisted claim precedes model work. Verified work is skipped and an uncertain claim stops execution. The second check exercises both helpers together.
 5. **Steering.** `autonomous/steering.py` checks the live PR comment, identity, freshness and checkpoint before accepting input. `autonomous/budget.py` tracks grants and reservations. A bounded classifier interprets the reply. Trusted code selects among fixed outcomes and renders the review file. The worker, continuation and steering trials use separate issues. An arbitrary intake does not flow through all three.
+
+## Cross-repository intake
+
+[The caller](../examples/engineering.yml) pins a reusable workflow that checks out the caller as data and runs a separately pinned controller. The token belongs to the caller. Repository identity, issue number and progress links follow that caller. Owner dispatch and isolated smoke pushes share the same intake logic. See [permissions and recovery](../REUSABLE.md).
 
 ## Recovery and trust boundaries
 
