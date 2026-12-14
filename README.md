@@ -1,6 +1,6 @@
 # Autonomous Engineering
 
-Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The hosted workflows currently run only in `bmantoni/autonomous-engineering`, where specific tasks have reviewed execution policies.
+Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The [reusable intake workflow](REUSABLE.md) opens a tracked draft in a second repository. Hosted coding remains limited to reviewed task policies.
 
 ## Try a task locally
 
@@ -58,7 +58,7 @@ Validation additionally compares `progress.md` with the reconstructed report, al
 2. The repository owner applies the `autonomous` label or dispatches **Engineering issue intake** on main with the issue number. Check [intake permissions and setup](INTAKE.md) first.
 3. Open the resulting draft PR on `task/issue-N` and follow its progress link. Intake stops at `PLANNING`. It uses GitHub Actions and makes no paid model calls.
 
-A new issue needs its own reviewed plan, permitted files, independent checks and spending authorization before hosted execution. Copying the workflows into another repository will not enable execution there. Reusable integration is tracked in [#16](https://github.com/bmantoni/autonomous-engineering/issues/16).
+A new issue needs its own reviewed plan, permitted files, independent checks and spending authorization before hosted execution. For intake in a second repository, install the [pinned caller](examples/engineering.yml) using the [adoption guide](REUSABLE.md).
 
 ## Review the execution trials
 

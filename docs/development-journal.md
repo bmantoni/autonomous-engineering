@@ -59,3 +59,7 @@ The CLI then inspected its own [checkpoint](https://github.com/bmantoni/autonomo
 **We’re building from individual workers up to overall planning.** We started by asking whether one worker could make a change that independent tests could verify. Then we tested whether a fresh worker could continue from that result. For issue #15, we supplied the milestone plan. A future planner will need to break down an arbitrary issue and revise the remaining work as evidence and owner decisions come in.
 
 **We designed for milestone handoffs from the start.** Even the first arithmetic experiment passed a verified result to a clean runner. On issue #15, the first worker built status and history. The controller tested and committed that work. The second worker picked up the code, checkpoint and recorded owner decision, then built strict validation. Each worker had an engineering assignment. The owner’s reply shaped the work without requiring a worker dedicated to answering comments.
+
+### 7 · A second repository has its own permission boundary
+
+The [visualizer trial](../REUSABLE.md#integration-evidence) exercised the same pinned controller under a different repository token. Both checkouts and the first checkpoint succeeded. Draft creation returned 403. After Codex opened the draft via the connector, the workflow attached the PR, updated the tracker and posted its progress link. A repeat left the head and comment unchanged. This demonstrated recovery without expanding permissions. A fully automatic first run still depends on the caller allowing Actions to open PRs.

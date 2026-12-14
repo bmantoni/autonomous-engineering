@@ -1,0 +1,96 @@
+name: Reusable engineering intake
+on:
+  workflow_call:
+    inputs:
+      issue:
+        description: Decimal issue number in the caller
+        required: true
+        type: string
+    outputs:
+      pr:
+        description: Draft pull request number
+        value: ${{ jobs.intake.outputs.pr }}
+      tracker:
+        description: Progress report URL
+        value: ${{ jobs.intake.outputs.tracker }}
+permissions: {}
+jobs:
+  intake:
+    if: >-
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.event.repository.default_branch == 'main' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && !github.event.deleted &&
+        github.ref == format('refs/heads/intake-smoke/{0}', inputs.issue)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: engineering-issue-${{ inputs.issue }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    outputs:
+      pr: ${{ steps.start.outputs.pr }}
+      tracker: ${{ steps.start.outputs.tracker }}
+    steps:
+      - name: Check out caller as data
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: caller
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/
+          sparse-checkout-cone-mode: false
+      - name: Check out reviewed controller
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: 239b16c21c742dbfdd2c7dfad327430dc74d17ab
+          path: controller
+          persist-credentials: false
+      - id: start
+        working-directory: controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue }}
+        run: |
+          python -I -B - <<'PY'
+          import os, re, subprocess, sys
+          sys.path.insert(0, os.getcwd())
+          from autonomous.controller import require
+          from autonomous.intake import GitHub, intake
+
+          def start(api, repo, actor, raw, sha):
+              require(re.fullmatch(r"[1-9][0-9]{0,9}", raw), "Expected positive decimal issue")
+              actual = subprocess.check_output(["git", "-C", "../caller", "rev-parse", "HEAD"], text=True)
+              require(actual.strip() == sha, "Wrong caller checkout")
+              # Both permitted triggers represent explicit owner intake, never a label or PR event.
+              pid, tracker = intake(api, repo, actor, "workflow_dispatch", int(raw))
+              marker = f"<!-- intake-progress:{repo.lower()}:{raw} -->"
+              path = f"/issues/{pid}/comments"
+              for page in range(1, 11):
+                  comments = api(f"{path}?per_page=100&page={page}")
+                  if any(c["user"]["login"] == "github-actions[bot]" and
+                         c["body"].startswith(marker) for c in comments):
+                      break
+                  if len(comments) < 100:
+                      api(path, "POST", body=f"{marker}\n\nIntake linked #{raw} to this draft. "
+                          f"[View progress]({tracker}). No worker or deployment started.")
+                      break
+              else:
+                  raise ValueError("Comment history too large to verify")
+              return pid, tracker
+
+          if __name__ == "__main__":
+              env = os.environ
+              repo = env["GITHUB_REPOSITORY"]
+              pid, tracker = start(GitHub(repo, env["GH_TOKEN"]), repo, env["GITHUB_ACTOR"],
+                                   env["ISSUE_NUMBER"], env["GITHUB_SHA"])
+              with open(env["GITHUB_OUTPUT"], "a") as out:
+                  print(f"pr={pid}\ntracker={tracker}", file=out)
+              with open(env["GITHUB_STEP_SUMMARY"], "a") as out:
+                  print(f"[Draft #{pid}](https://github.com/{repo}/pull/{pid}) · [Tracker]({tracker})", file=out)
+          PY

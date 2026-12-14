@@ -1,0 +1,18 @@
+name: Engineering intake
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Open issue number
+        required: true
+        type: string
+permissions: {}
+jobs:
+  intake:
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@fccb180a05bc2265f079f96e204798e2f2cde365
+    with:
+      issue: ${{ inputs.issue }}
