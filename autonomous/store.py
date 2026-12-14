@@ -1,0 +1,135 @@
+"""Local task storage. Git publishes the files, never the machine-local lock."""
+import hashlib
+import json
+import os
+import tempfile
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .controller import identity, replay, require
+
+
+class Conflict(RuntimeError):
+    """Another writer owns the task or the caller read an older revision."""
+
+
+@contextmanager
+def _lock(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / ".writer.lock").open("a+b") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise Conflict("Task is busy") from error
+        yield  # Closing the descriptor releases the lock, including on process exit.
+
+
+def _replace(path, content):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        name = Path(tmp.name)
+        try:
+            tmp.write(content.encode("utf-8"))
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        except BaseException:
+            tmp.close()
+            name.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(name, path)
+    finally:
+        name.unlink(missing_ok=True)
+
+
+def _digest(events):
+    raw = json.dumps(events, sort_keys=True, allow_nan=False).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _event(action, data, next_action):
+    return dict(at=datetime.now(timezone.utc).isoformat(), action=action,
+                data=data, next=next_action)
+
+
+def markdown(s):
+    def safe(value):
+        # Keep issue text inert, including pipes and line breaks in tables.
+        return " ".join(str(value).splitlines()).replace("&", "&amp;").replace(
+            "<", "&lt;").replace(">", "&gt;").replace("|", "&#124;")
+
+    lines = [f"# {s['repository']} #{s['issue']}", "",
+             f"**{s['status']}** · Revision {s['revision']} · {s['updated']}",
+             "", f"Branch {safe(s['branch'])} · PR {s['pr'] or 'pending'}",
+             "", f"Latest activity — {s['activity']}", "", f"Next — {safe(s['next'])}"]
+    if s["pending"] or s.get("reason"):
+        lines += ["", f"Attention — {safe(s['pending'] or s['reason'])}"]
+    lines += ["", "## Original request", "", safe(s["requirements"]),
+              "", "## Acceptance criteria", ""]
+    lines.extend(f"{i}. {safe(c)}" for i, c in enumerate(s["criteria"], 1))
+    lines += ["", "## Milestones", "", "| # | Work | Criterion | Status | Evidence |",
+              "| --- | --- | --- | --- | --- |"]
+    for i, m in enumerate(s["milestones"], 1):
+        evidence = " · ".join(e["action"] + " — " + safe(e["detail"]) for e in m["evidence"])
+        lines.append(f"| {i} | {safe(m['title'])} | {m['criterion']} | {m['status']} | {evidence} |")
+    lines += ["", "## Decisions", ""]
+    for d in s["decisions"]:
+        lines.append(f"- Comment {d['comment']} · {safe(d['question'])} — {safe(d['decision'])}")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+class TaskStore:
+    def __init__(self, root, repository, issue):
+        self.key = identity(repository, issue)
+        owner, repo = self.key[0].split("/")
+        self.directory = (Path(root) / ".autonomous" / "tasks" / f"owner-{owner}"
+                          / f"repo-{repo}" / f"issue-{issue}")
+        self.path = self.directory / "state.json"
+        self.tracker = self.directory / "progress.md"
+
+    def _read(self):
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        require(isinstance(doc, dict) and type(doc.get("version")) is int
+                and doc["version"] == 1, "Unsupported checkpoint version")
+        events = doc.get("events")
+        require(doc.get("checksum") == _digest(events), "Damaged history")
+        state = replay(events)
+        require(doc.get("state") == state, "Snapshot disagrees with history")
+        require((state["repository"], state["issue"]) == self.key, "Wrong task")
+        return doc
+
+    def _save(self, events):
+        state = replay(events)
+        doc = dict(version=1, checksum=_digest(events), events=events, state=state)
+        _replace(self.path, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        _replace(self.tracker, markdown(state))
+        return state
+
+    def create(self, *, requirements, criteria, branch, next_action):
+        with _lock(self.directory):
+            if self.path.exists():
+                raise Conflict("Task already exists")
+            data = dict(repository=self.key[0], issue=self.key[1], branch=branch,
+                        requirements=requirements, criteria=criteria)
+            return self._save([_event("create", data, next_action)])
+
+    def load(self):
+        with _lock(self.directory):
+            doc = self._read()
+            expected = markdown(doc["state"])
+            if not self.tracker.exists() or self.tracker.read_bytes() != expected.encode():
+                _replace(self.tracker, expected)
+            return doc["state"]
+
+    def apply(self, revision, action, *, next_action, **data):
+        with _lock(self.directory):
+            doc = self._read()
+            if type(revision) is not int or doc["state"]["revision"] != revision:
+                raise Conflict("Reload the latest revision")
+            return self._save(doc["events"] + [_event(action, data, next_action)])
