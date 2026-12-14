@@ -6,6 +6,8 @@ lives on its branch. The integration PR contains trusted workflow code only.
 
 ## Automatic continuation
 
+[The automatic trial](https://github.com/bmantoni/autonomous-engineering/actions/runs/49182231043) verified 75,744 after one owner reply. A repeat needs fresh authorization.
+
 The [manual trial](https://github.com/bmantoni/autonomous-engineering/actions/runs/49181373259)
 verified the owner's square request. From VERIFIED, run Cross-run recovery
 on main with **arm** and explicitly authorize one invocation. This posts a

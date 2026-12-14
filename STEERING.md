@@ -52,5 +52,4 @@ The key's spend cap is external. Counts track reservations, not invoices.
 
 Run python -m unittest test_steering test_controller on a trusted checkout.
 Local tests cover the pause, clarification, feedback, format, stop, failure,
-cancellation, injection, replay and budget paths. See the task branch for
-live evidence. No change to the older arithmetic or worker fixtures.
+cancellation, injection, replay and budget paths. The [hosted trial](https://github.com/bmantoni/autonomous-engineering/actions/runs/49250429506) resolved both preferences in one reply. Separate clarification replies were tested locally.

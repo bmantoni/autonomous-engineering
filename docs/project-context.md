@@ -1,0 +1,35 @@
+# Project context
+
+This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9). The [README](../README.md) covers use, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence. This snapshot describes main at `d450f35` on December 14, 2026.
+
+## Why GitHub holds the state
+
+[Visualizer issue #24](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/24) asked for engineering work that an owner could supervise from a phone while the development machine was offline. A branch survives runner shutdown, a draft PR gives the owner a discussion surface and a Markdown report lets them inspect progress without a local tool. The framework lives separately so the controller has no dependency on rendering or GPU infrastructure.
+
+## Follow a task through the system
+
+1. **Intake.** `autonomous/intake.py` checks the repository, owner, issue and trigger. It snapshots the requirements and checklist, creates a task ref through the GitHub API, opens a draft and attaches the PR number in a second checkpoint. A repeat reconciles existing artifacts. Changed requirements or conflicting history require human review.
+2. **State.** `TaskStore` keeps `state.json` and derived `progress.md` under `.autonomous/tasks/owner-<owner>/repo-<repo>/issue-<n>/`. Load validates the version, task identity, event checksum and replayed snapshot. A valid history can rebuild a missing or stale report. Investigate invalid JSON or replay mismatches before proceeding. Never edit the report to advance a task.
+3. **Execution.** The worker trial in `autonomous/worker.py` accepts a structured report and candidate source. Trusted checks constrain the path and syntax, then exercise behavior in a resource-limited offline container. A separate job with GitHub write access publishes accepted code and evidence. A failed candidate must stay out of the task branch.
+4. **Continuation.** `autonomous/continuation.py` selects the next step of a fixed two-step plan. Each invocation starts from a checked branch head. A persisted claim precedes model work. Verified work is skipped and an uncertain claim stops execution. The second check exercises both helpers together.
+5. **Steering.** `autonomous/steering.py` checks the live PR comment, identity, freshness and checkpoint before accepting input. `autonomous/budget.py` tracks grants and reservations. A bounded classifier interprets the reply. Trusted code selects among fixed outcomes and renders the review file. The worker, continuation and steering trials use separate issues. An arbitrary intake does not flow through all three.
+
+## Recovery and trust boundaries
+
+- A local writer lock and expected revision guard a single store. Across runners, use per-issue Actions concurrency, head checks and fast-forward updates. A checksum detects corruption but cannot establish who wrote the data.
+- Start recovery from the branch and compare the latest event with the run and PR. A missing comment can coexist with a successful commit. Reconcile before repeating a side effect. Never rewind history to reuse an authorization.
+- Treat a reservation as consumed even if the outcome is unclear. Invocation counts measure authorization use. Check the provider separately for charges. Cancel an active Actions run before requesting a queued stop.
+- Keep secrets and publication permissions away from candidate code. Treat model classifications as proposals within a closed schema. Verify acceptance criteria independently. `READY_FOR_REVIEW` does not change GitHub draft status or authorize a merge.
+
+## Validation and next work
+
+From a trusted checkout with Python 3.11+ and PyYAML installed, run the following commands. Docker-dependent checks need a working Docker installation. The spike test executes embedded workflow Python with simulated outputs.
+
+```sh
+python -m unittest test_steering test_controller test_continuation test_worker test_intake test_recovery
+python test_spike.py
+```
+
+At this snapshot, #10 and #11 are closed. #12 through #14 remain open despite successful bounded trials. Compare each requirement with the [journal](development-journal.md) before closing any issue.
+
+The planned [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) is the next opportunity to combine owner steering with two independently verified milestones on one task. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the Modal trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and GPU spending require their own authorization.

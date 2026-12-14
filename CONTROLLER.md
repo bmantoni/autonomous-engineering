@@ -1,6 +1,6 @@
 # Increment 1 · Generic task controller
 
-[Issue #10](https://github.com/bmantoni/autonomous-engineering/issues/10) · [Roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9) · [Draft PR #18](https://github.com/bmantoni/autonomous-engineering/pull/18)
+[Issue #10](https://github.com/bmantoni/autonomous-engineering/issues/10) · [Roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9) · [PR #18](https://github.com/bmantoni/autonomous-engineering/pull/18)
 
 | Milestone | Status | Evidence |
 | --- | --- | --- |
@@ -8,7 +8,7 @@
 | Versioned storage and Markdown | Tested locally | Corrupt history, incompatible versions, wrong task and interrupted tracker replacement |
 | Concurrency and restart | Tested locally on Windows | A second Python process loses the writer race. A different task can proceed. A fresh process repairs the tracker. |
 
-Next action is code review. GitHub intake and coordination across hosted runners follow in #11.
+[Issue intake](INTAKE.md) builds on this local controller and coordinates hosted runs.
 
 ## Use the controller
 
