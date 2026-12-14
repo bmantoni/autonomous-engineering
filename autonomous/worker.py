@@ -19,6 +19,8 @@ PR = 24
 BRANCH = "task/issue-22"
 BASE = "b15c0056be096cad2fbce877f33b4f7b07219263"
 TARGET = "autonomous/elapsed.py"
+# Docker Official Image, python:3.12-slim, linux/amd64.
+IMAGE = "python@sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217"
 CHECKS = [0, 1, 59, 60, 61, 3599, 3600, 3661, 86400, 360000, 10**24 + 7,
           -1, -3600, True, False, 2.5, "60", None, [], {}]
 
@@ -84,7 +86,7 @@ print(json.dumps(answers))
 def check(source):
     cmd = ["docker", "run", "--rm", "-i", "--network=none", "--read-only",
            "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=65534:65534",
-           "--pids-limit=32", "--memory=128m", "--cpus=1", "python:3.12-slim",
+           "--pids-limit=32", "--memory=128m", "--cpus=1", IMAGE,
            "python", "-I", "-S", "-B", "-c", HARNESS]
     result = subprocess.run(cmd, input=json.dumps([source, CHECKS]), text=True,
                             capture_output=True, timeout=90, check=True)

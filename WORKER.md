@@ -32,8 +32,8 @@ Only the allowed UTF-8 source is transported, never a worker-supplied patch,
 command, commit or destination. A fresh runner validates the report and
 source, then invokes a disposable Python container without mounted files,
 network, credentials or root privileges. The controller compares results
-against 20 fixed cases outside the container. The Python image uses a
-version tag. Before broader use, pin and maintain its platform digest.
+against 20 fixed cases outside the container. The official Python 3.12 slim
+image is pinned to its Linux amd64 manifest digest in autonomous/worker.py.
 
 A separate job on the workflow revision rechecks the PR and head. It
 publishes through the Git data API without running candidate code. Only
