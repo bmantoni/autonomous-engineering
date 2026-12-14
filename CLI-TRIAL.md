@@ -2,7 +2,11 @@
 
 [Issue #15](https://github.com/bmantoni/autonomous-engineering/issues/15) uses [draft #33](https://github.com/bmantoni/autonomous-engineering/pull/33). The owner [selected strict validation](https://github.com/bmantoni/autonomous-engineering/pull/33#issuecomment-7694058149). Local Codex recorded that reply at revision 7 and prepared the command entry point and acceptance tests. The workflow rechecks the live comment. It does not interpret new replies or authorize spending from comments.
 
-## Run and verify
+## Verified outcome
+
+[Run 49257258896](https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896) passed both worker checks and [published the outcome](https://github.com/bmantoni/autonomous-engineering/pull/33#issuecomment-7694329879). The starting head has been consumed. Do not rewind the branch to repeat the trial.
+
+## Original procedure
 
 1. On main, the owner dispatches **Build checkpoint CLI** with approval unchecked. Confirm the original draft head `e59ad40`, owner decision and isolated positive and negative controls pass. This preflight uses no model calls.
 2. With separate spending approval, dispatch once with approval checked. The run repeats preflight and permits at most two worker invocations under the external key limit. Reruns cannot claim work.
