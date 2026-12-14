@@ -1,12 +1,12 @@
 # bmantoni/autonomous-engineering #15
 
-**IMPLEMENTING** · Revision 8 · 2026-12-14T09:44:21.406849+00:00
+**IMPLEMENTING** · Revision 11 · 2026-12-14T09:45:22.025842+00:00
 
 Branch task/issue-15 · PR 33
 
-Latest activity — begin
+Latest activity — verify
 
-Next — Run 49257258896 claimed milestone 1. Inspect before retrying.
+Next — Continue to the next unverified criterion.
 
 ## Original request
 
@@ -22,7 +22,7 @@ Next — Run 49257258896 claimed milestone 1. Inspect before retrying.
 
 | # | Work | Criterion | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| 1 | Build status and history views | 1 | PLANNED |  |
+| 1 | Build status and history views | 1 | VERIFIED | implement — autonomous/views.py SHA256 367fd1a0c6fd982e74b50fa11a78ff90657636f210a08e469b41d4ede15ff9e9 · test — Isolated checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896 · verify — Matched independent expectations for criterion 1. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896 |
 | 2 | Evaluate checkpoint validity and report progress | 2 | PLANNED |  |
 | 3 | Verify fresh continuation and owner decision | 3 | PLANNED |  |
 

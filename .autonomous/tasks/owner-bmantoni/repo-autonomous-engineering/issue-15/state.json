@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "e4a59f2e0ce1d7dfebeafb3a217f9c3e6eb5a27f32389cb26abaca51fbf8f581",
+  "checksum": "7482f885b2974a9fe0cae006ea2410411e37492f918addd2a36a59cb56044084",
   "events": [
     {
       "at": "2026-12-14T09:34:10.345207+00:00",
@@ -77,6 +77,30 @@
         "milestone": 1
       },
       "next": "Run 49257258896 claimed milestone 1. Inspect before retrying."
+    },
+    {
+      "at": "2026-12-14T09:45:22.021338+00:00",
+      "action": "implement",
+      "data": {
+        "evidence": "autonomous/views.py SHA256 367fd1a0c6fd982e74b50fa11a78ff90657636f210a08e469b41d4ede15ff9e9"
+      },
+      "next": "Continue to the next unverified criterion."
+    },
+    {
+      "at": "2026-12-14T09:45:22.023778+00:00",
+      "action": "test",
+      "data": {
+        "evidence": "Isolated checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+      },
+      "next": "Continue to the next unverified criterion."
+    },
+    {
+      "at": "2026-12-14T09:45:22.025842+00:00",
+      "action": "verify",
+      "data": {
+        "evidence": "Matched independent expectations for criterion 1. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+      },
+      "next": "Continue to the next unverified criterion."
     }
   ],
   "state": {
@@ -95,8 +119,21 @@
       {
         "title": "Build status and history views",
         "criterion": 1,
-        "status": "PLANNED",
-        "evidence": []
+        "status": "VERIFIED",
+        "evidence": [
+          {
+            "action": "implement",
+            "detail": "autonomous/views.py SHA256 367fd1a0c6fd982e74b50fa11a78ff90657636f210a08e469b41d4ede15ff9e9"
+          },
+          {
+            "action": "test",
+            "detail": "Isolated checks passed. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+          },
+          {
+            "action": "verify",
+            "detail": "Matched independent expectations for criterion 1. https://github.com/bmantoni/autonomous-engineering/actions/runs/49257258896"
+          }
+        ]
       },
       {
         "title": "Evaluate checkpoint validity and report progress",
@@ -123,10 +160,10 @@
     ],
     "pending": null,
     "suspended": null,
-    "active": 1,
-    "revision": 8,
-    "activity": "begin",
-    "updated": "2026-12-14T09:44:21.406849+00:00",
-    "next": "Run 49257258896 claimed milestone 1. Inspect before retrying."
+    "active": null,
+    "revision": 11,
+    "activity": "verify",
+    "updated": "2026-12-14T09:45:22.025842+00:00",
+    "next": "Continue to the next unverified criterion."
   }
 }
