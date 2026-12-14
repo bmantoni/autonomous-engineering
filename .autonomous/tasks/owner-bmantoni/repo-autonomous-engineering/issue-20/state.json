@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checksum": "ff3603b0da09ebacb625e1dec66151e85897bdea70bf8280a714624100a64311",
+  "checksum": "2249c697508b2fd28abdb81bbc84c34a06b34cbea7b489e7b578cf2969d87a72",
   "events": [
     {
       "at": "2026-12-14T00:38:21.924737+00:00",
@@ -17,6 +17,14 @@
         ]
       },
       "next": "Open a draft PR and attach its number."
+    },
+    {
+      "at": "2026-12-14T00:46:11.819238+00:00",
+      "action": "attach_pr",
+      "data": {
+        "pr": 21
+      },
+      "next": "Plan milestones against the criteria."
     }
   ],
   "state": {
@@ -24,7 +32,7 @@
     "issue": 20,
     "requirements": "Intake smoke test · Create one recoverable draft PR\n\nLive validation of #11. Intake only. Keep the generated PR in draft. No implementation worker, inference or deployment.\n\n## Acceptance criteria\n- [ ] Create one task branch and one draft PR linked to a readable progress tracker.\n- [ ] Preserve all criteria and attach the PR number in a revision 2 PLANNING checkpoint.\n- [ ] Repeat intake without changing the branch commit or creating another PR.",
     "branch": "task/issue-20",
-    "pr": null,
+    "pr": 21,
     "criteria": [
       "Create one task branch and one draft PR linked to a readable progress tracker.",
       "Preserve all criteria and attach the PR number in a revision 2 PLANNING checkpoint.",
@@ -37,9 +45,9 @@
     "pending": null,
     "suspended": null,
     "active": null,
-    "revision": 1,
-    "activity": "create",
-    "updated": "2026-12-14T00:38:21.924737+00:00",
-    "next": "Open a draft PR and attach its number."
+    "revision": 2,
+    "activity": "attach_pr",
+    "updated": "2026-12-14T00:46:11.819238+00:00",
+    "next": "Plan milestones against the criteria."
   }
 }
