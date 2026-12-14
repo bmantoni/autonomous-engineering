@@ -6,8 +6,8 @@
 | --- | --- |
 | Two criteria and pinned intake | Read-only preflight matched 1487a87 |
 | Plan, recovery and stopping rules | Local tests passed |
-| Two fresh engineering invocations | Awaiting hosted validation |
-| Independent composition check and final evidence | Local fixtures passed, hosted run pending |
+| Two fresh engineering invocations | [Hosted run passed](https://github.com/bmantoni/autonomous-engineering/actions/runs/49193787792) |
+| Independent composition check and final evidence | Six hosted composition cases passed at revision 15 |
 
 ## Trial
 

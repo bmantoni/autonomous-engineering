@@ -13,7 +13,7 @@ No automatic approval, merge, paid retry or deployment is included.
 | Change collection | Tested on a disposable checkout of b15c005 with tracked, untracked and ignored extra changes |
 | Report, path, signatures and behavior | Local tests accepted the known good fixture and rejected negative controls |
 | Controller commits | Simulated success published code and evidence. Failure published only a blocked checkpoint |
-| Docker and hosted execution | Require GitHub-hosted validation |
+| Docker and hosted execution | [Hosted checks passed](https://github.com/bmantoni/autonomous-engineering/actions/runs/49189286561) for issue #22 |
 
 ## Operator guide
 

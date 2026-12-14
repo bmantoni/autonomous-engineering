@@ -8,7 +8,7 @@
 | Publish initial checkpoint and open draft PR | Tested against simulated GitHub endpoints |
 | Resume interrupted intake without duplicates | Tested after three lost API responses |
 
-Next action is a hosted smoke test after [PR #19](https://github.com/bmantoni/autonomous-engineering/pull/19) lands on main. No Codex or deployment credentials are needed.
+[The hosted trial](docs/development-journal.md) recovered from a PR creation permission failure and reused the same draft on repeat intake.
 
 ## Start a task
 
@@ -52,5 +52,4 @@ after linking the draft PR and writing its number to the task checkpoint.
 Run `python -m unittest test_intake test_controller test_recovery` with Python
 3.11+. The intake tests simulate lost acknowledgments after branch creation,
 PR creation and final ref update. Each recovery leaves one branch and PR.
-Hosted API permissions, event delivery and concurrent scheduling remain
-unverified. Future workers must share the same concurrency group.
+The hosted trial exercised permissions and label delivery. Concurrent hosted scheduling remains unverified. Future workers must share the same concurrency group.

@@ -1,37 +1,57 @@
-# autonomous-engineering
-GitHub-native autonomous engineering with observable progress and natural-language human oversight
+# Autonomous Engineering
 
-## Phase 1 experiment
+Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The hosted workflows currently run only in `bmantoni/autonomous-engineering`, where specific tasks have reviewed execution policies.
 
-See [progress](TRACKER.md). With Python 3.11+ and PyYAML installed, run
-`python test_spike.py` on a trusted checkout. This executes Python extracted
-from the workflow with simulated results. It does not invoke Codex.
+## Try a task locally
 
-After review and merge, restrict the codex-spike GitHub environment to main
-and configure OPENAI_API_KEY there. Confirm an external usage limit before
-dispatch. The workflow limits time, not dollars. Never supply Modal credentials.
-Only bmantoni can initiate the experiment on main. Select Hosted Codex feasibility
-under Actions and explicitly authorize the two calls. Cancel from the run page.
-No automatic retries. Reruns skip the jobs, so inspect both job summaries.
+From the root of a trusted checkout, run this example with Python 3.11 or newer. It uses the standard library, makes no network requests and removes its scratch files when it exits.
 
-The first runner doubles a random integer. Only a verified number passes
-through a GitHub job output to a clean runner for squaring. Neither runner
-checks out project code. Record the run link, elapsed times, tool steps,
-network probe outcome and both verified values in the tracker. Review logs
-for permission errors and secret handling before claiming success.
+```python
+from tempfile import TemporaryDirectory
+from autonomous import TaskStore
 
-This tests fresh processes within one run. Recovery across separate runs
-from branch and PR state, comment authorization and remote deployment
-remain separate gates. See the [action manifest](https://github.com/openai/codex-action/blob/7c536bb5d85a1862fb9196883f1e73ac7f857114/action.yml).
+with TemporaryDirectory() as root:
+    task = TaskStore(root, "example/project", 42)
+    state = task.create(
+        requirements="Export CSV",
+        criteria=["Round-trip a Unicode row"],
+        branch="task/issue-42",
+        next_action="Plan the writer",
+    )
+    state = task.apply(state["revision"], "plan", title="CSV writer",
+                       criterion=1, next_action="Implement the writer")
+    task.apply(state["revision"], "begin", milestone=1,
+               next_action="Write the code")
+    resumed = TaskStore(root, "example/project", 42)
+    assert resumed.load()["status"] == "IMPLEMENTING"
+    print(resumed.tracker.read_text(encoding="utf-8"))
+```
 
-See [cross-run recovery](RECOVERY.md) for the next experiment.
+The report should show the active milestone and next action. The branch name is recorded as metadata. This example creates no Git branch and runs no coding agent.
 
-See the [generic task controller](CONTROLLER.md) for the offline Python API, checkpoint format and validation tests.
+For your project, use a persistent working directory, your repository name and the issue number. Call `create` once. On subsequent runs, call `load()` and use the returned revision for the next transition. If another writer wins, reload and reassess before repeating any work. See the [controller guide](CONTROLLER.md) for verification, suspension and recovery.
 
-See [issue intake](INTAKE.md) for owner-authorized task branches and draft PRs.
+## Start a hosted task in the trial repository
 
-See the [engineering worker trial](WORKER.md) for independent checks and controlled publication.
+1. Give an open, unlocked issue a clear description and a checklist like this one.
 
-See [milestone continuation](CONTINUATION.md) for the two-step trial and recovery rules.
+   ```markdown
+   ## Acceptance criteria
+   - [ ] Export a row containing Unicode characters.
+   - [ ] Read it back without losing characters.
+   ```
 
-See [task steering](STEERING.md) for owner replies, task-wide spending limits and safe interruption.
+2. The repository owner applies the `autonomous` label or dispatches **Engineering issue intake** on main with the issue number. Check [intake permissions and setup](INTAKE.md) first.
+3. Open the resulting draft PR on `task/issue-N` and follow its progress link. Intake stops at `PLANNING`. It uses GitHub Actions and makes no paid model calls.
+
+A new issue needs its own reviewed plan, permitted files, independent checks and spending authorization before hosted execution. Copying the workflows into another repository will not enable execution there. Reusable integration is tracked in [#16](https://github.com/bmantoni/autonomous-engineering/issues/16).
+
+## Review the execution trials
+
+- [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.
+- [Continuation](CONTINUATION.md) covers two milestones and interruption recovery.
+- [Steering](STEERING.md) covers owner replies, expiration and invocation limits.
+
+For paid trials, restrict the `codex-spike` environment to main, store `OPENAI_API_KEY` there and confirm an external spend limit. Workflow timeouts and invocation counts cannot guarantee a dollar ceiling. A review-ready checkpoint still requires human review and explicit merge approval.
+
+For implementation details, see [project context](docs/project-context.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](TRACKER.md) and [cross-run recovery](RECOVERY.md).

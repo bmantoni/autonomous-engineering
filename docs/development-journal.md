@@ -1,0 +1,47 @@
+# Development journal
+
+These entries preserve the observations behind engineering decisions for future contributors and the separate blogging project. Dates use New York time. Each result applies to the linked trial.
+
+## December 13, 2026
+
+### A clean runner can continue from a verified value
+
+The [first attempt](https://github.com/bmantoni/autonomous-engineering/actions/runs/49179484081) failed before inference because the pinned action already supplied a Git flag. After removing the duplicate, [two clean runners](https://github.com/bmantoni/autonomous-engineering/actions/runs/49179642988) generated and executed Python. The first doubled 18,936 to 37,872. The second squared that verified value to obtain 1,434,288,384. Independent assertions checked both results.
+
+Only the number crossed the job boundary. Both optional network probes failed, so this established same-run handoff without establishing general network access or recovery after a run ended.
+
+### The owner can walk away mid-conversation
+
+A [start run](https://github.com/bmantoni/autonomous-engineering/actions/runs/49181003264) asked whether to double or square 37,872 on [PR #6](https://github.com/bmantoni/autonomous-engineering/pull/6). A [separate run](https://github.com/bmantoni/autonomous-engineering/actions/runs/49181056272) recovered the waiting state. Even an interruption between capturing the owner's reply and manually authorizing interpretation left enough information to [finish the square request](https://github.com/bmantoni/autonomous-engineering/actions/runs/49181373259).
+
+With a [one-use grant](https://github.com/bmantoni/autonomous-engineering/actions/runs/49181761846), the owner's [“Double it”](https://github.com/bmantoni/autonomous-engineering/pull/6#issuecomment-7683078267) triggered [automatic continuation](https://github.com/bmantoni/autonomous-engineering/actions/runs/49182231043) to 75,744. The model interpreted the words and trusted code did the arithmetic. This early fixture used its own signed checkpoint.
+
+### 1 · A readable tracker can be disposable
+
+[PR #18](https://github.com/bmantoni/autonomous-engineering/pull/18) generalized the recovery idea. Local tests interrupted Markdown replacement, reopened the store from a fresh process and recovered the report from validated history. A competing writer lost the race without blocking an unrelated task. This gave reviewers a convenient view while leaving one authoritative record. Hosted coordination still needed separate tests.
+
+### 2 · A GitHub permission failure became a recovery test
+
+On [issue #20](https://github.com/bmantoni/autonomous-engineering/issues/20), GitHub accepted the initial branch commit but returned 403 when Actions tried to open a PR. After the owner enabled PR creation, [the retry](https://github.com/bmantoni/autonomous-engineering/actions/runs/49186312046/attempts/2) reused the branch and opened [draft #21](https://github.com/bmantoni/autonomous-engineering/pull/21). [Repeating the label](https://github.com/bmantoni/autonomous-engineering/actions/runs/49187275106) left one PR, three criteria and the same revision 2 head, `8cfe9a3`.
+
+The useful recovery boundary was each externally visible write. Intake could reconcile a partially completed operation without spending a model call.
+
+### 3 · Who decides whether generated code works?
+
+After [hosted controls](https://github.com/bmantoni/autonomous-engineering/actions/runs/49189229907), [one invocation](https://github.com/bmantoni/autonomous-engineering/actions/runs/49189286561) proposed `autonomous/elapsed.py`. Twenty independent cases covered inputs including booleans, negative numbers and durations beyond 24 hours. The publisher committed the accepted result at `481f53d` on [draft #24](https://github.com/bmantoni/autonomous-engineering/pull/24).
+
+The model could propose one file. Independent tests defined success and a separate job held publication rights. The checkpoint reached review readiness while the PR remained a draft. This policy covered one helper.
+
+### 4 · A second milestone has to work with the first
+
+The [initial run](https://github.com/bmantoni/autonomous-engineering/actions/runs/49193412599) failed during proxy startup. The model step was skipped. [PR #28](https://github.com/bmantoni/autonomous-engineering/pull/28) explicitly passed the named secret, added a presence check and confined recovery to the known interrupted head. That evidence justified a narrow recovery path without introducing automatic paid retries.
+
+[Two fresh invocations](https://github.com/bmantoni/autonomous-engineering/actions/runs/49193787792) produced `counts.py` and `progress.py`. Six counting cases, seven percentage cases and six composition cases checked results such as `2/3 verified (66%)`. [Revision 15](https://github.com/bmantoni/autonomous-engineering/pull/26#issuecomment-7684903283) recorded the outcome. The composition cases tested the interface between independently generated changes. The plan itself was predefined.
+
+## December 14, 2026
+
+### 5 · One reply can settle two decisions
+
+[The steering trial](https://github.com/bmantoni/autonomous-engineering/actions/runs/49249727819) allowed up to three interpretation calls over 24 hours. The owner [answered both preferences together](https://github.com/bmantoni/autonomous-engineering/pull/30#issuecomment-7693204725) with “Use markdown and include the issue link.” [One interpretation](https://github.com/bmantoni/autonomous-engineering/actions/runs/49250429506) supplied both choices. A fixed template produced [the review document](https://github.com/bmantoni/autonomous-engineering/blob/26075cbaad47b45640f54c90e43425d80ce07fa8/.autonomous/tasks/owner-bmantoni/repo-autonomous-engineering/issue-29/review.md) and the task stopped.
+
+The grant was a ceiling. Once both decisions were known, there was no reason to ask again or use the remaining calls. Local tests exercised clarification. A live partial answer followed by a separate reply remains a useful experiment for the next integrated task.
