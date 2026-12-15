@@ -109,3 +109,9 @@ Offline replay of the visualizer's revision 19 selected the static inventory che
 The simulated PR paused before worker one and again after its verified handoff. A fresh owner reply resumed the approved sequence without changing its scope. The second worker read the first result, and the controller stopped before deployment. Removing the execution allowance still prevented a worker from starting after a clear resume.
 
 Two competing replies initially exposed a recovery bug. The controller correctly refused to choose between them but also rejected a fresh question. The adapter now allows a new checkpoint and question while paused. An edited resume blocks continuation, and a lost interpretation response leaves its separate claim intact. Even a classifier returning a resume decision cannot release a worker. All comments and paid interpretation were simulated. The visualizer still needs a hosted caller.
+
+### 14 · One allowance across the task lifecycle
+
+The owner wanted to manage the work through normal GitHub conversation. A separate grant for each ambiguous reply would have required knowing the reply ID or question before configuring a grant. The controller now reserves a shared slot only when an adapter needs inference. In the two-slot simulation, interpretation extracted a requirement to preserve FPS, then replanning used the remaining slot to propose a revision. With only one slot, the request stayed blocked without a replanning call.
+
+The offline migration used the visualizer's existing issue 42 reservation. Reusing its expiry retained one consumed slot. Competing planning and execution writers could not both take the last slot. No live variable or ledger changed during this test.

@@ -9,7 +9,7 @@ on:
         required: true
         type: string
       approve:
-        description: Authorize one paid planning invocation under the key limit
+        description: Request a plan using one shared autonomy slot
         required: true
         type: boolean
         default: false
@@ -37,14 +37,14 @@ jobs:
       ${{ !cancelled() && github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       ((github.event_name == 'workflow_dispatch' && inputs.check_only) ||
-       (needs.intake.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
-        (github.event_name == 'issues' && (vars.PLAN_BUDGET != '' ||
-         startsWith(vars.PLAN_GRANT, format('{0}:', github.event.issue.number))))))) }}
+       (needs.intake.result == 'success' && vars.AUTONOMY_BUDGET != '' &&
+        ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
+         github.event_name == 'issues'))) }}
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@1d09433ff498ff7fce7f98e807de6d78aa5bf759
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@64fda8864f50360030a31c30946e5fffd832cee1
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:

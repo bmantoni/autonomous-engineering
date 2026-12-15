@@ -67,7 +67,10 @@ class VerificationTests(unittest.TestCase):
     def files(self):
         files = self.task.trees[self.task.commits[self.task.head]]
         self.assertEqual(sum(p.endswith(("/state.json", "/progress.md")) for p in files), 2)
-        return {p: v for p, v in files.items() if not p.endswith(("/state.json", "/progress.md"))}
+        parent = self.task.trees[self.task.commits[self.worker.head]]
+        self.assertTrue(parent.keys() <= files.keys())
+        return {p: v for p, v in files.items()
+                if not p.endswith(("/state.json", "/progress.md")) and v != parent.get(p)}
 
     def test_verified_exact_candidate(self):
         result = self.publish(self.verify())

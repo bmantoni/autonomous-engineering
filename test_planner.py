@@ -46,6 +46,10 @@ class Service(Remote):
         if path == "/contents/README.md?ref=base":
             return dict(type="file", size=5, encoding="base64", content="SGVsbG8=")
         result = super().__call__(path, method, **data)
+        if path == "/git/trees":
+            # GitHub preserves unmodified entries when the writer supplies base_tree.
+            self.trees[result["sha"]] = {**self.trees.get(data["base_tree"], {}),
+                                         **self.trees[result["sha"]]}
         if path.startswith("/contents/"):
             result["size"] = len(base64.b64decode(result["content"]))
         if path == "/git/commits":
