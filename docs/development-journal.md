@@ -119,3 +119,11 @@ The offline migration used the visualizer's existing issue 42 reservation. Reusi
 ## 2026-12-15 · One dispatch, three workers
 
 A run ID alone cannot distinguish several fresh jobs inside one owner dispatch. The local simulation used the approved revision 19, a simulated GitHub API, fixture answers and real offline checks. It recorded three separate debits and recovered revision 22 waiting for input before milestone four. The new tests reject gaps, mixed attempts and duplicate stages. Hosted Docker and live worker evidence remain outstanding.
+
+### Keep project policy in the caller
+
+Review of #59 exposed a test-specific assumption in the budget ledger and a worker
+prompt that supplied the answer. The reusable adapter now reads a reviewed caller
+policy. A second, synthetic repository exercised the same loader and preflight.
+A replay with different valid worker parameters reached the same approval boundary.
+This distinguishes deterministic acceptance checks from prescribing a fixture.

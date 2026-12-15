@@ -94,7 +94,7 @@ posting another comment. Never reset the branch to reuse an approval.
 
 The [execution guide](EXECUTION.md) describes how workers reserve slots from
 the same allowance as planning, steering and replanning. The [scoped worker](EXECUTION.md#scoped-worker)
-can be exercised locally with a simulated adapter. Hosted workers are pending integration.
+can be exercised locally with a simulated adapter. Hosted workers require an explicit caller.
 Run `python -B -m unittest test_verification` to exercise the [independent
 verifier and task writer](EXECUTION.md#independent-verification). Docker and the
 preloaded pinned image are required for the isolated integration test.
@@ -102,13 +102,12 @@ preloaded pinned image are required for the isolated integration test.
 Run `python -B -m unittest test_handoffs` to simulate [automatic milestone
 continuation](EXECUTION.md#automatic-continuation). A second worker reads the file
 accepted from the first. The controller stops at the end of the approved scope.
-This test uses in-memory GitHub and worker adapters. Hosted scheduling is pending.
+This test uses in-memory GitHub and worker adapters. Hosted scheduling is opt-in.
 
 Run `python -B -m unittest test_owner_replies` for [owner steering at milestone
 boundaries](EXECUTION.md#owner-steering). A fresh reply can pause or stop work,
 request a revision or resume an existing approval. These tests simulate GitHub
-comments and model interpretation. The visualizer does not yet listen for these
-replies.
+comments and model interpretation. The hosted milestone workflow does not yet listen for these replies.
 
 ## Review the execution trials
 
@@ -120,8 +119,14 @@ For paid trials, restrict the `codex-spike` environment to main, store `OPENAI_A
 
 For implementation details, see [project context](docs/project-context.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](TRACKER.md) and [cross-run recovery](RECOVERY.md).
 
-## Visualizer integration trial
+## Hosted milestone execution
 
-[The example caller](examples/visualizer-local.yml) is specific to visualizer issue 39 and draft 40. It requires the reviewed approval, the autonomous label, the engineering-planner key and at least three available AUTONOMY_BUDGET slots. Run **Visualizer local milestones** on main as the repository owner. The default **preflight** reads the draft and ledger, checks key presence and runs three offline fixtures on a hosted runner. It makes no model request or repository write.
+A project can pin the [read-only preflight](.github/workflows/reusable-preflight.yml) and
+[one-milestone workflow](.github/workflows/reusable-milestone.yml) in its own manual
+workflow. The project owns the reviewed policy, build instructions and checks under
+`.engineering/`. The framework handles approval replay, shared budget reservations,
+job isolation and verified publication. See the [deployment contract](EXECUTION.md#hosted-deployment).
 
-Only after separate spending approval, **execute** repeats preflight and can start up to three Codex workers. Each consumes one shared slot before inference. Review the verification receipts and progress on the draft. A failure or partial run needs investigation. This trial begins at revision 19 only and cannot resume by rerunning a job. No Modal integration is enabled.
+Preflight checks key availability and capacity, then tests the project fixtures without
+requesting inference or writing a reservation. Execute mode requires explicit spending
+authorization. A partial dispatch stops for investigation. Do not retry it automatically.

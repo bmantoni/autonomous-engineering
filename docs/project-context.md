@@ -108,8 +108,17 @@ At this snapshot, #10 and #11 are closed. #12 through #14 remain open despite su
 
 The [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) passed its [two-worker trial](../CLI-TRIAL.md) on draft #33. All three commands use read-only checkpoint replay. Strict validation also checks the derived report. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the Modal trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and GPU spending require their own authorization.
 
-## Issue 50 hosted trial
+## Hosted dispatch boundary
 
-The visualizer caller passes the previous writer's commit to the next reusable job. Each claim replays the signed history and validates the owner comment. The ledger distinguishes stages 1 through 3 within the same Actions run and retains the issue and milestone uniqueness constraint across runs. Each stage gets fresh runners. The model has no checkout or repository permissions. The verifier builds a pinned renderer fixture with FFmpeg and Pillow, then runs the check offline with a read-only filesystem and temporary scratch space. Image preparation needs package downloads. The writer trusts only the direct verifier job output bound to the check, request and candidate, then independently checks the ledger, task and snapshot. Other adapters retain HMAC authentication.
+Project-specific paths, guidance, checks, fixtures and build instructions live in
+the caller repository. The reusable workflows pin framework code and read the
+caller policy at the dispatch SHA on main. Only the offline check jobs execute
+project verification code. Each claim replays signed history and validates the
+owner approval before reserving one slot. Within one Actions run the ledger
+requires consecutive stages with the same issue, draft, proposal, approval
+comment and approved limit. It rejects repeated milestones across runs.
 
-No edited branch code enters the proof image. Stage two can add only samples/storyboard_modal_proof.json. The other stages publish evidence only. The third writer confirms the owner gate. This narrowly scoped caller does not deploy the general steering adapter.
+The writer accepts the dedicated verifier job output bound to the check, request
+and candidate. It independently checks the ledger, task and snapshot. Library
+adapters using HMAC keep their existing contract. See the
+[deployment contract](../EXECUTION.md#hosted-deployment).
