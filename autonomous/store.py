@@ -88,6 +88,11 @@ def markdown(s):
     for i, m in enumerate(s["milestones"], 1):
         evidence = " · ".join(e["action"] + " — " + safe(e["detail"]) for e in m["evidence"])
         lines.append(f"| {i} | {safe(m['title'])} | {m['criterion']} | {m['status']} | {evidence} |")
+    if "consultation" in s:
+        c = s["consultation"]
+        lines += ["", "## Planning answers", "", "Execution scope unchanged.", ""]
+        for q, answer in zip(c["config"]["questions"], c["answers"]):
+            lines.append(f"- {safe(q)} **{answer}**")
     if "revision_proposal" in s:
         lines += ["", "## Proposed revision awaiting review", ""]
         for i, m in enumerate(s["revision_proposal"]["proposal"], 1):
