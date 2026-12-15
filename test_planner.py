@@ -80,6 +80,10 @@ class Planner(unittest.TestCase):
         self.assertEqual(jobs["credential"]["environment"], "engineering-planner")
         self.assertEqual(jobs["claim"]["needs"], "credential")
         self.assertIn("github.event.inputs.check_only != 'true'", jobs["claim"]["if"])
+        self.assertNotIn("GITHUB_EVENT_NAME", jobs["propose"]["steps"][0]["run"])
+        self.assertIn('480 ))" -le "$DEADLINE"', jobs["propose"]["steps"][0]["run"])
+        self.assertNotIn("PLAN_GRANT", str(workflow))
+        self.assertNotIn("PLAN_GRANT", str(caller))
         model = jobs["propose"]
         self.assertEqual(model["permissions"], {})
         self.assertEqual(model["needs"], "claim")

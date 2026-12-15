@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 53a55ee03865963ccc25b18dfcf5a5305adbe82e
+          ref: 3709907d4a216626645c2555bf9e9c7e60ff3758
           persist-credentials: false
       - name: Validate the live proposal and record the decision
         env:
