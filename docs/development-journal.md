@@ -79,3 +79,7 @@ The [visualizer trial](../REUSABLE.md#integration-evidence) exercised the same p
 The visualizer's [planning trial](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/43) showed where authorization lives. An environment variable was unavailable when GitHub evaluated the calling job. Moving the allowance to repository scope let the next label event reuse intake and reserve one slot before inference. Closing the draft left the reservation intact.
 
 The real [Modal proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) made scope concrete. Its first three milestones cover local preparation. The fourth asks the owner about remote limits. We replayed revision 18 offline and compared all 15 milestones with the saved proposal. The review parser accepted scopes ending at one, two or three and rejected every longer scope. We left the live draft untouched. An approved plan still needs an independent execution policy and budget.
+
+### 9 · An execution allowance can expire while a task remains open
+
+A worker may lose its response after GitHub accepts the reservation. We simulated that interruption, then tried a second run for the same milestone. The ledger rejected it. Renewing the allowance also preserved the earlier claim. Keeping all execution reservations on one branch lets Git arbitrate competing writes across renewals. The tests exercised the controller locally without invoking a paid worker.

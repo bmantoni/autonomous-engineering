@@ -92,6 +92,9 @@ paused. Neither starts a worker, spends a planning slot or revises the plan auto
 One decision is recorded per fresh proposal. If a run fails, inspect the branch before
 posting another comment. Never reset the branch to reuse an approval.
 
+The [execution budget guide](EXECUTION.md) describes the separate reservation
+ledger for implementation workers. No live workflow spends this allowance yet.
+
 ## Review the execution trials
 
 - [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.

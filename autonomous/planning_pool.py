@@ -10,7 +10,7 @@ def allowance(raw, now):
     require(re.fullmatch(r"[1-9][0-9]{0,2}:[0-9]{10}", raw), "Expected calls:expiry")
     limit, deadline = map(int, raw.split(":"))
     require(limit <= 100 and now + 600 <= deadline <= now + 30 * 86400,
-            "Planning pool outside limits or expired")
+            "Invocation pool outside limits or expired")
     return limit, deadline
 
 
