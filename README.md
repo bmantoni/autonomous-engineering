@@ -119,3 +119,9 @@ replies.
 For paid trials, restrict the `codex-spike` environment to main, store `OPENAI_API_KEY` there and confirm an external spend limit. Workflow timeouts and invocation counts cannot guarantee a dollar ceiling. A review-ready checkpoint still requires human review and explicit merge approval.
 
 For implementation details, see [project context](docs/project-context.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](TRACKER.md) and [cross-run recovery](RECOVERY.md).
+
+## Visualizer integration trial
+
+[The example caller](examples/visualizer-local.yml) is specific to visualizer issue 39 and draft 40. It requires the reviewed approval, the autonomous label, the engineering-planner key and at least three available AUTONOMY_BUDGET slots. Run **Visualizer local milestones** on main as the repository owner. The default **preflight** reads the draft and ledger, checks key presence and runs three offline fixtures on a hosted runner. It makes no model request or repository write.
+
+Only after separate spending approval, **execute** repeats preflight and can start up to three Codex workers. Each consumes one shared slot before inference. Review the verification receipts and progress on the draft. A failure or partial run needs investigation. This trial begins at revision 19 only and cannot resume by rerunning a job. No Modal integration is enabled.

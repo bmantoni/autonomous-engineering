@@ -53,3 +53,43 @@ class Trial(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "three free"):
             preflight(ledger, dict(self.env, AUTONOMY_BUDGET=f"2:{END}"), NOW, None)
         self.assertIsNone(ledger.head)
+
+    def test_pinned_job_boundaries(self):
+        from pathlib import Path
+        import yaml
+
+        def load(path):
+            return yaml.load(Path(path).read_text(), Loader=yaml.BaseLoader)
+
+        caller = load("examples/visualizer-local.yml")
+        self.assertEqual(list(caller["on"]), ["workflow_dispatch"])
+        self.assertEqual(caller["on"]["workflow_dispatch"]["inputs"]["mode"]["default"], "preflight")
+        jobs = caller["jobs"]
+        self.assertEqual(list(jobs), ["preflight", "inventory", "storyboard", "preview"])
+        self.assertEqual(jobs["preflight"]["permissions"]["contents"], "read")
+        for n, (name, job) in enumerate(jobs.items()):
+            self.assertRegex(job["uses"], "@[0-9a-f]{40}$")
+            if n:
+                self.assertEqual(job["with"]["stage"], str(n))
+                prior = list(jobs)[n-1]
+                self.assertEqual(job["needs"], prior)
+                self.assertEqual(job["with"]["parent"], REVIEW if n == 1 else
+                                 "${{ needs." + prior + ".outputs.head }}")
+                self.assertIn("inputs.mode == 'execute'", job["if"])
+        for workflow in ("preview", "visualizer"):
+            doc = load(".github/workflows/reusable-" + workflow + ".yml")
+            self.assertEqual(doc["permissions"], {})
+            for name, job in doc["jobs"].items():
+                self.assertEqual(job.get("permissions", {}).get("contents") == "write",
+                                 name in ("claim", "publish"))
+                for step in job["steps"]:
+                    if "uses" in step:
+                        self.assertRegex(step["uses"], "@[0-9a-f]{40}$")
+                        if step["uses"].startswith("actions/checkout"):
+                            self.assertRegex(step["with"]["ref"], "^[0-9a-f]{40}$")
+                            self.assertEqual(step["with"]["persist-credentials"], "false")
+                        else:
+                            self.assertEqual(name, "model")
+                    self.assertNotIn("${{", step.get("run", ""))
+        self.assertEqual(doc["jobs"]["publish"]["steps"][-1]["env"]["REPORT"],
+                         "${{ needs.verify.outputs.report }}")
