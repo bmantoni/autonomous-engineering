@@ -32,6 +32,9 @@ class Workflow(unittest.TestCase):
 
 
 class Review(unittest.TestCase):
+    scope = 1
+    plan = (item(1), dict(item(2), approval="spend"))
+
     def setUp(self):
         api = self.api = Service()
         intake(api, "org/project", "org", "issues", 11)
@@ -44,7 +47,7 @@ class Review(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 result = plan(api, Path(tmp), env, mode, 1700000000)
                 if mode == "claim":
-                    env.update(CLAIM=result["claim"], ANSWER=answer(item(1), dict(item(2), approval="spend")))
+                    env.update(CLAIM=result["claim"], ANSWER=answer(*self.plan))
         env["GITHUB_EVENT_NAME"] = "issue_comment"
         head = self.head = "a" * 40
         api.commits[head] = api.commits[api.head]
@@ -56,7 +59,7 @@ class Review(unittest.TestCase):
         self.comment = dict(id=700, user=user, author_association="OWNER",
                             issue_url="https://api.github.com/repos/org/project/issues/18",
                             created_at=self.now.isoformat(), updated_at=self.now.isoformat(),
-                            body=f"/approve-plan {head} through 1")
+                            body=f"/approve-plan {head} through {self.scope}")
         self.event = dict(sender=deepcopy(user), action="created", comment=deepcopy(self.comment),
                           repository=dict(full_name="org/project", default_branch="main"),
                           issue=dict(number=18, pull_request={}))

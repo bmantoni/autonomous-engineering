@@ -65,7 +65,9 @@ class VerificationTests(unittest.TestCase):
         return publish(self.api, self.check, self.request, self.hand, evidence, self.key)
 
     def files(self):
-        return self.task.trees[self.task.commits[self.task.head]]
+        files = self.task.trees[self.task.commits[self.task.head]]
+        self.assertEqual(sum(p.endswith(("/state.json", "/progress.md")) for p in files), 2)
+        return {p: v for p, v in files.items() if not p.endswith(("/state.json", "/progress.md"))}
 
     def test_verified_exact_candidate(self):
         result = self.publish(self.verify())

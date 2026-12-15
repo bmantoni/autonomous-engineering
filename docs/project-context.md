@@ -53,8 +53,20 @@ The verifier authenticates the result using a per-attempt key outside the contai
 The separate publisher verifies that result against the original request and
 revalidates the live decision, ledger and task head. The verification receipt and
 any accepted file share one Git commit. A failed check produces evidence only.
-The first milestone remains paused until a continuation controller reconciles
-the receipt. Hosted job separation and key delivery still need integration.
+The writer includes the checkpoint and derived progress report in the same commit.
+Hosted job separation and key delivery still need integration.
+
+## Controlled continuation
+
+The [handoff controller](../autonomous/handoffs.py) walks signed publication
+parents back to the reviewed proposal, checks the receipt digests and ledger
+entries, and verifies previously accepted file contents against the current tree.
+It checks live authorization before selecting the next dependency-ready milestone.
+Each run consumes its own slot. A pending claim cannot be retried automatically.
+The reviewed task stops at the owner boundary, on a failed check or when all
+milestones have passed. A missing policy or a budget exception stops scheduling
+without rewriting the last successful checkpoint. The offline adapters exercise
+this path. Live scheduling belongs to the caller integration.
 
 ## Recovery and trust boundaries
 

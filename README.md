@@ -99,6 +99,11 @@ Run `python -B -m unittest test_verification` to exercise the [independent
 verifier and task writer](EXECUTION.md#independent-verification). Docker and the
 preloaded pinned image are required for the isolated integration test.
 
+Run `python -B -m unittest test_handoffs` to simulate [automatic milestone
+continuation](EXECUTION.md#automatic-continuation). A second worker reads the file
+accepted from the first. The controller stops at the end of the approved scope.
+This test uses in-memory GitHub and worker adapters. Hosted scheduling is pending.
+
 ## Review the execution trials
 
 - [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.

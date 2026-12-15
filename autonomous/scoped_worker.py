@@ -95,7 +95,7 @@ def live(api, state, head):
             "Approval revoked or changed")
 
 
-def reviewed(api, policy, head, pr):
+def reviewed(api, policy, head, pr, *, current=None):
     """Authenticate the original paused review. Later handoffs need a verified continuation."""
     repo, issue = policy.repository, policy.issue
     require(re.fullmatch("[0-9a-f]{40}", head) and
@@ -118,7 +118,7 @@ def reviewed(api, policy, head, pr):
                 and json.loads(read_file(api, path + "/proposal.json", head, 24000))
                 == {"milestones": items}, "Inconsistent review")
         decision(f"/approve-plan {policy.proposal} through {review['through']}", policy.proposal, items)
-        live(api, state, head)
+        live(api, state, current if current is not None else head)
         return state
 
 

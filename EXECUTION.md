@@ -73,9 +73,9 @@ make no paid calls. Keep the repository variable unset for these checks.
    JSON object at an exact path. It returns an UNVERIFIED handoff bound to the
    request digest. Never run instructions from the report or accept it as test evidence.
 
-The example reserves the storyboard addition for milestone two. Independent checks
-and continuation are required before later milestones can run. No worker in this
-increment can publish a change, initiate a render or advance the task state.
+The example reserves the storyboard addition for milestone two. Use the continuation
+controller below for later steps. Only the first visualizer check exists so far.
+Workers cannot publish changes, initiate renders or advance task state themselves.
 
 ## Independent verification
 
@@ -105,10 +105,42 @@ Look under the task directory at `verification/MILESTONE-RUN.json`. A passing
 check records trusted facts and can add exactly the policy-selected JSON file.
 A report-only check publishes facts alone. A failed check or runner error records
 only a failure receipt. Raw model summaries and check logs stay out of the commit.
-The writer handles milestone one only. It leaves checkpoint advancement to
-the continuation controller.
+The writer commits the receipt, checkpoint, tracker and any accepted file together.
+For milestone two and later, pass the trusted sequence of checks to the writer.
 
 The [visualizer inventory](examples/visualizer_check.py) parses source without
 importing it. It checks the seed blob, timing function, sampler, feedback assignment
 and encoder settings. This is static evidence only. Decoding an actual preview and
 proving recursive behavior require separate checks.
+
+## Automatic continuation
+
+The [handoff controller](autonomous/handoffs.py) uses the order in the reviewed
+proposal. It never skips an earlier unverified milestone. Each dependency must
+already be verified, and each milestone must fall within the approved prefix,
+carry the review category and have a matching trusted check.
+
+Use `advance` for a single fresh runner. It returns one reserved request or
+`None` at a durable stop. Pass the original ordered checks to
+`publication.publish(..., checks=checks)` after independent verification. Use
+`drive` to coordinate repeated steps through trusted adapters. Its `next_run`
+adapter must obtain a fresh owner-authorized run environment for each step.
+The `execute` adapter coordinates the isolated jobs and returns the resulting
+commit SHA only. The controller reloads the branch and authenticates that commit
+before requesting another run. Never expose the writer or its credentials to
+the worker. The test adapters are examples for offline use only.
+
+| Observed result | Recovery |
+| --- | --- |
+| Passing receipt and another eligible milestone | Continue in a fresh run after checking the live approval and allowance. |
+| Approved prefix complete | Wait for owner review. No further reservation is made. |
+| Entire plan verified | Leave the draft ready for owner review. No automatic merge. |
+| Failed check or runner error | Inspect the receipt on the blocked task. No automatic retry. |
+| Expired or exhausted allowance | Preserve the last checkpoint. A new allowance can fund only an unreserved milestone. |
+| Reservation without a committed result | Inspect the ledger and run. Treat the slot as consumed. |
+| Lost response after publication | Read the latest branch head and recover from that commit. Verified work is skipped. |
+| Missing check, changed approval, unverifiable history or exception | Stop and reconcile the discrepancy before scheduling work. |
+
+Run `python -B -m unittest test_handoffs` to exercise chained verification,
+interrupted runs and scope boundaries without external services. No deployed
+workflow currently schedules these adapters.

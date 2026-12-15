@@ -41,13 +41,18 @@ def reservation(api, repo, request):
             "Wrong reservation")
 
 
-def publish(api, check, request, handoff, evidence, key):
+def publish(api, check, request, handoff, evidence, key, *, checks=None):
     """Receive the original trusted request and check independently of worker output."""
     report = authenticate(check, request, handoff, evidence, key)
     policy, row = check.policy, request["scope"]
     head, n = row["head"], number(row["milestone"])
-    require(n == 1, "Later work requires verified continuation")
-    state = reviewed(api, policy, head, row["pr"])
+    if checks is None:
+        require(n == 1, "Later work requires verified continuation")
+        state = reviewed(api, policy, head, row["pr"])
+    else:
+        from .handoffs import recover, select
+        state, items = recover(api, checks, head, row["pr"])
+        require(select(state, items, checks) == check, "Unexpected continuation check")
     review = state["plan_review"]
     require(row["attempt"] == 1 and row["comment"] == review["comment"]
             and n <= row["through"] == review["through"]
@@ -72,7 +77,10 @@ def _write(api, state, check, request, handoff, report):
     passed = report["outcome"] == "PASSED"
     record = dict(report=report, scope=row, ledger=request["ledger"], check_name=check.name,
                   verified_facts=check.expected if passed else None)
+    record["file_digest"] = digest(handoff["candidate"]["content"]) if passed and check.policy.output else None
     entries = [dict(path=path, type="blob", mode="100644", content=json.dumps(record, indent=2) + "\n")]
+    from .handoffs import checkpoint_files
+    entries.extend(checkpoint_files(api, state, record))
     if passed and check.policy.output is not None:
         entries.append(dict(path=check.policy.output, type="blob", mode="100644",
                             content=handoff["candidate"]["content"]))
