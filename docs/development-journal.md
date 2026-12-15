@@ -89,3 +89,9 @@ A worker may lose its response after GitHub accepts the reservation. We simulate
 The [live owner decision](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40#issuecomment-7731398097) advanced the checkpoint to revision 19. It recorded approval through milestone three and left the task paused.
 
 We exercised the worker against that exact Git snapshot offline. The controller assembled six text files and seed image metadata into a 47,168-byte serialized request with a simulated receipt. The fixture supplied GitHub identity and signature responses, the ledger and model output. The handoff remained UNVERIFIED. Separate tests revoked the comment and expired the deadline after reservation. Both stopped before inference and preserved the debit. The real draft and execution allowance were untouched.
+
+### 11 · A worker report and a verification result have different jobs
+
+In the offline fixture, a worker claimed success for a three-frame candidate. The trusted check expected four. The simulated writer kept the failure receipt and omitted the file. Substituting a different candidate after a passing check invalidated the evidence. Moving the task head before publication also stopped the ref update.
+
+At visualizer revision 19 the static inventory matched the seed blob, timing and feedback code and H.264 preview settings. Replacing the encoder name in memory broke the match. We ran the trusted harness locally without importing the renderer. Docker was unavailable, so container isolation remains unverified on a real runner. The production entry point returned CHECK_ERROR in its absence. No renderer or paid worker ran.

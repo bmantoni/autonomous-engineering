@@ -76,3 +76,39 @@ make no paid calls. Keep the repository variable unset for these checks.
 The example reserves the storyboard addition for milestone two. Independent checks
 and continuation are required before later milestones can run. No worker in this
 increment can publish a change, initiate a render or advance the task state.
+
+## Independent verification
+
+The [verifier](autonomous/verification.py) and [writer](autonomous/publication.py)
+are library entry points. There is no hosted caller for them yet.
+
+1. Select a trusted `Check` from a reviewed controller commit. Retain the original
+   request outside the model job. Generate a fresh private 32-byte key for the
+   attempt and deliver it only to the trusted verifier wrapper and writer. Never
+   place it in job outputs, prompts, logs, task artifacts or the check container.
+2. Run `verify` without a repository write token. The wrapper launches a read-only,
+   unprivileged Docker container with network access disabled. Preload the digest
+   in `autonomous.worker.IMAGE` on the runner. The check does not pull an image.
+   Only selected file data and candidate fields go to standard input. The harness
+   comes from the trusted controller. It must treat every input as data.
+3. The wrapper compares a bounded JSON result to the expected facts and authenticates
+   the outcome with HMAC-SHA256. The signature covers the check definition, original
+   request and exact handoff through their digests. It authenticates the wrapper's
+   decision. Job isolation and key distribution remain the caller's responsibility.
+4. Run `publish` separately with write permission. It authenticates the result,
+   rechecks the review, live issue and PR, selected inputs and execution receipt,
+   then advances the task ref only by fast-forward. A stale or unauthenticated
+   result must stop publication. If the response is lost, inspect the branch
+   before considering any further action.
+
+Look under the task directory at `verification/MILESTONE-RUN.json`. A passing
+check records trusted facts and can add exactly the policy-selected JSON file.
+A report-only check publishes facts alone. A failed check or runner error records
+only a failure receipt. Raw model summaries and check logs stay out of the commit.
+The writer handles milestone one only. It leaves checkpoint advancement to
+the continuation controller.
+
+The [visualizer inventory](examples/visualizer_check.py) parses source without
+importing it. It checks the seed blob, timing function, sampler, feedback assignment
+and encoder settings. This is static evidence only. Decoding an actual preview and
+proving recursive behavior require separate checks.
