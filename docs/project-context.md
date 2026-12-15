@@ -68,6 +68,21 @@ milestones have passed. A missing policy or a budget exception stops scheduling
 without rewriting the last successful checkpoint. The offline adapters exercise
 this path. Live scheduling belongs to the caller integration.
 
+## Owner replies during execution
+
+The scoped reply adapter uses the same signed branch history as continuation.
+Each question identifies the exact paused head. Steering commits bind the event
+digest and parent alongside verification commits. Recovery replays both kinds
+of event back to the original plan review. It checks a resume against the live
+thread before execution. The approved prefix, task policy and budget survive a
+pause unchanged. A revision request blocks further work pending separate review.
+
+Explicit phrases are processed locally. Optional interpretation requires a
+separate grant tied to one question and a committed claim before inference.
+Only the deterministic path can resume work. The earlier #14 documentation
+trial remains separate. See the [operator guide](../EXECUTION.md#owner-steering)
+for recovery and the remaining hosted integration.
+
 ## Recovery and trust boundaries
 
 - A local writer lock and expected revision guard a single store. Across runners, use per-issue Actions concurrency, head checks and fast-forward updates. A checksum detects corruption but cannot establish who wrote the data.
