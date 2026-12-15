@@ -127,3 +127,11 @@ prompt that supplied the answer. The reusable adapter now reads a reviewed calle
 policy. A second, synthetic repository exercised the same loader and preflight.
 A replay with different valid worker parameters reached the same approval boundary.
 This distinguishes deterministic acceptance checks from prescribing a fixture.
+
+## 2026-12-15 · Planning after the last approved milestone
+
+A resume command was ineligible after all approved work had passed. We added
+a separate planning conversation for a clarification milestone. A replay of
+revision 22 matched the tracker and three receipt digests. Simulated replies
+preserved partial answers and stopped at the original execution boundary.
+The live owner conversation remains a separate validation step.

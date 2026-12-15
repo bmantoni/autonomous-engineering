@@ -122,3 +122,14 @@ The writer accepts the dedicated verifier job output bound to the check, request
 and candidate. It independently checks the ledger, task and snapshot. Library
 adapters using HMAC keep their existing contract. See the
 [deployment contract](../EXECUTION.md#hosted-deployment).
+
+## Hosted owner consultation
+
+The reusable consultation checks the signed receipt chain and the caller's
+pinned draft before writing a planning question. Each owner reply must match
+the live event, PR, bot prompt and current checkpoint. The first writer reserves
+a shared steering slot before passing a bounded packet to an isolated model job.
+The second writer checks the signed ledger entry, live comments and task head
+again before saving only enumerated results and comment references. The existing
+approval stays unchanged. A second incomplete reply ends automatic interpretation.
+Failed or competing runs require inspection.

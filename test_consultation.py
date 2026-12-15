@@ -148,3 +148,23 @@ class Consultation(unittest.TestCase):
         self.comment("Try again")
         self.assertEqual(self.submit(), {})
         self.assertEqual(self.state()["status"], "WAITING_FOR_INPUT")
+
+    def test_isolated_interpreter(self):
+        from pathlib import Path
+        import yaml
+        workflow = yaml.safe_load(Path(".github/workflows/reusable-consultation.yml").read_text())
+        jobs = workflow["jobs"]
+        self.assertEqual(workflow["permissions"], {})
+        self.assertEqual(jobs["interpret"]["permissions"], {})
+        self.assertEqual(jobs["interpret"]["environment"], "engineering-planner")
+        self.assertNotIn("GH_TOKEN", str(jobs["interpret"]))
+        self.assertNotIn("checkout", str(jobs["interpret"]))
+        self.assertEqual(jobs["record"]["needs"], ["receive", "interpret"])
+        for job in ("receive", "record"):
+            self.assertNotIn("OPENAI_API_KEY", str(jobs[job]))
+            first, project, step = jobs[job]["steps"]
+            self.assertRegex(first["with"]["ref"], "^[a-f0-9]{40}$")
+            self.assertEqual(project["with"]["ref"], "${{ github.sha }}")
+            self.assertFalse(project["with"]["persist-credentials"])
+            self.assertNotIn("${{", step["run"])
+        self.assertIn("github.run_attempt == 1", jobs["interpret"]["if"])
