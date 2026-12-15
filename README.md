@@ -66,6 +66,32 @@ The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fre
 
 For automatic proposals across issues, the owner can opt into a [finite planning budget](PLANNING.md#standing-approval-for-multiple-issues). Once configured, applying the label triggers planning through GitHub Actions. Every plan still stops for review.
 
+## Record a plan decision
+
+After adopting the hosted planner, install the [review caller](examples/plan-review.yml) as
+`.github/workflows/plan-review.yml` on the caller's default branch `main`. Allow the pinned
+reusable workflow and checkout action. The controller repository must be readable with
+the caller token. This version supports personal repositories owned by the reviewer.
+
+Read the proposal on the open task draft. Copy its full 40-character commit SHA from
+the proposal link and confirm it is still the head of the draft. Leave one new top-level
+PR comment using one of these forms, replacing SHA with that commit.
+
+```text
+/approve-plan SHA through 3
+/revise-plan SHA Clarify how the offline preview will be checked.
+```
+
+Approval covers milestones one through the specified number, inclusive. Each must have
+the review category. Revision requests accept a single line up to 1,000 characters.
+Keep the issue open, unchanged and labeled `autonomous`. The workflow checks the live
+comment within 15 minutes. Edited comments and reruns are ineligible.
+
+Read the Decisions section of the updated progress report. Both choices leave the task
+paused. Neither starts a worker, spends a planning slot or revises the plan automatically.
+One decision is recorded per fresh proposal. If a run fails, inspect the branch before
+posting another comment. Never reset the branch to reuse an approval.
+
 ## Review the execution trials
 
 - [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.

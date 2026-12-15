@@ -44,6 +44,27 @@ def initial(data):
 def transition(s, action, d):
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
+    if "plan_review" in s:
+        require(action == "cancel", "Reviewed plans remain paused pending a trusted handoff")
+    if action == "plan_review":
+        fields(d, "comment", "head", "through", "changes")
+        require(status == "WAITING_FOR_INPUT" and s["suspended"] == "PLANNING"
+                and s["activity"] == "ask" and s["pr"] and s["milestones"]
+                and "budget" not in s and number(d["comment"]) not in s["processed"]
+                and re.fullmatch("[0-9a-f]{40}", text(d["head"])), "Invalid plan review")
+        if d["through"] is None:
+            require(len(text(d["changes"])) <= 1000, "Revision request too long")
+            decision = "Requested changes to " + d["head"] + " — " + d["changes"]
+            pending = "Revised proposal required. Execution paused."
+        else:
+            require(number(d["through"]) <= len(s["milestones"]) and d["changes"] is None,
+                    "Invalid review scope")
+            decision = f"Approved milestones 1–{d['through']} at {d['head']}"
+            pending = "Execution policy and separate authorization required."
+        s["decisions"].append(dict(comment=d["comment"], question=s["pending"], decision=decision))
+        s["processed"].append(d["comment"])
+        s.update(plan_review=dict(d), pending=pending)
+        return
     if action in {"grant", "reserve", "resolve", "expire", "abort"}:
         from .budget import govern
         govern(s, action, d)

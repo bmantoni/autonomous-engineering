@@ -1,0 +1,32 @@
+name: Record a milestone plan decision
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  review:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.action == 'created' &&
+      github.event.issue.pull_request && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.run_attempt == 1 &&
+      (startsWith(github.event.comment.body, '/approve-plan ') ||
+       startsWith(github.event.comment.body, '/revise-plan '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: plan-review-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: 53a55ee03865963ccc25b18dfcf5a5305adbe82e
+          persist-credentials: false
+      - name: Validate the live proposal and record the decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m autonomous.plan_review

@@ -1,0 +1,138 @@
+import tempfile
+import unittest
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import yaml
+
+from autonomous import TaskStore
+from autonomous.intake import intake
+from autonomous.plan_review import decision, process
+from autonomous.planner import process as plan
+from test_planner import Service, answer, item
+
+
+class Workflow(unittest.TestCase):
+    def test_minimal_review_permissions(self):
+        workflow = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
+        self.assertEqual(workflow[True], {"workflow_call": None})
+        self.assertEqual(workflow["permissions"], {})
+        job = workflow["jobs"]["review"]
+        self.assertEqual(job["permissions"], {"contents": "write", "issues": "read", "pull-requests": "read"})
+        self.assertIn("github.actor == github.repository_owner", job["if"])
+        self.assertIn("github.event_name == 'issue_comment'", job["if"])
+        checkout, review = job["steps"]
+        self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+        self.assertEqual(checkout["with"]["repository"], "bmantoni/autonomous-engineering")
+        self.assertRegex(checkout["with"]["ref"], r"^[0-9a-f]{40}$")
+        self.assertFalse(checkout["with"]["persist-credentials"])
+        self.assertEqual(review["run"], "python -B -m autonomous.plan_review")
+        self.assertEqual(set(review["env"]), {"GH_TOKEN"})
+        self.assertNotIn("secrets", str(workflow))
+
+
+class Review(unittest.TestCase):
+    def setUp(self):
+        api = self.api = Service()
+        intake(api, "org/project", "org", "issues", 11)
+        env = self.env = dict(ISSUE_NUMBER="11", GITHUB_REPOSITORY="org/project",
+                              GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="issues",
+                              GITHUB_ACTOR="org", GITHUB_TRIGGERING_ACTOR="org",
+                              GITHUB_RUN_ATTEMPT="1", PLAN_GRANT="11:1700001800",
+                              GITHUB_RUN_ID="101", GITHUB_SHA="base")
+        for mode in ("claim", "finish"):
+            with tempfile.TemporaryDirectory() as tmp:
+                result = plan(api, Path(tmp), env, mode, 1700000000)
+                if mode == "claim":
+                    env.update(CLAIM=result["claim"], ANSWER=answer(item(1), dict(item(2), approval="spend")))
+        env["GITHUB_EVENT_NAME"] = "issue_comment"
+        head = self.head = "a" * 40
+        api.commits[head] = api.commits[api.head]
+        api.history[head] = api.history[api.head]
+        api.head = api.pull["head"]["sha"] = head
+        self.files = api.trees[api.commits[head]]
+        self.now = datetime.now(timezone.utc) + timedelta(seconds=2)
+        user = dict(id=3, type="User", login="org")
+        self.comment = dict(id=700, user=user, author_association="OWNER",
+                            issue_url="https://api.github.com/repos/org/project/issues/18",
+                            created_at=self.now.isoformat(), updated_at=self.now.isoformat(),
+                            body=f"/approve-plan {head} through 1")
+        self.event = dict(sender=deepcopy(user), action="created", comment=deepcopy(self.comment),
+                          repository=dict(full_name="org/project", default_branch="main"),
+                          issue=dict(number=18, pull_request={}))
+        self.compare = "ahead"
+        api.writes.clear()
+
+    def remote(self, path, *args, **kwargs):
+        if path == "/issues/comments/700":
+            return self.comment
+        if path == "/compare/base...main?per_page=1":
+            return dict(status=self.compare)
+        return self.api(path, *args, **kwargs)
+
+    def run_review(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            process(self.remote, Path(tmp), self.env, self.event, self.now)
+            return TaskStore(tmp, "org/project", 11).load()
+
+    def rejected(self):
+        with self.assertRaises(ValueError):
+            self.run_review()
+        self.assertEqual(self.api.writes, [])
+
+    def test_approval_persists_without_starting(self):
+        s = self.run_review()
+        self.assertEqual(s["plan_review"], dict(head=self.head, comment=700, through=1, changes=None))
+        self.assertEqual(s["status"], "WAITING_FOR_INPUT")
+        self.assertIsNone(s["active"])
+        self.assertNotIn("budget", s)
+        self.assertEqual(self.api.writes, ["/git/trees", "/git/commits", "/git/refs/heads/task/issue-11"])
+        self.api.writes.clear()
+        self.rejected()
+
+    def test_revision_stays_paused(self):
+        self.comment["body"] = self.event["comment"]["body"] = f"/revise-plan {self.head} Check frame count"
+        s = self.run_review()
+        self.assertEqual(s["plan_review"]["changes"], "Check frame count")
+        self.assertIsNone(s["plan_review"]["through"])
+        self.assertEqual(s["status"], "WAITING_FOR_INPUT")
+
+    def test_live_gates(self):
+        for target, changes in [
+                (self.env, dict(GITHUB_RUN_ATTEMPT="2", GITHUB_TRIGGERING_ACTOR="other",
+                                GITHUB_REF="refs/heads/task/issue-11", GITHUB_EVENT_NAME="push")),
+                (self.event, dict(action="edited")),
+                (self.comment, dict(body="edited", updated_at="edited", author_association="MEMBER",
+                                    issue_url="https://api.github.com/repos/org/project/issues/12")),
+                (self.comment["user"], dict(login="other", id=7, type="Bot")),
+                (self.api.issue, dict(title="different", state="closed", labels=[])),
+                (self.api.pull, dict(state="closed", draft=False, locked=True)),
+                (self.api.pull["head"], dict(repo=dict(full_name="other/project"))),
+                (self.api.history[self.head]["commit"]["verification"], dict(verified=False))]:
+            for key, bad in changes.items():
+                with self.subTest(key=key):
+                    saved = target[key] if key in target else None
+                    target[key] = bad
+                    self.rejected()
+                    target[key] = saved
+        self.now += timedelta(seconds=901)
+        self.rejected()
+
+    def test_altered_proposal_and_origin(self):
+        self.compare = "diverged"
+        self.rejected()
+        self.compare = "ahead"
+        path = next(k for k in self.files if k.endswith("proposal.json"))
+        self.files[path] = answer(item(1), item(2))
+        self.rejected()
+
+    def test_scope(self):
+        for tail in ("0", "2", "3", "1 and deploy", "1\n"):
+            self.comment["body"] = self.event["comment"]["body"] = f"/approve-plan {self.head} through {tail}"
+            self.rejected()
+        with self.assertRaises(ValueError):
+            decision(f"/approve-plan {'b'*40} through 1", self.head, [item(1)])
+
+    def test_racing_branch(self):
+        self.api.head = "b" * 40
+        self.rejected()

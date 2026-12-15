@@ -26,6 +26,17 @@ The [optional planner](../PLANNING.md) reserves one attempt with a signed branch
 
 The reusable workflow can accept a caller repository variable, `PLAN_BUDGET`. Each expiry has one shared ledger branch. Independent issues can run concurrently. A create-only ref or fast-forward update reserves capacity before the issue-specific claim. If the second write fails, the slot remains consumed. Approval categories in model output cannot increase this limit. The publisher may still record a result after expiry because it cannot start another model call.
 
+## Review before execution
+
+The optional [review caller](../examples/plan-review.yml) loads the pinned controller only.
+It checks a new owner comment against the live GitHub API, verifies four signed commits
+back to a base on main and compares the proposal and report with replayed task state.
+A full commit SHA binds the decision to the proposal, including verification and risk.
+A fast-forward commit records the comment ID, proposal SHA and approved prefix or requested
+changes. The checkpoint stays in WAITING_FOR_INPUT. Generic answers cannot release it.
+Future execution must revalidate the live decision, enforce an independent file and capability
+policy and reserve execution capacity. A model's review category cannot confer authority.
+
 ## Recovery and trust boundaries
 
 - A local writer lock and expected revision guard a single store. Across runners, use per-issue Actions concurrency, head checks and fast-forward updates. A checksum detects corruption but cannot establish who wrote the data.
