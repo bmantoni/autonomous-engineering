@@ -85,11 +85,11 @@ def _check(rows):
             if "stage" in r:
                 names.append("stage")
                 stage = number(r["stage"])
-                require(issue == 39 and r["pr"] == 40 and r["through"] == 3
-                        and stage == r["milestone"] <= 3 and (kind, run) not in runs
-                        and chains.get(run, (issue, r["proposal"], 0)) == (issue, r["proposal"], stage-1),
+                scope = (issue, r["pr"], r["proposal"], r["comment"], r["through"])
+                require(stage == r["milestone"] and (kind, run) not in runs
+                        and chains.get(run, (scope, 0)) == (scope, stage-1),
                         "Invalid chain stage")
-                chains[run] = (issue, r["proposal"], stage)
+                chains[run] = (scope, stage)
                 attempt += (stage,)
             else:
                 require(run not in chains, "Already reserved")

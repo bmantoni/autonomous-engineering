@@ -19,9 +19,8 @@ def reserve(api, env, state, head, milestone, now):
             and all(m["status"] == ("VERIFIED" if i < milestone else "PLANNED")
                     for i, m in enumerate(state["milestones"], 1)), "Ineligible milestone")
     extra = {}
-    if env.get("VISUALIZER_STAGE"):
-        require(repo == "bmantoni/thematic-evolution-ai-video-generator" and issue == 39
-                and env["VISUALIZER_STAGE"] == str(milestone), "Unexpected chain stage")
+    if env.get("ENGINEERING_STAGE"):
+        require(env["ENGINEERING_STAGE"] == str(milestone), "Unexpected chain stage")
         extra["stage"] = milestone
     return debit(api, env, issue, head, "execution", now, pr=state["pr"],
                  proposal=review["head"], comment=review["comment"],
