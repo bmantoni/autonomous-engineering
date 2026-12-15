@@ -10,9 +10,9 @@ def interpret(body):
     value = re.sub(r"^(?:yes[, ]+|ok[, ]+)?(?:please )?", "", value)
     if re.fullmatch(r"(resume|continue|go ahead)( (with )?(the )?(approved work|approved plan|next approved milestone))?", value):
         return "resume"
-    if re.fullmatch(r"(pause|wait|hold off|keep (it|this) paused)( for now)?", value):
+    if re.fullmatch(r"(pause|wait|hold off|keep (it|this) paused|let's pause)( for now)?", value):
         return "pause"
-    if re.fullmatch(r"(stop|cancel)( (this|the) task| entirely)?", value):
+    if re.fullmatch(r"(stop|cancel)( (this|the) task| entirely| now)?", value):
         return "stop"
     if re.fullmatch(r"(revise|change|update|adjust|rework) .+", value):
         return "revise"
@@ -25,7 +25,8 @@ def transition(s, action, d):
             "No remaining approved work")
     if action == "steer_ask":
         fields(d, "parent")
-        require(s["activity"] in ("plan_review", "verify", "steer_resume", "steer_pause", "steer_clarify"),
+        require(s["activity"] in ("plan_review", "verify", "steer_resume", "steer_pause",
+                                  "steer_clarify", "steer_ask"),
                 "No eligible boundary")
         s.update(status="WAITING_FOR_INPUT", pending="Should I continue the approved work?")
         return
@@ -54,7 +55,7 @@ def transition(s, action, d):
     s["decisions"].append(dict(comment=d["comment"], question=f"Owner question {d['question']}",
                                decision=choice))
     if choice == "resume":
-        s.update(status="IMPLEMENTING", pending=None, suspended=None)
+        s.update(status="IMPLEMENTING", pending=None, suspended=None, resume_reply=dict(d))
     elif choice == "stop":
         s.update(status="CANCELLED", pending=None, suspended=None, reason="Stopped by owner.")
     elif choice == "revise":

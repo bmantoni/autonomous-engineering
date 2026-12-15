@@ -93,6 +93,9 @@ def live(api, state, head):
             and comment["created_at"] == comment["updated_at"]
             and comment["body"] == f"/approve-plan {review['head']} through {review['through']}",
             "Approval revoked or changed")
+    if state["activity"] == "steer_resume":
+        from .owner_replies import validate_resume
+        validate_resume(api, state, state["resume_reply"])
 
 
 def reviewed(api, policy, head, pr, *, current=None):

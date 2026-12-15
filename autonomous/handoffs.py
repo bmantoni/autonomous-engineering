@@ -58,13 +58,15 @@ def _check(checks, state, n):
 
 
 def select(state, items, checks):
-    if state["status"] in ("BLOCKED", "READY_FOR_REVIEW", "CANCELLED"):
+    if state["status"] in ("BLOCKED", "READY_FOR_REVIEW", "CANCELLED") or (
+            state["activity"].startswith("steer_") and state["activity"] != "steer_resume"):
         return None
     n = len(state.get("handoffs", [])) + 1
     if n > number(state["plan_review"]["through"]):
         return None
     require(state["active"] is None and
             ((n == 1 and state["activity"] == "plan_review" and state["status"] == "WAITING_FOR_INPUT")
+             or (state["activity"] == "steer_resume" and state["status"] == "IMPLEMENTING")
              or (n > 1 and state["activity"] == "verify" and state["status"] == "IMPLEMENTING")),
             "Task is not eligible for a worker")
     item = items[n-1]
@@ -83,9 +85,19 @@ def recover(api, checks, head, pr):
     with tempfile.TemporaryDirectory() as tmp:
         _, base, doc = _load(api, Path(tmp), first.repository, first.issue, head)
     state = doc["state"]
-    history = state.get("handoffs", [])
+    events = doc["events"]
+    start = next(i + 1 for i, e in enumerate(events) if e["action"] == "plan_review")
+    history = events[start:]
     cursor = head
-    for event in reversed(history):
+    for entry in reversed(history):
+        event = entry["data"]
+        if entry["action"].startswith("steer_"):
+            from .owner_replies import message
+            require(signed(api, cursor, message(first.issue, entry)) == event["parent"],
+                    "Unexpected steering parent")
+            cursor = event["parent"]
+            continue
+        require(entry["action"] in ("verify", "fail"), "Unknown handoff")
         n, run, outcome = event["milestone"], event["run"], event["outcome"]
         check = _check(checks, state, n)
         message = f"Verification {outcome} for issue #{first.issue}, milestone {n}, run {run}"
@@ -108,6 +120,9 @@ def recover(api, checks, head, pr):
                 require(digest(content) == receipt["file_digest"], "Verified file changed")
         cursor = parent
     initial = reviewed(api, first, cursor, pr, current=head)
+    if state["activity"] == "steer_resume":
+        from .owner_replies import validate_resume
+        validate_resume(api, state, state["resume_reply"])
     require(len(doc["events"]) == initial["revision"] + len(history)
             and digest(replay(doc["events"][:initial["revision"]])) == digest(initial),
             "History diverged from approved review")

@@ -104,6 +104,12 @@ continuation](EXECUTION.md#automatic-continuation). A second worker reads the fi
 accepted from the first. The controller stops at the end of the approved scope.
 This test uses in-memory GitHub and worker adapters. Hosted scheduling is pending.
 
+Run `python -B -m unittest test_owner_replies` for [owner steering at milestone
+boundaries](EXECUTION.md#owner-steering). A fresh reply can pause or stop work,
+request a revision or resume an existing approval. These tests simulate GitHub
+comments and model interpretation. The visualizer does not yet listen for these
+replies.
+
 ## Review the execution trials
 
 - [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.

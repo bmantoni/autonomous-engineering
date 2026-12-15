@@ -103,3 +103,9 @@ Two simulated workers ran in sequence. The first proposed a frame list. Independ
 The interruption tests exposed two different recovery decisions. When GitHub accepted publication but the runner lost the response, a fresh run skipped the verified step. When only the reservation survived, the controller stopped and preserved the consumed slot. Renewing the allowance could fund the next unclaimed step without erasing the earlier claim.
 
 Offline replay of the visualizer's revision 19 selected the static inventory check. GitHub responses, reservations and inference were simulated. No hosted chain has run yet.
+
+### 13 · Owner feedback between verified milestones
+
+The simulated PR paused before worker one and again after its verified handoff. A fresh owner reply resumed the approved sequence without changing its scope. The second worker read the first result, and the controller stopped before deployment. Removing the execution allowance still prevented a worker from starting after a clear resume.
+
+Two competing replies initially exposed a recovery bug. The controller correctly refused to choose between them but also rejected a fresh question. The adapter now allows a new checkpoint and question while paused. An edited resume blocks continuation, and a lost interpretation response leaves its separate claim intact. Even a classifier returning a resume decision cannot release a worker. All comments and paid interpretation were simulated. The visualizer still needs a hosted caller.

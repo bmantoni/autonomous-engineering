@@ -144,3 +144,50 @@ the worker. The test adapters are examples for offline use only.
 Run `python -B -m unittest test_handoffs` to exercise chained verification,
 interrupted runs and scope boundaries without external services. No deployed
 workflow currently schedules these adapters.
+
+## Owner steering
+
+The [reply adapter](autonomous/owner_replies.py) is a controller library. A hosted
+caller still needs to connect the question and comment events. The existing plan
+review workflow continues to accept only its explicit review commands.
+
+At a boundary with approved work remaining, trusted code can call `ask` to pause
+the task and post a question on the draft. The checkpoint lands first. If posting
+fails, inspect the current branch and PR before asking a fresh question. Do not
+use this mechanism to interrupt a running worker. Cancel active jobs separately
+and reconcile any outstanding reservation.
+
+The owner answers the latest bot question with one new top-level PR comment.
+The adapter checks the exact question and commit, comment author and identity,
+open labeled issue, draft head and original approval. It accepts only an unedited
+comment handled within 15 minutes on the original event attempt.
+
+| Example reply | Effect |
+| --- | --- |
+| Please continue with the approved work. | Return to the existing milestone sequence. The controller checks policy and budget again. |
+| Let's pause for now. | Remain paused and ask a fresh question. |
+| Please revise the storyboard timing. | Block and reference the revision request by comment ID. A revised plan needs separate review. |
+| Stop this task. | Cancel the task. No further worker can be selected. |
+| Yes, and deploy it too. | Stay paused and ask for clarification. |
+
+The free parser matches complete phrases. An ambiguous reply cannot authorize
+work. Multiple owner replies to the same question block processing. Ask a fresh
+question to resolve the conflict. An edited or superseded resume stops recovery
+before a subsequent worker can start. A lost response after publication requires
+inspection of the current branch. Never restore an older checkpoint to retry.
+
+### Optional interpretation
+
+Leave interpretation disabled by default. A future trusted caller can pass an
+isolated classifier for unclear replies only. For one paid interpretation, the
+owner must separately authorize `STEERING_GRANT` with the bot question comment ID,
+a colon and a ten-digit Unix expiry. The grant must have at least five minutes
+and at most 24 hours remaining when claimed. Configure it before the reply event.
+The planning and execution budgets never authorize this call.
+
+The controller commits a claim with the question, reply ID, reply digest, run
+and expiry before calling the classifier. Only the prompt and reply data go to
+the adapter. It can suggest a pause or revision. Other outputs request clarification.
+It cannot resume or cancel work, change the plan, or grant permissions. A lost
+response or changed comment after reservation leaves the task paused with the
+claim recorded. Reconcile manually. Do not retry automatically.
