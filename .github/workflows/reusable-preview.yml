@@ -1,0 +1,50 @@
+name: Offline visualizer preflight
+on:
+  workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+permissions: {}
+env:
+  MODE: ${{ github.event.inputs.mode }}
+  VISUALIZER_STAGE: '0'
+jobs:
+  credential:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      github.repository == 'bmantoni/thematic-evolution-ai-video-generator' &&
+      github.actor == 'bmantoni' && github.triggering_actor == 'bmantoni' && github.ref == 'refs/heads/main'
+    environment: engineering-planner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: test "$PRESENT" = true
+  preflight:
+    needs: credential
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: 9079462700d58f2a262570798925af21f2e7d131
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8b6e8beb2a620d604ddde6e5646a0e5154522fa7
+          path: proof
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+            samples
+      - run: docker build -f examples/preview.Dockerfile -t preview:local proof
+      - run: python -B -m autonomous.visualizer_trial preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTONOMY_BUDGET: ${{ vars.AUTONOMY_BUDGET }}
