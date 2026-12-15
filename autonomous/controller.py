@@ -47,7 +47,7 @@ def _handoff(s, action, d):
     run = number(d["run"])
     history = s.setdefault("handoffs", [])
     items = s["milestones"]
-    require(s["activity"] in ("plan_review", "verify") and s["active"] is None
+    require(s["activity"] in ("plan_review", "verify", "steer_resume") and s["active"] is None
             and index == len(history) + 1 and index <= number(s["plan_review"]["through"])
             and all(h["run"] != run and h["outcome"] == "PASSED" for h in history)
             and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
@@ -75,6 +75,10 @@ def transition(s, action, d):
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
     if "plan_review" in s:
+        if action.startswith("steer_"):
+            from .owner_feedback import transition as steer
+            steer(s, action, d)
+            return
         if action in ("verify", "fail"):
             _handoff(s, action, d)
             return
