@@ -1,5 +1,11 @@
 # Development journal
 
+## December 15, 2026 · Planning beyond a single issue
+
+[One hosted proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) decomposed five acceptance criteria into 15 milestones. The six-step interactive baseline grouped several checks together. The proposal made frame provenance and model integrity explicit. We still needed a manual approval dispatch after label intake.
+
+To remove that per-issue step, we added an optional allowance across owner-labeled issues. Per-issue locks cannot prevent two unrelated issues from using the last available slot. Simulated races for the initial branch and final slot each produced one successful reservation. A lost acknowledgment preserved the reservation. Live pool behavior and spending remain unverified.
+
 ## December 14, 2026 · Separating planning from execution
 
 We preserved the [interactive six-milestone baseline](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/34) before testing hosted decomposition. A fresh intake will exclude that branch from the planner input. The baseline verified offline video handling only. Local planning tests cover validation and interruption. A live comparison remains pending.
