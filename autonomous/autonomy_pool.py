@@ -65,18 +65,30 @@ def _check(rows):
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
         require(kind in PURPOSES and number(r["attempt"]) == 1 and limit <= 100, "Invalid reservation")
+        names = ["purpose", "issue", "run", "attempt", "limit", "expires"]
+        if "legacy" in r:
+            require(kind in ("execution", "planning") and re.fullmatch("[0-9a-f]{40}", r["legacy"]),
+                    "Invalid migration origin")
+            names.append("legacy")
+        if "legacy" not in r or kind == "execution":
+            names.append("head")
+            require(re.fullmatch("[a-f0-9]{40}", r["head"]), "Invalid task SHA")
         key = (kind, issue)
         if kind == "execution":
+            names.extend(("milestone", "through", "proposal"))
             require(number(r["milestone"]) <= number(r["through"]) <= 16
                     and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
             key += (r["milestone"],)
         if kind in ("steering", "replanning"):
+            names.extend(("question", "digest"))
+            require(re.fullmatch("[a-f0-9]{64}", r["digest"]), "Invalid reply digest")
             key += (number(r["question"]),)
         if kind != "planning":
+            names.extend(("pr", "comment"))
             number(r["pr"])
             number(r["comment"])
+        fields(r, *names)
         if not r.get("legacy"):
-            require(re.fullmatch("[a-f0-9]{40}", r["head"]), "Invalid task SHA")
             require(limits.setdefault(expires, limit) == limit, "Changed budget configuration")
         require(key not in keys and (kind, run) not in runs, "Already reserved")
         keys.add(key)
@@ -136,3 +148,14 @@ def reserve(api, env, issue, head, purpose, now, **scope):
         result = api("/git/refs", "POST", ref=f"refs/heads/{BRANCH}", sha=sha)
     require(result["object"]["sha"] == sha, "Unconfirmed budget write")
     return dict(ledger=sha, slot=slot, reservation=record, usage=stats)
+
+
+def report_for(api, repo, issue, run, head):
+    ref = api(f"/git/ref/heads/{BRANCH}")
+    rows = _read(api, repo, ref["object"]["sha"], PATH)["reservations"]
+    _check(rows)
+    matches = [r for r in rows if r["purpose"] == "planning" and r["issue"] == issue
+               and r["run"] == run and r.get("head") == head]
+    require(len(matches) == 1, "Missing planning reservation")
+    row = matches[0]
+    return usage(rows, row["expires"], row["limit"])

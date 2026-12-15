@@ -27,13 +27,13 @@ class WorkerTests(TestCase):
             dict(path="seed.png", type="blob", mode="100644", size=900000, sha="d"*40)])
         self.ledger = ExecutionLedger()
         self.policy = Policy("org/project", 11, fixture.head, 1, ("demo.json",), ("seed.png",), "new.json")
-        self.env = dict(fixture.env, GITHUB_SHA="b"*40, EXECUTION_BUDGET=f"2:{END}",
+        self.env = dict(fixture.env, GITHUB_SHA="b"*40, AUTONOMY_BUDGET=f"2:{END}",
                         GH_TOKEN="never-forward-this", OPENAI_API_KEY="never-send-this")
 
     def api(self, path, method="GET", **data):
         if path == f"/git/trees/{self.head}?recursive=1":
             return self.tree
-        if ("execution-budget" in path or method != "GET" or path == "/git/commits/" + "b"*40):
+        if (path.startswith("/git/matching-refs/") or "autonomy-budget" in path or method != "GET" or path == "/git/commits/" + "b"*40):
             return self.ledger(path, method, **data)
         return self.fixture.remote(path, method, **data)
 

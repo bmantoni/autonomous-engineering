@@ -34,7 +34,7 @@ class Chain(unittest.TestCase):
         files.update({k:v for k,v in original.items() if k.endswith("proposal.json")})
         files["input.json"] = '{"value": 4}'
         self.ledger = ExecutionLedger()
-        self.env = dict(f.env, GITHUB_SHA="b"*40, EXECUTION_BUDGET=f"2:{END}")
+        self.env = dict(f.env, GITHUB_SHA="b"*40, AUTONOMY_BUDGET=f"2:{END}")
         p = Policy("org/project", 11, f.head, 1, ("input.json",), output="frames.json")
         self.checks = (
             Check(p, "count", test_verification.HARNESS, {"count":4, "keys":["frames"]}),
@@ -60,11 +60,11 @@ class Chain(unittest.TestCase):
                                               for p,v in files.items()])
         if path.startswith("/compare/") and "main" not in path:
             return {"status": "ahead"}
-        ledger = (BRANCH in path or "execution-budget" in path or
+        ledger = (path.startswith("/git/matching-refs/") or BRANCH in path or "autonomy-budget" in path or
                   (path.split("/")[-1].startswith("e") and path.split("/")[-1] in self.ledger.commits) or
                   path == "/git/commits/" + "b"*40 or path == "/git/refs" or
-                  (path == "/git/trees" and "execution-budget" in data["tree"][0]["path"]) or
-                  (path == "/git/commits" and data["message"].startswith("Reserve execution")))
+                  (path == "/git/trees" and "autonomy-budget" in data["tree"][0]["path"]) or
+                  (path == "/git/commits" and data["message"].startswith("Reserve ")))
         store = self.ledger if ledger else self.task
         if method == "GET":
             if ledger:
@@ -164,19 +164,19 @@ class Chain(unittest.TestCase):
         self.step(701)
         with self.assertRaisesRegex(ValueError, "Already reserved"):
             self.step(701)
-        self.env["EXECUTION_BUDGET"] = f"2:{NOW}"
+        self.env["AUTONOMY_BUDGET"] = f"2:{NOW}"
         with self.assertRaisesRegex(ValueError, "expired"):
             self.drive()
         self.assertEqual(self.calls, [1])
         self.assertEqual(len(self.ledger.records()), 1)
 
     def test_exhaustion_preserves_first_step(self):
-        self.env["EXECUTION_BUDGET"] = f"1:{END}"
+        self.env["AUTONOMY_BUDGET"] = f"1:{END}"
         self.step(701)
         with self.assertRaisesRegex(ValueError, "exhausted"):
             self.step(702)
         self.assertEqual(self.calls, [1])
-        self.env["EXECUTION_BUDGET"] = f"1:{END+600}"
+        self.env["AUTONOMY_BUDGET"] = f"1:{END+600}"
         self.step(703)
         self.assertEqual(self.calls, [1, 2])
 

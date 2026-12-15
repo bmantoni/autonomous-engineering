@@ -8,7 +8,7 @@ import unittest
 
 from autonomous.intake import intake
 from autonomous.planner import process
-from autonomous.planning_pool import allowance, reserve
+from autonomous.autonomy_pool import allowance, reserve
 from test_planner import Service, answer, item
 
 
@@ -28,6 +28,10 @@ class Ledger:
         self.lose = False
 
     def __call__(self, path, method="GET", **data):
+        if path.startswith("/git/matching-refs/"):
+            return []
+        if path.startswith("/git/ref/heads/task/"):
+            return {"object": {"sha": "c"*40}}
         if path.startswith("/git/ref/heads/"):
             head = self.head
             if self.race:
@@ -71,7 +75,11 @@ class PoolTests(unittest.TestCase):
         self.api = Ledger()
 
     def take(self, issue, limit=2):
-        return reserve(self.api, "org/project", issue, issue+10, "base", (limit, END))
+        env = dict(GITHUB_REPOSITORY="org/project", GITHUB_SHA="b"*40,
+                   GITHUB_REF="refs/heads/main", GITHUB_RUN_ID=str(issue+10),
+                   GITHUB_ACTOR="org", GITHUB_TRIGGERING_ACTOR="org", GITHUB_RUN_ATTEMPT="1",
+                   AUTONOMY_BUDGET=f"{limit}:{END}")
+        return reserve(self.api, env, issue, "c"*40, "planning", NOW)
 
     def test_bounds(self):
         self.assertEqual(allowance(f"2:{END}", NOW), (2, END))
@@ -114,14 +122,7 @@ class PoolTests(unittest.TestCase):
     def test_full_handoff(self):
         task = Service()
         intake(task, "org/project", "org", "issues", 11)
-        def api(path, method="GET", **data):
-            if ("planning-budget" in path or path.startswith("/commits/commit0")
-                    or (path == "/git/refs" and "planning-budget" in data["ref"])
-                    or path == "/git/commits/base"
-                    or (path == "/git/trees" and "planning-budget" in data["tree"][0]["path"])
-                    or (path == "/git/commits" and "planning slot" in data["message"])):
-                return self.api(path, method, **data)
-            return task(path, method, **data)
+        api = task
         env = dict(ISSUE_NUMBER="11", GITHUB_REPOSITORY="org/project", GITHUB_SHA="base",
                    GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="issues", GITHUB_RUN_ID="101",
                    GITHUB_ACTOR="org", GITHUB_TRIGGERING_ACTOR="org", GITHUB_RUN_ATTEMPT="1")
@@ -134,19 +135,19 @@ class PoolTests(unittest.TestCase):
                 return process(api, Path(tmp), {**env, **extra}, mode, now)
         with self.assertRaises(ValueError):
             call()
-        env["PLAN_BUDGET"] = f"1:{END}"
+        env["AUTONOMY_BUDGET"] = f"1:{END}"
         with self.assertRaises(ValueError):
-            call(PLAN_GRANT=f"11:{END}")
+            call(AUTONOMY_BUDGET="invalid")
         with self.assertRaises(ValueError):
             call(GITHUB_ACTOR="stranger")
         task.issue["title"] = "Replaced"
         with self.assertRaisesRegex(ValueError, "issue content changed"):
             call()
         task.issue["title"] = "Intake"
-        self.assertIsNone(self.api.head)
+        self.assertIsNone(task.pool.head)
         claim = call()
         self.assertEqual(claim["deadline"], END)
-        self.assertIsNotNone(self.api.head)
+        self.assertIsNotNone(task.pool.head)
         with self.assertRaises(ValueError):
             call()
         call("finish", END+1, CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))

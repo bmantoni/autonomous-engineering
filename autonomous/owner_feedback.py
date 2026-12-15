@@ -30,6 +30,13 @@ def transition(s, action, d):
                 "No eligible boundary")
         s.update(status="WAITING_FOR_INPUT", pending="Should I continue the approved work?")
         return
+    if action == "steer_replan":
+        fields(d, "parent", "comment", "proposal", "guidance", "run")
+        require(s["activity"] == "steer_revise" and s["status"] == "BLOCKED"
+                and number(d["comment"]) == s["processed"][-1] and number(d["run"]),
+                "Expected a revision request")
+        s.update(revision_proposal=dict(d), pending="Review the proposed revision. Execution remains blocked.")
+        return
     require(s["status"] == "WAITING_FOR_INPUT" and s["activity"] in
             ("steer_ask", "steer_pause", "steer_clarify", "steer_claim"), "No pending owner question")
     names = ("parent", "question", "comment", "digest")
@@ -38,7 +45,7 @@ def transition(s, action, d):
     if action == "steer_claim":
         fields(d, *names, "run", "expires", "now")
         require("interpretation" not in s and number(d["run"]) not in s.get("interpretation_runs", [])
-                and 300 <= number(d["expires"]) - number(d["now"]) <= 86400,
+                and 0 < number(d["expires"]) - number(d["now"]) <= 30 * 86400,
                 "Invalid steering grant")
         s.setdefault("interpretation_runs", []).append(d["run"])
         s["interpretation"] = dict(d)

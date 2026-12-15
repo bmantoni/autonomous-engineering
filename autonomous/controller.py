@@ -72,6 +72,18 @@ def _handoff(s, action, d):
 
 
 def transition(s, action, d):
+    if "usage" in d:
+        from .autonomy_pool import PURPOSES
+        d = d.copy()
+        stats = d.pop("usage")
+        fields(stats, "expires", "limit", "remaining", "counts")
+        fields(stats["counts"], *PURPOSES)
+        require(number(stats["expires"]) <= 9999999999 and number(stats["limit"]) <= 100
+                and all(type(n) is int and n >= 0 for n in stats["counts"].values())
+                and type(stats["remaining"]) is int and stats["remaining"] >= 0
+                and stats["remaining"] + sum(stats["counts"].values()) == stats["limit"],
+                "Invalid budget snapshot")
+        s["usage"] = stats
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
     if "plan_review" in s:

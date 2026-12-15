@@ -39,9 +39,9 @@ class Review(unittest.TestCase):
         api = self.api = Service()
         intake(api, "org/project", "org", "issues", 11)
         env = self.env = dict(ISSUE_NUMBER="11", GITHUB_REPOSITORY="org/project",
-                              GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="issues",
+                              GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="true",
                               GITHUB_ACTOR="org", GITHUB_TRIGGERING_ACTOR="org",
-                              GITHUB_RUN_ATTEMPT="1", PLAN_GRANT="11:1700001800",
+                              GITHUB_RUN_ATTEMPT="1", AUTONOMY_BUDGET="11:1700001800",
                               GITHUB_RUN_ID="101", GITHUB_SHA="base")
         for mode in ("claim", "finish"):
             with tempfile.TemporaryDirectory() as tmp:

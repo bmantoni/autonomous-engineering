@@ -40,7 +40,7 @@ def checkpoint_files(api, state, record):
         require(digest(doc["state"]) == digest(state), "Mismatched publication state")
         task.apply(state["revision"], "verify" if passed else "fail", next_action=step,
                    milestone=n, run=row["run"], parent=row["head"], outcome=outcome,
-                   receipt=digest(record))
+                   receipt=digest(record), usage=record["usage"])
         require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000,
                 "Checkpoint exceeds recovery limits")
         return [dict(path=base + "/" + p.name, type="blob", mode="100644",

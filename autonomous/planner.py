@@ -11,7 +11,7 @@ import time
 from .controller import fields, identity, number, require
 from .intake import GitHub, authorize, criteria, publish
 from .store import TaskStore
-from .planning_pool import allowance, reserve
+from .autonomy_pool import allowance, reserve, summary, report_for
 
 
 def line(value, limit):
@@ -53,7 +53,7 @@ def milestone_title(item):
             f"Risk: {item['risk']} Review: {item['approval']}")
 
 
-def propose(task, raw, run):
+def propose(task, raw, run, **snapshot):
     state = task.load()
     require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
@@ -62,7 +62,7 @@ def propose(task, raw, run):
         state = task.apply(state["revision"], "plan", criterion=item["criterion"],
                            title=milestone_title(item), next_action="Review the complete proposal")
     task.apply(state["revision"], "ask", reason=f"Review proposed plan from run {run}. What should change?",
-               next_action="Owner review required. No execution or spending authorized.")
+               next_action="Owner review required. No execution or spending authorized.", **snapshot)
     (task.directory / "proposal.json").write_text(json.dumps({"milestones": items}, indent=2)
                                                    + "\n", encoding="utf-8")
 
@@ -94,15 +94,9 @@ def gate(env, now, *, finishing=False):
             and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower() == repo.split("/")[0],
             "Owner on main, first attempt only")
     event = env["GITHUB_EVENT_NAME"]
-    if event == "issues" and not finishing:
-        grant = env.get("PLAN_GRANT", "")
-        if env.get("PLAN_BUDGET"):
-            require(not grant, "Configure PLAN_BUDGET or PLAN_GRANT, not both")
-            allowance(env["PLAN_BUDGET"], now)
-        else:
-            require(re.fullmatch(raw + ":[0-9]{10}", grant)
-                    and now + 600 <= int(grant.split(":")[1]) <= now + 86400, "Missing or expired grant")
-    elif event != "issues":
+    if not finishing:
+        allowance(env.get("AUTONOMY_BUDGET", ""), now)
+    if event != "issues":
         require(event == "workflow_dispatch" and env["APPROVE"] == "true", "No approval")
     return repo, issue
 
@@ -122,7 +116,7 @@ def process(api, root, env, mode, now):
     branch = f"task/issue-{issue}"
     live = api(f"/issues/{issue}")
     authorize(repo, env["GITHUB_ACTOR"].lower(), env["GITHUB_EVENT_NAME"], issue, live)
-    if env["GITHUB_EVENT_NAME"] == "issues" and env.get("PLAN_BUDGET"):
+    if env["GITHUB_EVENT_NAME"] == "issues":
         with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
             event = json.load(stream)
         require(event["action"] == "labeled" and event["label"]["name"] == "autonomous"
@@ -155,32 +149,30 @@ def process(api, root, env, mode, now):
             and pr["head"]["repo"]["full_name"].lower() == repo, "Unexpected draft")
     if mode == "claim":
         payload = snapshot(api, base, state)
-        deadline = 0
-        if env["GITHUB_EVENT_NAME"] == "issues":
-            if env.get("PLAN_BUDGET"):
-                pool = allowance(env["PLAN_BUDGET"], now)
-                deadline = pool[1]
-                reserve(api, repo, issue, run, base, pool)
-            else:
-                deadline = int(env["PLAN_GRANT"].split(":")[1])
+        receipt = reserve(api, env, issue, head, "planning", now)
+        deadline = receipt["reservation"]["expires"]
+        if env.get("GITHUB_STEP_SUMMARY"):
+            with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+                print(summary(receipt["usage"]), file=stream)
         tree = api(f"/git/commits/{head}")["tree"]["sha"]
         claim = api("/git/commits", "POST", message=reservation, parents=[head], tree=tree)["sha"]
         api(f"/git/refs/heads/{branch}", "PATCH", sha=claim, force=False)
         return dict(claim=claim, payload=payload, deadline=deadline)
+    stats = report_for(api, repo, issue, run, initial)
     proposal = None
     try:
-        propose(task, env.get("ANSWER", ""), run)
+        propose(task, env.get("ANSWER", ""), run, usage=stats)
         proposal = task.directory / "proposal.json"
     except (ValueError, RecursionError):
         require(task.load()["revision"] == 2, "Unexpected partial proposal")
-        task.apply(2, "block", reason=f"Planning failed or invalid response in run {run}",
+        task.apply(2, "block", usage=stats, reason=f"Planning failed or invalid response in run {run}",
                    next_action="Inspect run and usage. No automatic retry.")
     sha = publish(api, task, root, head, branch, False, proposal=proposal)
     url = f"https://github.com/{repo}/blob/{sha}/{task.directory.relative_to(root).as_posix()}"
     body = (f"Review the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json). "
             "What should change before implementation? Execution is paused." if proposal else
             "Planning blocked. Inspect the run before considering another call.")
-    api(f"/issues/{pid}/comments", "POST", body=body + f" [Run](https://github.com/{repo}/actions/runs/{run})")
+    api(f"/issues/{pid}/comments", "POST", body=body + "\n\n" + summary(stats) + f" [Run](https://github.com/{repo}/actions/runs/{run})")
     require(proposal, "No acceptable proposal")
     return {}
 

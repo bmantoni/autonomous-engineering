@@ -145,7 +145,7 @@ def _prepare(api, env, policy, state, head, clock):
     receipt = reserve(api, env, state, head, n, clock())
     live(api, state, head)
     require(clock() < receipt["reservation"]["expires"], "Reservation expired before handoff")
-    packet.update(scope=receipt["reservation"], ledger=receipt["ledger"])
+    packet.update(scope=receipt["reservation"], ledger=receipt["ledger"], usage=receipt["usage"])
     return packet
 
 

@@ -1,3 +1,4 @@
+import json
 import unittest
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -16,6 +17,7 @@ class OwnerReplies(unittest.TestCase):
         self.env = dict(chain.env, GITHUB_RUN_ID="789")
         self.comments = {}
         self.now = int(datetime.now(timezone.utc).timestamp()) + 20
+        self.env["AUTONOMY_BUDGET"] = f"2:{self.now+3600}"
         self.owner = dict(login="org", type="User", id=3)
         self.bot = dict(login="github-actions[bot]", type="Bot", id=5)
         original = chain.api
@@ -46,11 +48,11 @@ class OwnerReplies(unittest.TestCase):
     def event(self, body):
         return dict(self.chain.fixture.event, comment=deepcopy(self.comment(body)))
 
-    def submit(self, event, classifier=None, pending=None):
+    def submit(self, event, classifier=None, pending=None, replan=None):
         c = self.chain
         p = pending or self.pending
         return reply(c.api, self.env, c.checks, p["head"], p["question"], event,
-                     lambda:self.now, classifier)
+                     lambda:self.now, classifier, replan)
 
     def state(self):
         c = self.chain
@@ -147,28 +149,28 @@ class OwnerReplies(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.submit(self.event("resume"), pending=dict(self.pending, question=old["question"]))
 
-    def test_separate_authorization(self):
+    def test_shared_authorization(self):
         event = self.event("Let's revisit the timing first")
         adapter = Mock(return_value='{"intent":"revise"}')
-        for grant in ("", f"902:{self.now+900}", f"900:{self.now+1}", f"900:{self.now+86401}"):
-            self.env["STEERING_GRANT"] = grant
+        for grant in ("", f"0:{self.now+900}", f"1:{self.now+1}", f"1:{self.now+31*86400}"):
+            self.env["AUTONOMY_BUDGET"] = grant
             with self.assertRaises(ValueError):
                 self.submit(event, adapter)
         adapter.assert_not_called()
-        self.env["STEERING_GRANT"] = f"900:{self.now+900}"
+        self.env["AUTONOMY_BUDGET"] = f"2:{self.now+3600}"
         self.assertEqual(self.submit(event, adapter)["intent"], "revise")
         adapter.assert_called_once()
         self.assertEqual(self.state()["interpretation_runs"], [789])
-        self.assertIsNone(self.chain.ledger.head)
+        self.assertEqual(self.chain.ledger.records()[0]["purpose"], "steering")
 
     def test_classifier_cannot_release_work(self):
-        self.env["STEERING_GRANT"] = f"900:{self.now+900}"
+        self.env["AUTONOMY_BUDGET"] = f"2:{self.now+3600}"
         result = self.submit(self.event("Whatever seems reasonable"), lambda _: '{"intent":"resume"}')
         self.assertEqual(result["intent"], "clarify")
         self.assertIsNone(self.chain.next(701))
 
     def test_lost_inference(self):
-        self.env["STEERING_GRANT"] = f"900:{self.now+900}"
+        self.env["AUTONOMY_BUDGET"] = f"2:{self.now+3600}"
         event = self.event("Maybe later")
         model = Mock(side_effect=TimeoutError)
         with self.assertRaises(TimeoutError):
@@ -180,7 +182,7 @@ class OwnerReplies(unittest.TestCase):
         self.assertIsNone(self.chain.next(701))
 
     def test_edit_during_classification(self):
-        self.env["STEERING_GRANT"] = f"900:{self.now+900}"
+        self.env["AUTONOMY_BUDGET"] = f"2:{self.now+3600}"
         def change(_):
             self.comments[901]["body"] = "Resume"
             return '{"intent":"pause"}'
@@ -190,7 +192,7 @@ class OwnerReplies(unittest.TestCase):
         self.assertIsNone(self.chain.next(701))
 
     def test_clear_replies_never_use_grant(self):
-        self.env["STEERING_GRANT"] = f"900:{self.now+900}"
+        self.env["AUTONOMY_BUDGET"] = f"2:{self.now+3600}"
         classifier = Mock()
         self.submit(self.event("Please continue."), classifier)
         classifier.assert_not_called()
@@ -199,7 +201,43 @@ class OwnerReplies(unittest.TestCase):
 
     def test_scope_and_budget_remain_independent(self):
         self.submit(self.event("Resume the approved plan"))
-        self.chain.env.pop("EXECUTION_BUDGET")
+        self.chain.env.pop("AUTONOMY_BUDGET")
         with self.assertRaises(ValueError):
             self.chain.next(701)
         self.assertIsNone(self.chain.ledger.head)
+
+    def test_guidance_and_replanning_share_two_calls(self):
+        revised = list(self.chain.fixture.plan)
+        revised[0] = dict(revised[0], title="Recheck the frame schedule")
+        planner = Mock(return_value=json.dumps(dict(milestones=revised)))
+        event = self.event("I like the second option but keep the old frame rate")
+        self.submit(event, lambda _: '{"intent":"revise","guidance":"Preserve FPS"}', replan=planner)
+        self.assertEqual(json.loads(planner.call_args.args[0])["guidance"], "Preserve FPS")
+        self.assertEqual([r["purpose"] for r in self.chain.ledger.records()], ["steering", "replanning"])
+        state = self.state()
+        self.assertEqual(state["usage"]["remaining"], 0)
+        self.assertEqual(state["revision_proposal"]["proposal"], revised)
+        self.assertNotIn("Recheck", state["milestones"][0]["title"])
+        self.assertEqual(state["status"], "BLOCKED")
+        self.assertIsNone(self.chain.next(990))
+
+    def test_no_replan_when_interpretation_takes_last_slot(self):
+        self.env["AUTONOMY_BUDGET"] = f"1:{self.now+3600}"
+        planner = Mock()
+        with self.assertRaisesRegex(ValueError, "exhausted"):
+            self.submit(self.event("Let's reconsider"), lambda _: '{"intent":"revise"}', replan=planner)
+        planner.assert_not_called()
+        self.assertEqual(self.state()["activity"], "steer_revise")
+        self.assertIsNone(self.chain.next(990))
+
+    def test_replan_cannot_rewrite_verified_prefix(self):
+        self.submit(self.event("Resume"))
+        self.chain.step(701)
+        self.pending = self.ask()
+        revised = list(self.chain.fixture.plan)
+        revised[0] = dict(revised[0], title="Replace previous work")
+        with self.assertRaisesRegex(ValueError, "verified work"):
+            self.submit(self.event("Revise the plan"),
+                        replan=lambda _: json.dumps(dict(milestones=revised)))
+        self.assertEqual(self.state()["activity"], "steer_revise")
+        self.assertEqual([r["purpose"] for r in self.chain.ledger.records()], ["execution", "replanning"])

@@ -36,7 +36,7 @@ class ExecutionTests(unittest.TestCase):
         self.env = dict(GITHUB_REPOSITORY="org/project", GITHUB_ACTOR="org",
                         GITHUB_TRIGGERING_ACTOR="org", GITHUB_RUN_ATTEMPT="1",
                         GITHUB_REF="refs/heads/main", GITHUB_SHA="b"*40,
-                        EXECUTION_BUDGET=f"2:{END}")
+                        AUTONOMY_BUDGET=f"2:{END}")
 
     def take(self, issue=11, milestone=1, run=None, now=NOW, **env):
         state = dict(issue=issue, repository="org/project", branch=f"task/issue-{issue}", pr=18,
@@ -56,7 +56,7 @@ class ExecutionTests(unittest.TestCase):
         receipt = reserve(self.api, env, state, "c"*40, 1, NOW)
         self.assertEqual(receipt["ledger"], self.api.head)
         self.assertEqual(self.api.records(), [dict(
-            issue=11, pr=18, comment=700, proposal="a"*40, head="c"*40,
+            purpose="execution", issue=11, pr=18, comment=700, proposal="a"*40, head="c"*40,
             through=1, milestone=1, run=202, attempt=1, limit=2, expires=END)])
         for key, value in (("active", 1), ("plan_review", None), ("activity", "ask"),
                            ("repository", "other/project"), ("status", "BLOCKED")):
@@ -64,12 +64,12 @@ class ExecutionTests(unittest.TestCase):
                 reserve(self.api, env, {**state, key: value}, "c"*40, 1, NOW)
 
     def test_no_implicit_grant(self):
-        self.env.pop("EXECUTION_BUDGET")
+        self.env.pop("AUTONOMY_BUDGET")
         with self.assertRaises(ValueError):
             self.take(PLAN_BUDGET=f"2:{END}")
         for raw in ("", "abc", f"1:{NOW+599}", f"101:{END}", f"2:{NOW+31*86400}"):
             with self.assertRaises(ValueError):
-                self.take(EXECUTION_BUDGET=raw)
+                self.take(AUTONOMY_BUDGET=raw)
         self.assertFalse(self.api.commits)
 
     def test_fresh_owner_run_only(self):
@@ -89,13 +89,13 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Already"):
             self.take(12, run=11)
         with self.assertRaisesRegex(ValueError, "Changed"):
-            self.take(12, EXECUTION_BUDGET=f"3:{END}")
+            self.take(12, AUTONOMY_BUDGET=f"3:{END}")
         self.assertEqual(self.take(milestone=2, run=22)["slot"], 2)
         with self.assertRaisesRegex(ValueError, "exhausted"):
             self.take(13)
         with self.assertRaisesRegex(ValueError, "expired"):
             self.take(13, now=END)
-        self.env["EXECUTION_BUDGET"] = f"1:{END+3600}"
+        self.env["AUTONOMY_BUDGET"] = f"1:{END+3600}"
         with self.assertRaisesRegex(ValueError, "Already"):
             self.take(11, run=33, now=END)
         self.assertEqual(self.take(13, now=END)["slot"], 1)
@@ -122,5 +122,5 @@ class ExecutionTests(unittest.TestCase):
         self.api.signed = True
         tree = self.api.commits[self.api.head]["tree"]
         self.api.trees[tree] = self.api.trees[tree].replace("org/project", "org/other")
-        with self.assertRaisesRegex(ValueError, "Invalid execution ledger"):
+        with self.assertRaisesRegex(ValueError, "Invalid autonomy ledger"):
             self.take(12)
