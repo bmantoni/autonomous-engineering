@@ -15,6 +15,7 @@ concurrency:
 env:
   ISSUE_NUMBER: ${{ inputs.issue }}
   PLAN_GRANT: ${{ vars.PLAN_GRANT }}
+  PLAN_BUDGET: ${{ vars.PLAN_BUDGET }}
   APPROVE: ${{ github.event.inputs.approve }}
 jobs:
   credential:
@@ -49,11 +50,12 @@ jobs:
     outputs:
       claim: ${{ steps.reserve.outputs.claim }}
       payload: ${{ steps.reserve.outputs.payload }}
+      deadline: ${{ steps.reserve.outputs.deadline }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 91ee394386d12f718409f6b59aedcb524cd2b049
+          ref: 909e810a7c6ab265b1136d7a8f789cc29b9a560b
           persist-credentials: false
       - id: reserve
         run: python -B -m autonomous.planner claim
@@ -72,10 +74,11 @@ jobs:
       - name: Verify key and time remaining
         env:
           PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+          DEADLINE: ${{ needs.claim.outputs.deadline }}
         run: |
           test "$PRESENT" = true
           if [ "$GITHUB_EVENT_NAME" = issues ]; then
-            test "$(( $(date +%s) + 480 ))" -le "${PLAN_GRANT#*:}"
+            test "$(( $(date +%s) + 480 ))" -le "$DEADLINE"
           fi
       - id: model
         uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
@@ -110,7 +113,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 91ee394386d12f718409f6b59aedcb524cd2b049
+          ref: 909e810a7c6ab265b1136d7a8f789cc29b9a560b
           persist-credentials: false
       - run: python -B -m autonomous.planner finish
         env:
