@@ -115,3 +115,15 @@ Two competing replies initially exposed a recovery bug. The controller correctly
 The owner wanted to manage the work through normal GitHub conversation. A separate grant for each ambiguous reply would have required knowing the reply ID or question before configuring a grant. The controller now reserves a shared slot only when an adapter needs inference. In the two-slot simulation, interpretation extracted a requirement to preserve FPS, then replanning used the remaining slot to propose a revision. With only one slot, the request stayed blocked without a replanning call.
 
 The offline migration used the visualizer's existing issue 42 reservation. Reusing its expiry retained one consumed slot. Competing planning and execution writers could not both take the last slot. No live variable or ledger changed during this test.
+
+## 2026-12-15 · One dispatch, three workers
+
+A run ID alone cannot distinguish several fresh jobs inside one owner dispatch. The local simulation used the approved revision 19, a simulated GitHub API, fixture answers and real offline checks. It recorded three separate debits and recovered revision 22 waiting for input before milestone four. The new tests reject gaps, mixed attempts and duplicate stages. Hosted Docker and live worker evidence remain outstanding.
+
+### Keep project policy in the caller
+
+Review of #59 exposed a test-specific assumption in the budget ledger and a worker
+prompt that supplied the answer. The reusable adapter now reads a reviewed caller
+policy. A second, synthetic repository exercised the same loader and preflight.
+A replay with different valid worker parameters reached the same approval boundary.
+This distinguishes deterministic acceptance checks from prescribing a fixture.

@@ -1,0 +1,46 @@
+name: Offline milestone preflight
+on:
+  workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: true
+permissions: {}
+env:
+  MODE: ${{ github.event.inputs.mode }}
+  ENGINEERING_STAGE: '0'
+jobs:
+  credential:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+    environment: engineering-planner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: test "$PRESENT" = true
+  preflight:
+    needs: credential
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: 849e8cded8ceb72394010b9a0ff06be307c75662
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: project
+          persist-credentials: false
+      - run: docker build -f project/.engineering/Dockerfile -t engineering-check:local project
+      - run: python -B -m autonomous.hosted preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTONOMY_BUDGET: ${{ vars.AUTONOMY_BUDGET }}

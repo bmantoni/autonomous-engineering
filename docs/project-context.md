@@ -107,3 +107,18 @@ python test_spike.py
 At this snapshot, #10 and #11 are closed. #12 through #14 remain open despite successful bounded trials. Compare each requirement with the [journal](development-journal.md) before closing any issue.
 
 The [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) passed its [two-worker trial](../CLI-TRIAL.md) on draft #33. All three commands use read-only checkpoint replay. Strict validation also checks the derived report. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the Modal trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and GPU spending require their own authorization.
+
+## Hosted dispatch boundary
+
+Project-specific paths, guidance, checks, fixtures and build instructions live in
+the caller repository. The reusable workflows pin framework code and read the
+caller policy at the dispatch SHA on main. Only the offline check jobs execute
+project verification code. Each claim replays signed history and validates the
+owner approval before reserving one slot. Within one Actions run the ledger
+requires consecutive stages with the same issue, draft, proposal, approval
+comment and approved limit. It rejects repeated milestones across runs.
+
+The writer accepts the dedicated verifier job output bound to the check, request
+and candidate. It independently checks the ledger, task and snapshot. Library
+adapters using HMAC keep their existing contract. See the
+[deployment contract](../EXECUTION.md#hosted-deployment).

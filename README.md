@@ -94,7 +94,7 @@ posting another comment. Never reset the branch to reuse an approval.
 
 The [execution guide](EXECUTION.md) describes how workers reserve slots from
 the same allowance as planning, steering and replanning. The [scoped worker](EXECUTION.md#scoped-worker)
-can be exercised locally with a simulated adapter. Hosted workers are pending integration.
+can be exercised locally with a simulated adapter. Hosted workers require an explicit caller.
 Run `python -B -m unittest test_verification` to exercise the [independent
 verifier and task writer](EXECUTION.md#independent-verification). Docker and the
 preloaded pinned image are required for the isolated integration test.
@@ -102,13 +102,12 @@ preloaded pinned image are required for the isolated integration test.
 Run `python -B -m unittest test_handoffs` to simulate [automatic milestone
 continuation](EXECUTION.md#automatic-continuation). A second worker reads the file
 accepted from the first. The controller stops at the end of the approved scope.
-This test uses in-memory GitHub and worker adapters. Hosted scheduling is pending.
+This test uses in-memory GitHub and worker adapters. Hosted scheduling is opt-in.
 
 Run `python -B -m unittest test_owner_replies` for [owner steering at milestone
 boundaries](EXECUTION.md#owner-steering). A fresh reply can pause or stop work,
 request a revision or resume an existing approval. These tests simulate GitHub
-comments and model interpretation. The visualizer does not yet listen for these
-replies.
+comments and model interpretation. The hosted milestone workflow does not yet listen for these replies.
 
 ## Review the execution trials
 
@@ -119,3 +118,15 @@ replies.
 For paid trials, restrict the `codex-spike` environment to main, store `OPENAI_API_KEY` there and confirm an external spend limit. Workflow timeouts and invocation counts cannot guarantee a dollar ceiling. A review-ready checkpoint still requires human review and explicit merge approval.
 
 For implementation details, see [project context](docs/project-context.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](TRACKER.md) and [cross-run recovery](RECOVERY.md).
+
+## Hosted milestone execution
+
+A project can pin the [read-only preflight](.github/workflows/reusable-preflight.yml) and
+[one-milestone workflow](.github/workflows/reusable-milestone.yml) in its own manual
+workflow. The project owns the reviewed policy, build instructions and checks under
+`.engineering/`. The framework handles approval replay, shared budget reservations,
+job isolation and verified publication. See the [deployment contract](EXECUTION.md#hosted-deployment).
+
+Preflight checks key availability and capacity, then tests the project fixtures without
+requesting inference or writing a reservation. Execute mode requires explicit spending
+authorization. A partial dispatch stops for investigation. Do not retry it automatically.

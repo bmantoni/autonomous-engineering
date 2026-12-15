@@ -42,14 +42,20 @@ def initial(data):
 
 
 def _handoff(s, action, d):
-    fields(d, "milestone", "run", "parent", "receipt", "outcome")
+    staged = "stage" in d
+    fields(d, "milestone", "run", "parent", "receipt", "outcome", *(["stage"] if staged else []))
+    if staged:
+        require(number(d["stage"]) == d["milestone"] <= number(s["plan_review"]["through"]),
+                "Unexpected staged handoff")
     index = number(d["milestone"])
     run = number(d["run"])
     history = s.setdefault("handoffs", [])
     items = s["milestones"]
     require(s["activity"] in ("plan_review", "verify", "steer_resume") and s["active"] is None
             and index == len(history) + 1 and index <= number(s["plan_review"]["through"])
-            and all(h["run"] != run and h["outcome"] == "PASSED" for h in history)
+            and all(h["outcome"] == "PASSED" and
+                    (h["run"] == run and "stage" in h if staged else h["run"] != run)
+                    for h in history)
             and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
             and re.fullmatch("[a-f0-9]{64}", text(d["receipt"])), "Invalid handoff")
     passed = action == "verify"

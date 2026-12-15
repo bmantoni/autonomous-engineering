@@ -43,9 +43,8 @@ Run `python -B -m unittest test_scoped_worker` from the repository root with PyY
 installed. Tests use in-memory GitHub responses and an injected model stub. They
 make no paid calls. Keep the repository variable unset for these checks.
 
-1. Trusted code selects a policy from a reviewed controller commit. The
-   [visualizer example](examples/visualizer_policy.py) pins issue 39 and the proposal
-   SHA. It specifies six readable text files and metadata for a seed image.
+1. Select a reviewed policy identifying the repository, issue, proposal, milestone,
+   permitted files and optional JSON destination.
 2. `scoped_worker.prepare` checks signed ancestry, replays both checkpoints, and
    checks the live approval, issue and draft. It accepts only milestone one.
    It reads regular files at the exact draft SHA, then reserves one execution slot.
@@ -55,19 +54,17 @@ make no paid calls. Keep the repository variable unset for these checks.
    expiry at startup and does not retry. Keep the original packet on the trusted side.
    The adapter must provide process isolation, deny tool access, keep publication
    credentials out of the model job and prevent reuse of a packet. An injected
-   Python callback alone provides no sandbox. No hosted adapter is enabled here.
+   Python callback alone provides no sandbox.
 4. `scoped_worker.candidate` accepts a short report and, only when specified, one new
    JSON object at an exact path. It returns an UNVERIFIED handoff bound to the
    request digest. Never run instructions from the report or accept it as test evidence.
 
-The example reserves the storyboard addition for milestone two. Use the continuation
-controller below for later steps. Only the first visualizer check exists so far.
-Workers cannot publish changes, initiate renders or advance task state themselves.
+Workers cannot publish changes or advance task state themselves.
 
 ## Independent verification
 
 The [verifier](autonomous/verification.py) and [writer](autonomous/publication.py)
-are library entry points. There is no hosted caller for them yet.
+support the following library integration. The hosted adapter uses direct job outputs instead.
 
 1. Select a trusted `Check` from a reviewed controller commit. Retain the original
    request outside the model job. Generate a fresh private 32-byte key for the
@@ -95,10 +92,39 @@ only a failure receipt. Raw model summaries and check logs stay out of the commi
 The writer commits the receipt, checkpoint, tracker and any accepted file together.
 For milestone two and later, pass the trusted sequence of checks to the writer.
 
-The [visualizer inventory](examples/visualizer_check.py) parses source without
-importing it. It checks the seed blob, timing function, sampler, feedback assignment
-and encoder settings. This is static evidence only. Decoding an actual preview and
-proving recursive behavior require separate checks.
+## Hosted deployment
+
+Use a trusted owner-only workflow on main with `workflow_dispatch` and a `mode`
+choice defaulting to `preflight`. Pin both reusable workflows by commit SHA.
+Call `reusable-preflight.yml` first. Only for `execute`, chain one
+`reusable-milestone.yml` job per approved stage with `needs`, one-based `stage`
+and `parent` set to the reviewed commit for the first stage and the preceding
+job's `head` output thereafter. Serialize by issue. Allow issues and pull requests
+read access, contents read for preflight and contents write for execution.
+Supply the named OPENAI_API_KEY secret and restrict engineering-planner to main.
+Configure AUTONOMY_BUDGET at repository scope.
+
+The caller owns these files at the exact main SHA of the dispatch.
+
+- `.engineering/policy.json` contains repository, issue, pr, proposal SHA, review SHA,
+  approval comment ID, inputs (text paths), optional metadata (blob paths) and stages.
+  Use keys `proposal`, `review`, `comment` for the two SHAs and numeric ID.
+  The ordered stages must match the entire approved prefix of 1 to 16 milestones.
+- Each stage specifies a name and expected JSON object. Optional guidance describes
+  project constraints. An optional output is a new JSON path and requires a fixture
+  filename in the policy directory. Accepted files become later inputs.
+- `.engineering/NAME.py` reads files and candidate as JSON on stdin and prints one
+  JSON object. The framework compares that result to expected. Treat all input as data.
+- `.engineering/Dockerfile` builds the offline Python check environment from the
+  caller checkout. Limit the build context and review dependencies. Builds may need
+  network access. Checks run without network, credentials or a writable root filesystem.
+
+The claim and writer read policy files as data. Only the verifier and preflight run
+the harness in Docker. The worker sees the approved milestone, issue, allowed snapshot
+and project guidance. It never receives the fixture, harness or expected result from
+the policy. Keep these files outside the allowed snapshot. The writer validates the
+dedicated verifier job output against the exact request, candidate and check. Never
+substitute a dispatch input or artifact for that direct output.
 
 ## Automatic continuation
 
@@ -129,8 +155,7 @@ the worker. The test adapters are examples for offline use only.
 | Missing check, changed approval, unverifiable history or exception | Stop and reconcile the discrepancy before scheduling work. |
 
 Run `python -B -m unittest test_handoffs` to exercise chained verification,
-interrupted runs and scope boundaries without external services. No deployed
-workflow currently schedules these adapters.
+interrupted runs and scope boundaries without external services. The hosted workflow instead uses fresh jobs in a single dispatch.
 
 ## Owner steering
 

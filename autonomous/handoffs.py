@@ -40,7 +40,8 @@ def checkpoint_files(api, state, record):
         require(digest(doc["state"]) == digest(state), "Mismatched publication state")
         task.apply(state["revision"], "verify" if passed else "fail", next_action=step,
                    milestone=n, run=row["run"], parent=row["head"], outcome=outcome,
-                   receipt=digest(record), usage=record["usage"])
+                   receipt=digest(record), usage=record["usage"],
+                   **({"stage": row["stage"]} if "stage" in row else {}))
         require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000,
                 "Checkpoint exceeds recovery limits")
         return [dict(path=base + "/" + p.name, type="blob", mode="100644",
@@ -110,6 +111,7 @@ def recover(api, checks, head, pr):
                 and (row["issue"], row["pr"], row["proposal"], row["comment"], row["through"],
                      row["milestone"], row["run"], row["attempt"]) ==
                     (first.issue, pr, first.proposal, review["comment"], review["through"], n, run, 1)
+                and event.get("stage") == row.get("stage")
                 and report["outcome"] == outcome and report["check"] == digest(asdict(check))
                 and receipt["check_name"] == check.name, "Invalid verification receipt")
         reservation(api, first.repository, receipt)

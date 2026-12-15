@@ -61,6 +61,7 @@ def _legacy(api, repo):
 
 def _check(rows):
     keys, runs, limits, counts = set(), set(), {}, {}
+    chains = {}
     for r in rows:
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
@@ -74,11 +75,24 @@ def _check(rows):
             names.append("head")
             require(re.fullmatch("[a-f0-9]{40}", r["head"]), "Invalid task SHA")
         key = (kind, issue)
+        attempt = (kind, run)
         if kind == "execution":
             names.extend(("milestone", "through", "proposal"))
             require(number(r["milestone"]) <= number(r["through"]) <= 16
                     and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
             key += (r["milestone"],)
+            # A hosted chain has one dispatch ID but a separate job per approved stage.
+            if "stage" in r:
+                names.append("stage")
+                stage = number(r["stage"])
+                scope = (issue, r["pr"], r["proposal"], r["comment"], r["through"])
+                require(stage == r["milestone"] and (kind, run) not in runs
+                        and chains.get(run, (scope, 0)) == (scope, stage-1),
+                        "Invalid chain stage")
+                chains[run] = (scope, stage)
+                attempt += (stage,)
+            else:
+                require(run not in chains, "Already reserved")
         if kind in ("steering", "replanning"):
             names.extend(("question", "digest"))
             require(re.fullmatch("[a-f0-9]{64}", r["digest"]), "Invalid reply digest")
@@ -90,9 +104,9 @@ def _check(rows):
         fields(r, *names)
         if not r.get("legacy"):
             require(limits.setdefault(expires, limit) == limit, "Changed budget configuration")
-        require(key not in keys and (kind, run) not in runs, "Already reserved")
+        require(key not in keys and attempt not in runs, "Already reserved")
         keys.add(key)
-        runs.add((kind, run))
+        runs.add(attempt)
         counts[expires] = counts.get(expires, 0) + 1
     require(all(counts[e] <= cap for e, cap in limits.items()), "Autonomy budget exhausted")
 
