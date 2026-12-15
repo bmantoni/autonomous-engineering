@@ -95,6 +95,9 @@ posting another comment. Never reset the branch to reuse an approval.
 The [execution budget guide](EXECUTION.md) describes the separate reservation
 ledger for implementation workers. The [scoped worker](EXECUTION.md#scoped-worker)
 can be exercised locally with a simulated adapter. No live workflow spends this allowance yet.
+Run `python -B -m unittest test_verification` to exercise the [independent
+verifier and task writer](EXECUTION.md#independent-verification). Docker and the
+preloaded pinned image are required for the isolated integration test.
 
 ## Review the execution trials
 

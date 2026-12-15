@@ -44,8 +44,17 @@ One atomic update records both the allowance debit and the issue and milestone p
 Changing the expiry can replenish capacity without allowing a duplicate attempt.
 The scoped worker authenticates the first review and checks policy before building
 a bounded request. Its adapter receives only a prompt. The trusted controller
-retains the request for candidate validation. The next integration must isolate
-hosted inference from publication and independently verify every handoff.
+retains the request for candidate validation.
+
+## Independent verification
+
+A trusted harness checks the exact candidate in a network-disabled container.
+The verifier authenticates the result using a per-attempt key outside the container.
+The separate publisher verifies that result against the original request and
+revalidates the live decision, ledger and task head. The verification receipt and
+any accepted file share one Git commit. A failed check produces evidence only.
+The first milestone remains paused until a continuation controller reconciles
+the receipt. Hosted job separation and key delivery still need integration.
 
 ## Recovery and trust boundaries
 
