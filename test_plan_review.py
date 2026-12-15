@@ -1,15 +1,34 @@
-import json
 import tempfile
 import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import yaml
 
 from autonomous import TaskStore
 from autonomous.intake import intake
 from autonomous.plan_review import decision, process
 from autonomous.planner import process as plan
 from test_planner import Service, answer, item
+
+
+class Workflow(unittest.TestCase):
+    def test_minimal_review_permissions(self):
+        workflow = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
+        self.assertEqual(workflow[True], {"workflow_call": None})
+        self.assertEqual(workflow["permissions"], {})
+        job = workflow["jobs"]["review"]
+        self.assertEqual(job["permissions"], {"contents": "write", "issues": "read", "pull-requests": "read"})
+        self.assertIn("github.actor == github.repository_owner", job["if"])
+        self.assertIn("github.event_name == 'issue_comment'", job["if"])
+        checkout, review = job["steps"]
+        self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+        self.assertEqual(checkout["with"]["repository"], "bmantoni/autonomous-engineering")
+        self.assertRegex(checkout["with"]["ref"], r"^[0-9a-f]{40}$")
+        self.assertFalse(checkout["with"]["persist-credentials"])
+        self.assertEqual(review["run"], "python -B -m autonomous.plan_review")
+        self.assertEqual(set(review["env"]), {"GH_TOKEN"})
+        self.assertNotIn("secrets", str(workflow))
 
 
 class Review(unittest.TestCase):
