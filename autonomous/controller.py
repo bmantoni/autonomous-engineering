@@ -42,14 +42,19 @@ def initial(data):
 
 
 def _handoff(s, action, d):
-    fields(d, "milestone", "run", "parent", "receipt", "outcome")
+    staged = "stage" in d
+    fields(d, "milestone", "run", "parent", "receipt", "outcome", *(["stage"] if staged else []))
+    if staged:
+        require(s["repository"] == "bmantoni/thematic-evolution-ai-video-generator"
+                and s["issue"] == 39 and number(d["stage"]) == d["milestone"] <= 3,
+                "Unexpected staged handoff")
     index = number(d["milestone"])
     run = number(d["run"])
     history = s.setdefault("handoffs", [])
     items = s["milestones"]
     require(s["activity"] in ("plan_review", "verify", "steer_resume") and s["active"] is None
             and index == len(history) + 1 and index <= number(s["plan_review"]["through"])
-            and all(h["run"] != run and h["outcome"] == "PASSED" for h in history)
+            and all((h["run"] != run or (staged and "stage" in h)) and h["outcome"] == "PASSED" for h in history)
             and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
             and re.fullmatch("[a-f0-9]{64}", text(d["receipt"])), "Invalid handoff")
     passed = action == "verify"

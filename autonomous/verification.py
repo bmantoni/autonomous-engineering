@@ -49,16 +49,20 @@ def sign(key, report):
 
 def verify(check, request, handoff, key):
     """Keep the attempt key outside the sandbox. Never consume a worker verdict."""
+    report = evaluate(check, request, handoff, isolated)
+    return dict(report=report, signature=sign(key, report))
+
+
+def evaluate(check, request, handoff, runner):
     validate_handoff(check, request, handoff)
     report = binding(check, request, handoff)
     outcome = "CHECK_ERROR"
     try:
-        raw = isolated(check.harness, dict(files=request["files"], candidate=handoff["candidate"]))
+        raw = runner(check.harness, dict(files=request["files"], candidate=handoff["candidate"]))
         require(len(raw) <= 4096, "Oversized check output")
         result = _json(raw.decode("utf-8"))
         require(type(result) is dict, "Malformed check result")
         outcome = "PASSED" if digest(result) == digest(check.expected) else "FAILED"
     except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
         pass
-    report.update(outcome=outcome)
-    return dict(report=report, signature=sign(key, report))
+    return dict(report, outcome=outcome)

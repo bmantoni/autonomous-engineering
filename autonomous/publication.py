@@ -48,6 +48,10 @@ def reservation(api, repo, request):
 def publish(api, check, request, handoff, evidence, key, *, checks=None):
     """Receive the original trusted request and check independently of worker output."""
     report = authenticate(check, request, handoff, evidence, key)
+    return _publish_authenticated(api, check, request, handoff, report, checks)
+
+
+def _publish_authenticated(api, check, request, handoff, report, checks):
     policy, row = check.policy, request["scope"]
     head, n = row["head"], number(row["milestone"])
     if checks is None:
