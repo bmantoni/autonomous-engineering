@@ -93,7 +93,8 @@ One decision is recorded per fresh proposal. If a run fails, inspect the branch 
 posting another comment. Never reset the branch to reuse an approval.
 
 The [execution budget guide](EXECUTION.md) describes the separate reservation
-ledger for implementation workers. No live workflow spends this allowance yet.
+ledger for implementation workers. The [scoped worker](EXECUTION.md#scoped-worker)
+can be exercised locally with a simulated adapter. No live workflow spends this allowance yet.
 
 ## Review the execution trials
 
