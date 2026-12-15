@@ -53,8 +53,17 @@ class Planner(unittest.TestCase):
         self.assertFalse(caller[True]["workflow_dispatch"]["inputs"]["approve"]["default"])
         job = caller["jobs"]["plan"]
         self.assertEqual(job["needs"], "intake")
-        self.assertNotIn("secrets", job)
-        jobs = yaml.safe_load(Path(".github/workflows/reusable-plan.yml").read_text())["jobs"]
+        self.assertEqual(job["secrets"], {"OPENAI_API_KEY": "${{ secrets.OPENAI_API_KEY }}"})
+        self.assertFalse(caller[True]["workflow_dispatch"]["inputs"]["check_only"]["default"])
+        self.assertIn("!inputs.check_only", caller["jobs"]["intake"]["if"])
+        self.assertIn("needs.intake.result == 'success'", job["if"])
+        workflow = yaml.safe_load(Path(".github/workflows/reusable-plan.yml").read_text())
+        self.assertEqual(workflow[True]["workflow_call"]["secrets"], {"OPENAI_API_KEY": {"required": True}})
+        jobs = workflow["jobs"]
+        self.assertEqual(jobs["credential"]["permissions"], {})
+        self.assertEqual(jobs["credential"]["environment"], "engineering-planner")
+        self.assertEqual(jobs["claim"]["needs"], "credential")
+        self.assertIn("github.event.inputs.check_only != 'true'", jobs["claim"]["if"])
         model = jobs["propose"]
         self.assertEqual(model["permissions"], {})
         self.assertEqual(model["needs"], "claim")

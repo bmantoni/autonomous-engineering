@@ -13,10 +13,15 @@ on:
         required: true
         type: boolean
         default: false
+      check_only:
+        description: Check planner credential availability only (overrides approval)
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   intake:
     if: >-
+      !inputs.check_only &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       (github.event_name == 'workflow_dispatch' || github.event.label.name == 'autonomous')
     permissions:
@@ -29,13 +34,17 @@ jobs:
   plan:
     needs: intake
     if: >-
-      github.run_attempt == 1 &&
-      ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
-       (github.event_name == 'issues' && startsWith(vars.PLAN_GRANT, format('{0}:', github.event.issue.number))))
+      ${{ !cancelled() && github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      ((github.event_name == 'workflow_dispatch' && inputs.check_only) ||
+       (needs.intake.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
+        (github.event_name == 'issues' && startsWith(vars.PLAN_GRANT, format('{0}:', github.event.issue.number)))))) }}
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@7ac7d10e56e5c4559f9eb8552b6e86d54b0d8bc3
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@1c22a59efb56b7bc34954ab3a0febad9390dc9cc
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:
       issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}
