@@ -1,0 +1,138 @@
+"""One repository-wide invocation allowance. A confirmed Git update precedes inference."""
+import base64
+from datetime import datetime, timezone
+import json
+import re
+
+from .controller import fields, identity, number, require
+
+BRANCH = "autonomy-budget/ledger"
+PATH = ".autonomous/autonomy-budget.json"
+MAX_BYTES = 900000
+PURPOSES = ("planning", "steering", "replanning", "execution")
+
+
+def allowance(raw, now):
+    require(re.fullmatch(r"[1-9][0-9]{0,2}:[0-9]{10}", raw), "Expected calls:expiry")
+    limit, expires = map(int, raw.split(":"))
+    require(limit <= 100 and now + 600 <= expires <= now + 30 * 86400,
+            "Autonomy budget outside limits or expired")
+    return limit, expires
+
+
+def _read(api, repo, sha, path):
+    commit = api(f"/commits/{sha}")
+    require((commit.get("author") or {}).get("login") == "github-actions[bot]"
+            and commit["commit"]["verification"]["verified"] is True, "Unsigned budget commit")
+    blob = api(f"/contents/{path}?ref={sha}")
+    require(blob["type"] == "file" and blob["encoding"] == "base64"
+            and blob["size"] <= MAX_BYTES, "Invalid budget file")
+    data = json.loads(base64.b64decode(blob["content"]))
+    require(data["repository"] == repo and type(data["reservations"]) is list
+            and data["reservations"], "Invalid autonomy ledger")
+    return data
+
+
+def _legacy(api, repo):
+    rows = []
+    for prefix in ("planning-budget/", "execution-budget/ledger"):
+        refs = api("/git/matching-refs/heads/" + prefix)
+        require(type(refs) is list, "Cannot inventory previous ledgers")
+        for ref in refs:
+            name = ref["ref"].removeprefix("refs/heads/")
+            sha = ref["object"]["sha"]
+            if name == "execution-budget/ledger":
+                data = _read(api, repo, sha, ".autonomous/execution-budget.json")
+                fields(data, "repository", "reservations")
+                rows.extend(dict(r, purpose="execution", legacy=sha) for r in data["reservations"])
+            else:
+                require(re.fullmatch("planning-budget/[0-9]{10}", name), "Unknown legacy ledger")
+                data = _read(api, repo, sha, ".autonomous/planning-budget.json")
+                fields(data, "repository", "reservations", "limit", "expires")
+                require(data["expires"] == int(name.split("/")[1])
+                        and len(data["reservations"]) <= number(data["limit"]) <= 100,
+                        "Invalid planning history")
+                for r in data["reservations"]:
+                    fields(r, "issue", "run")
+                    rows.append(dict(r, purpose="planning", legacy=sha, expires=data["expires"],
+                                     limit=data["limit"], attempt=1))
+    return rows
+
+
+def _check(rows):
+    keys, runs, limits, counts = set(), set(), {}, {}
+    for r in rows:
+        kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
+        expires, limit = number(r["expires"]), number(r["limit"])
+        require(kind in PURPOSES and number(r["attempt"]) == 1 and limit <= 100, "Invalid reservation")
+        key = (kind, issue)
+        if kind == "execution":
+            require(number(r["milestone"]) <= number(r["through"]) <= 16
+                    and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
+            key += (r["milestone"],)
+        if kind in ("steering", "replanning"):
+            key += (number(r["question"]),)
+        if kind != "planning":
+            number(r["pr"])
+            number(r["comment"])
+        if not r.get("legacy"):
+            require(re.fullmatch("[a-f0-9]{40}", r["head"]), "Invalid task SHA")
+            require(limits.setdefault(expires, limit) == limit, "Changed budget configuration")
+        require(key not in keys and (kind, run) not in runs, "Already reserved")
+        keys.add(key)
+        runs.add((kind, run))
+        counts[expires] = counts.get(expires, 0) + 1
+    require(all(counts[e] <= cap for e, cap in limits.items()), "Autonomy budget exhausted")
+
+
+def usage(rows, expires, limit):
+    counts = {k: 0 for k in PURPOSES}
+    for row in rows:
+        if row["expires"] == expires:
+            counts[row["purpose"]] += 1
+    return dict(expires=expires, limit=limit, remaining=limit-sum(counts.values()), counts=counts)
+
+
+def summary(stats):
+    deadline = datetime.fromtimestamp(stats["expires"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    counts = " · ".join(f"{k.title()} {stats['counts'][k]}" for k in PURPOSES)
+    return (f"Autonomy budget — {stats['remaining']} of {stats['limit']} calls remaining"
+            f" · {counts} · Expires {deadline}")
+
+
+def reserve(api, env, issue, head, purpose, now, **scope):
+    limit, expires = allowance(env.get("AUTONOMY_BUDGET", ""), now)
+    repo, issue = identity(env["GITHUB_REPOSITORY"], issue)
+    require(env["GITHUB_RUN_ATTEMPT"] == "1" and env["GITHUB_REF"] == "refs/heads/main"
+            and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower()
+            == repo.split("/")[0] and re.fullmatch("[1-9][0-9]*", env["GITHUB_RUN_ID"]),
+            "Expected first owner run on main")
+    run = int(env["GITHUB_RUN_ID"])
+    record = dict(**scope, issue=issue, head=head, purpose=purpose, run=run,
+                  attempt=1, limit=limit, expires=expires)
+    ref = api(f"/git/ref/heads/{BRANCH}")
+    parent = ref["object"]["sha"] if ref else env["GITHUB_SHA"]
+    if ref:
+        data = _read(api, repo, parent, PATH)
+        fields(data, "repository", "reservations")
+        rows = data["reservations"]
+    else:
+        rows = _legacy(api, repo)
+    rows.append(record)
+    _check(rows)
+    stats = usage(rows, expires, limit)
+    slot = limit - stats["remaining"]
+    content = json.dumps(dict(repository=repo, reservations=rows), indent=2) + "\n"
+    require(len(content.encode()) <= MAX_BYTES, "Autonomy ledger needs archival review")
+    tree = api(f"/git/commits/{parent}")["tree"]["sha"]
+    update = api("/git/trees", "POST", base_tree=tree, tree=[
+        dict(path=PATH, type="blob", mode="100644", content=content)])
+    message = f"Reserve {purpose} slot {slot}/{limit} for issue #{issue}, run {run}"
+    sha = api("/git/commits", "POST", tree=update["sha"], parents=[parent], message=message)["sha"]
+    require(api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"] == head, "Task head changed")
+    if ref:
+        result = api(f"/git/refs/heads/{BRANCH}", "PATCH", sha=sha, force=False)
+    else:
+        result = api("/git/refs", "POST", ref=f"refs/heads/{BRANCH}", sha=sha)
+    require(result["object"]["sha"] == sha, "Unconfirmed budget write")
+    return dict(ledger=sha, slot=slot, reservation=record, usage=stats)
