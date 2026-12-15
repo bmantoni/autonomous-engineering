@@ -1,6 +1,9 @@
 name: Propose engineering milestones
 on:
   workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: true
     inputs:
       issue:
         type: string
@@ -14,14 +17,29 @@ env:
   PLAN_GRANT: ${{ vars.PLAN_GRANT }}
   APPROVE: ${{ github.event.inputs.approve }}
 jobs:
-  claim:
+  credential:
     if: >-
       github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       ((github.event_name == 'issues' && github.event.action == 'labeled' &&
         github.event.label.name == 'autonomous' && inputs.issue == format('{0}', github.event.issue.number)) ||
-       (github.event_name == 'workflow_dispatch' && github.event.inputs.approve == 'true' &&
+       (github.event_name == 'workflow_dispatch' &&
+        (github.event.inputs.approve == 'true' || github.event.inputs.check_only == 'true') &&
         github.event.inputs.issue == inputs.issue))
+    runs-on: ubuntu-latest
+    environment: engineering-planner
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Check secret availability before reserving a call
+        env:
+          PRESENT: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: test "$PRESENT" = true
+  claim:
+    needs: credential
+    if: >-
+      github.run_attempt == 1 && github.event.inputs.check_only != 'true' &&
+      (github.event_name == 'issues' || github.event.inputs.approve == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
