@@ -135,3 +135,12 @@ a separate planning conversation for a clarification milestone. A replay of
 revision 22 matched the tracker and three receipt digests. Simulated replies
 preserved partial answers and stopped at the original execution boundary.
 The live owner conversation remains a separate validation step.
+
+### Publishing a question after a ref update
+
+The first hosted dispatch committed the planning question at revision 23, then
+the PR view failed the live head check. Wait only while the branch holds the new
+commit and the PR still reports its parent. Revalidate the live draft before
+posting. A manual dispatch can recover an unposted initial question with the
+same signed configuration and deadline. A matching bot question, prior steering
+reservation on that head or expired window prevents recovery.

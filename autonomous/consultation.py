@@ -113,7 +113,7 @@ def classify(raw, count):
         return "answer", ["unclear"] * count
 
 
-def find_question(api, pr, head):
+def find_question(api, pr, head, *, missing_ok=False):
     marker = f"<!-- steering:{head} -->"
     found = []
     for page in range(1, 11):
@@ -121,9 +121,25 @@ def find_question(api, pr, head):
         found += [c["id"] for c in batch if c["user"]["login"] == "github-actions[bot]"
                   and c["body"].startswith(marker)]
         if len(batch) < 100:
+            if missing_ok and not found:
+                return None
             require(len(found) == 1, "Expected one current bot question")
             return found[0]
     raise ValueError("Cannot verify question history")
+
+
+def wait_for_draft(api, state, parent, sha):
+    """Git ref updates can reach the pull request endpoint a few seconds later."""
+    for delay in (0, 1, 2, 4, 8):
+        if delay:
+            time.sleep(delay)
+        require(api("/git/ref/heads/" + state["branch"])["object"]["sha"] == sha,
+                "Task moved after checkpoint")
+        visible = api(f"/pulls/{state['pr']}")["head"]["sha"]
+        if visible == sha:
+            return
+        require(visible == parent, "Unexpected draft revision")
+    raise ValueError("Draft has not caught up to checkpoint")
 
 
 def process(api, env, deployment, config, event, clock, *, result=None):
@@ -138,6 +154,7 @@ def process(api, env, deployment, config, event, clock, *, result=None):
             and items[review["through"]]["approval"] == "clarify", "Wrong owner gate")
 
     def post(sha, updated):
+        wait_for_draft(api, updated, head, sha)
         live(api, updated, sha)
         body = render(sha, updated["consultation"])
         response = api(f"/issues/{pr}/comments", "POST", body=body)
@@ -145,7 +162,7 @@ def process(api, env, deployment, config, event, clock, *, result=None):
 
     if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
         require(event.get("inputs", {}).get("enable") == "true", "Owner must enable interpretation")
-        require(result is None and head == config["head"], "Already asked or stale draft")
+        require(result is None, "Unexpected interpretation")
         limit, expires = pool.allowance(env["AUTONOMY_BUDGET"], int(clock()))
         ref = api("/git/ref/heads/" + pool.BRANCH)
         rows = pool._read(api, repo, ref["object"]["sha"], pool.PATH)["reservations"]
@@ -153,6 +170,15 @@ def process(api, env, deployment, config, event, clock, *, result=None):
         require(pool.usage(rows, expires, limit)["remaining"] >= 1
                 and all(r["expires"] != expires or r.get("legacy") or r["limit"] == limit
                         for r in rows), "No available interpretation allowance")
+        if head != config["head"]:
+            # Recover the original signed question only. Never reset the window or claim a slot.
+            c = state.get("consultation")
+            require(state["activity"] == "steer_consult" and c and c["config"] == config
+                    and not c["replies"] and 0 <= clock() - c["opened"] < 86400
+                    and not any(r["purpose"] == "steering" and r["head"] == head for r in rows)
+                    and find_question(api, pr, head, missing_ok=True) is None,
+                    "Already asked or stale draft")
+            return post(head, state)
         return post(*_save(api, state, head, "steer_consult", lambda: None,
                            config=config, opened=int(clock())))
     require(env["GITHUB_EVENT_NAME"] == "issue_comment" and event["action"] == "created"
