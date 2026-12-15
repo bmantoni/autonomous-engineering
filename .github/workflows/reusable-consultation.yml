@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9de5a9eb3f736b7fba2ee1b76b8c0edf2c4edfc9
+          ref: 85a5abac81144df83d5b36eb70503b645893679a
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9de5a9eb3f736b7fba2ee1b76b8c0edf2c4edfc9
+          ref: 85a5abac81144df83d5b36eb70503b645893679a
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

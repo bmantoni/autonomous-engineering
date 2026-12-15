@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import json
 import unittest
 
-from autonomous.consultation import process, classify
+from autonomous.consultation import process, classify, wait_for_draft
 from autonomous.handoffs import recover, select
 from autonomous.hosted import Deployment
 from autonomous.store import markdown
@@ -168,3 +168,35 @@ class Consultation(unittest.TestCase):
             self.assertFalse(project["with"]["persist-credentials"])
             self.assertNotIn("${{", step["run"])
         self.assertIn("github.run_attempt == 1", jobs["interpret"]["if"])
+
+    def test_recover_missing_post_once(self):
+        self.env["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+        self.comments.clear()
+        before = self.state()
+        self.now += 30
+        result = self.submit()
+        self.assertIn(result["posted"], self.comments)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(len(self.chain.ledger.records()), 2)
+        with self.assertRaises(ValueError):
+            self.submit()
+        self.comments.clear()
+        self.now += 86400
+        with self.assertRaises(ValueError):
+            self.submit()
+
+    def test_lagging_pr_read(self):
+        from unittest.mock import Mock, patch
+        state = self.state()
+        current = {"object": {"sha": "new"}}
+        old, new = {"head": {"sha": "old"}}, {"head": {"sha": "new"}}
+        with patch("autonomous.consultation.time.sleep") as sleep:
+            api = Mock(side_effect=[current, old, current, new])
+            wait_for_draft(api, state, "old", "new")
+            sleep.assert_called_once_with(1)
+            with self.assertRaisesRegex(ValueError, "caught up"):
+                wait_for_draft(Mock(side_effect=[current, old]*5), state, "old", "new")
+            with self.assertRaisesRegex(ValueError, "Task moved"):
+                wait_for_draft(Mock(return_value={"object":{"sha":"other"}}), state, "old", "new")
+            with self.assertRaisesRegex(ValueError, "Unexpected draft"):
+                wait_for_draft(Mock(side_effect=[current, old]), state, "other", "new")
