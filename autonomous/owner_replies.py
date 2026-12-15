@@ -29,7 +29,7 @@ def _owner(env, repo):
             "Expected a first owner run on main")
 
 
-def _pair(api, state, head, qid, cid):
+def _pair(api, state, head, qid, cid, *, expected=None):
     repo, pr = state["repository"], state["pr"]
     owner = repo.split("/")[0]
     url = f"https://api.github.com/repos/{repo}/issues/{pr}"
@@ -38,7 +38,7 @@ def _pair(api, state, head, qid, cid):
     require(q["id"] == qid < cid == c["id"]
             and q["issue_url"].lower() == url == c["issue_url"].lower()
             and q["user"]["login"] == "github-actions[bot]" and q["user"]["type"] == "Bot"
-            and q["body"] == question(head) and q["created_at"] == q["updated_at"]
+            and q["body"] == (expected if expected is not None else question(head)) and q["created_at"] == q["updated_at"]
             and c["user"]["login"].lower() == owner and c["user"]["type"] == "User"
             and c["author_association"] == "OWNER" and c["created_at"] == c["updated_at"]
             and q["created_at"] <= c["created_at"] and 0 < len(c["body"].strip()) <= 1000,
@@ -65,12 +65,12 @@ def validate_resume(api, state, data):
             "Resume changed")
 
 
-def _save(api, state, head, action, guard, **data):
+def _save(api, state, head, action, guard, *, next_action=None, **data):
     with tempfile.TemporaryDirectory() as tmp:
         task, base, doc = _load(api, Path(tmp), state["repository"], state["issue"], head)
         require(digest(doc["state"]) == digest(state), "Stale steering state")
         updated = task.apply(state["revision"], action, parent=head, **data,
-                             next_action={
+                             next_action=next_action or {
                                  "steer_resume": "Recheck existing approval and execution capacity.",
                                  "steer_revise": "Review the requested revision before any more work.",
                                  "steer_replan": "Review the suggested revision. Original approval is unchanged.",

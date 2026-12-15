@@ -20,6 +20,9 @@ def interpret(body):
 
 
 def transition(s, action, d):
+    if action in ("steer_consult", "steer_record"):
+        from .consultation import transition as consult
+        return consult(s, action, d)
     require(re.fullmatch("[a-f0-9]{40}", text(d["parent"])) and not s["active"]
             and len(s.get("handoffs", [])) < number(s["plan_review"]["through"]),
             "No remaining approved work")

@@ -107,7 +107,7 @@ This test uses in-memory GitHub and worker adapters. Hosted scheduling is opt-in
 Run `python -B -m unittest test_owner_replies` for [owner steering at milestone
 boundaries](EXECUTION.md#owner-steering). A fresh reply can pause or stop work,
 request a revision or resume an existing approval. These tests simulate GitHub
-comments and model interpretation. The hosted milestone workflow does not yet listen for these replies.
+comments and model interpretation. For decisions after the approved prefix, use the separate consultation workflow below.
 
 ## Review the execution trials
 
@@ -130,3 +130,24 @@ job isolation and verified publication. See the [deployment contract](EXECUTION.
 Preflight checks key availability and capacity, then tests the project fixtures without
 requesting inference or writing a reservation. Execute mode requires explicit spending
 authorization. A partial dispatch stops for investigation. Do not retry it automatically.
+
+## Owner questions after approved work
+
+Pin [the consultation workflow](.github/workflows/reusable-consultation.yml) in a caller
+with a manual boolean input named `enable` and an `issue_comment.created` trigger.
+Filter to the owner and the intended draft. Serialize with the task's other writers.
+Use the same engineering-planner secret and AUTONOMY_BUDGET as planning.
+Grant contents and issues write access and pull requests read access to the caller.
+
+Supply `.engineering/steering.json` on main alongside the existing policy. Set `head`
+to the reviewed checkpoint SHA, `intro` to the planning context and `questions`
+to one to eight distinct yes/no questions. The next milestone must require clarification.
+After explicit approval, dispatch once on main with enable checked. The bot posts a
+question on the draft. A new top-level owner comment of up to 1,000 characters can
+use one paid slot, with one more reply allowed for clarification within 24 hours.
+Wait for the bot before following up. Never post credentials.
+
+Simple pause, stop and revision requests are handled without inference. A model
+can record yes, no or unclear per question, pause or flag a revision. All outcomes
+leave execution closed. Inspect the tracker and ledger after failures. There are
+no automatic paid retries. Run `python -m unittest test_consultation` for offline tests.
