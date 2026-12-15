@@ -22,6 +22,10 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 
 The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives bounded repository context and has no repository permissions. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. Owner review is a hard stop. No general worker consumes the result yet.
 
+### Cross-issue reservations
+
+The reusable workflow can accept a caller repository variable, `PLAN_BUDGET`. Each expiry has one shared ledger branch. Independent issues can run concurrently. A create-only ref or fast-forward update reserves capacity before the issue-specific claim. If the second write fails, the slot remains consumed. Approval categories in model output cannot increase this limit. The publisher may still record a result after expiry because it cannot start another model call.
+
 ## Recovery and trust boundaries
 
 - A local writer lock and expected revision guard a single store. Across runners, use per-issue Actions concurrency, head checks and fast-forward updates. A checksum detects corruption but cannot establish who wrote the data.

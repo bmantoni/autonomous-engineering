@@ -38,12 +38,13 @@ jobs:
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       ((github.event_name == 'workflow_dispatch' && inputs.check_only) ||
        (needs.intake.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
-        (github.event_name == 'issues' && startsWith(vars.PLAN_GRANT, format('{0}:', github.event.issue.number)))))) }}
+        (github.event_name == 'issues' && (vars.PLAN_BUDGET != '' ||
+         startsWith(vars.PLAN_GRANT, format('{0}:', github.event.issue.number))))))) }}
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@1c22a59efb56b7bc34954ab3a0febad9390dc9cc
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@1d09433ff498ff7fce7f98e807de6d78aa5bf759
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:

@@ -11,6 +11,7 @@ import time
 from .controller import fields, identity, number, require
 from .intake import GitHub, authorize, criteria, publish
 from .store import TaskStore
+from .planning_pool import allowance, reserve
 
 
 def line(value, limit):
@@ -82,7 +83,7 @@ def snapshot(api, base, state):
     return payload
 
 
-def gate(env, now):
+def gate(env, now, *, finishing=False):
     raw = env["ISSUE_NUMBER"]
     require(re.fullmatch("[1-9][0-9]{0,9}", raw), "Invalid issue")
     repo, issue = identity(env["GITHUB_REPOSITORY"], int(raw))
@@ -90,11 +91,15 @@ def gate(env, now):
             and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower() == repo.split("/")[0],
             "Owner on main, first attempt only")
     event = env["GITHUB_EVENT_NAME"]
-    if event == "issues":
+    if event == "issues" and not finishing:
         grant = env.get("PLAN_GRANT", "")
-        require(re.fullmatch(raw + ":[0-9]{10}", grant)
-                and now + 600 <= int(grant.split(":")[1]) <= now + 86400, "Missing or expired grant")
-    else:
+        if env.get("PLAN_BUDGET"):
+            require(not grant, "Configure PLAN_BUDGET or PLAN_GRANT, not both")
+            allowance(env["PLAN_BUDGET"], now)
+        else:
+            require(re.fullmatch(raw + ":[0-9]{10}", grant)
+                    and now + 600 <= int(grant.split(":")[1]) <= now + 86400, "Missing or expired grant")
+    elif event != "issues":
         require(event == "workflow_dispatch" and env["APPROVE"] == "true", "No approval")
     return repo, issue
 
@@ -109,11 +114,18 @@ def signed(api, sha, message):
 
 
 def process(api, root, env, mode, now):
-    repo, issue = gate(env, now)
+    repo, issue = gate(env, now, finishing=mode == "finish")
     run = number(int(env["GITHUB_RUN_ID"]))
     branch = f"task/issue-{issue}"
     live = api(f"/issues/{issue}")
     authorize(repo, env["GITHUB_ACTOR"].lower(), env["GITHUB_EVENT_NAME"], issue, live)
+    if env["GITHUB_EVENT_NAME"] == "issues" and env.get("PLAN_BUDGET"):
+        with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
+            event = json.load(stream)
+        require(event["action"] == "labeled" and event["label"]["name"] == "autonomous"
+                and event["sender"]["login"].lower() == repo.split("/")[0]
+                and all(event["issue"][key] == live[key] for key in ("number", "title", "body")),
+                "Owner label or issue content changed")
     head = api(f"/git/ref/heads/{branch}")["object"]["sha"]
     reservation = f"Reserve one planning call for issue #{issue}, run {run}"
     initial = head
@@ -140,10 +152,18 @@ def process(api, root, env, mode, now):
             and pr["head"]["repo"]["full_name"].lower() == repo, "Unexpected draft")
     if mode == "claim":
         payload = snapshot(api, base, state)
+        deadline = 0
+        if env["GITHUB_EVENT_NAME"] == "issues":
+            if env.get("PLAN_BUDGET"):
+                pool = allowance(env["PLAN_BUDGET"], now)
+                deadline = pool[1]
+                reserve(api, repo, issue, run, base, pool)
+            else:
+                deadline = int(env["PLAN_GRANT"].split(":")[1])
         tree = api(f"/git/commits/{head}")["tree"]["sha"]
         claim = api("/git/commits", "POST", message=reservation, parents=[head], tree=tree)["sha"]
         api(f"/git/refs/heads/{branch}", "PATCH", sha=claim, force=False)
-        return dict(claim=claim, payload=payload)
+        return dict(claim=claim, payload=payload, deadline=deadline)
     proposal = None
     try:
         propose(task, env.get("ANSWER", ""), run)

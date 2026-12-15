@@ -64,6 +64,8 @@ A new issue needs its own reviewed plan, permitted files, independent checks and
 
 The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. The controller checks coverage and pauses for owner review. A label alone carries no spending authority.
 
+For automatic proposals across issues, the owner can opt into a [finite planning budget](PLANNING.md#standing-approval-for-multiple-issues). Once configured, applying the label triggers planning through GitHub Actions. Every plan still stops for review.
+
 ## Review the execution trials
 
 - [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.
