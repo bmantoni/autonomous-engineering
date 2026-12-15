@@ -95,3 +95,11 @@ We exercised the worker against that exact Git snapshot offline. The controller 
 In the offline fixture, a worker claimed success for a three-frame candidate. The trusted check expected four. The simulated writer kept the failure receipt and omitted the file. Substituting a different candidate after a passing check invalidated the evidence. Moving the task head before publication also stopped the ref update.
 
 At visualizer revision 19 the static inventory matched the seed blob, timing and feedback code and H.264 preview settings. Replacing the encoder name in memory broke the match. We ran the trusted harness locally without importing the renderer. Docker was unavailable, so container isolation remains unverified on a real runner. The production entry point returned CHECK_ERROR in its absence. No renderer or paid worker ran.
+
+### 12 · Recovering a chain after a lost response
+
+Two simulated workers ran in sequence. The first proposed a frame list. Independent checks verified it, and the writer committed the file, receipt, checkpoint and tracker together. The second worker read that file from the new commit. The controller stopped before a deployment milestone outside the approved scope.
+
+The interruption tests exposed two different recovery decisions. When GitHub accepted publication but the runner lost the response, a fresh run skipped the verified step. When only the reservation survived, the controller stopped and preserved the consumed slot. Renewing the allowance could fund the next unclaimed step without erasing the earlier claim.
+
+Offline replay of the visualizer's revision 19 selected the static inventory check. GitHub responses, reservations and inference were simulated. No hosted chain has run yet.

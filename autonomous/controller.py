@@ -41,10 +41,43 @@ def initial(data):
                 pending=None, suspended=None, active=None)
 
 
+def _handoff(s, action, d):
+    fields(d, "milestone", "run", "parent", "receipt", "outcome")
+    index = number(d["milestone"])
+    run = number(d["run"])
+    history = s.setdefault("handoffs", [])
+    items = s["milestones"]
+    require(s["activity"] in ("plan_review", "verify") and s["active"] is None
+            and index == len(history) + 1 and index <= number(s["plan_review"]["through"])
+            and all(h["run"] != run and h["outcome"] == "PASSED" for h in history)
+            and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
+            and re.fullmatch("[a-f0-9]{64}", text(d["receipt"])), "Invalid handoff")
+    passed = action == "verify"
+    require(d["outcome"] in (("PASSED",) if passed else ("FAILED", "CHECK_ERROR")),
+            "Wrong verification outcome")
+    history.append(dict(d))
+    item = items[index-1]
+    item["evidence"].append(dict(action=action, detail=f"{d['outcome']} · verification/{index}-{run}.json"))
+    if not passed:
+        s.update(status="BLOCKED", suspended="IMPLEMENTING", pending="Inspect verification failure. No retry.")
+        return
+    item["status"] = "VERIFIED"
+    if index == len(items):
+        s.update(status="READY_FOR_REVIEW", suspended=None, pending=None)
+    elif index == s["plan_review"]["through"]:
+        s.update(status="WAITING_FOR_INPUT", suspended="IMPLEMENTING",
+                 pending="Approved milestones complete. Owner review required.")
+    else:
+        s.update(status="IMPLEMENTING", suspended=None, pending=None)
+
+
 def transition(s, action, d):
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
     if "plan_review" in s:
+        if action in ("verify", "fail"):
+            _handoff(s, action, d)
+            return
         require(action == "cancel", "Reviewed plans remain paused pending a trusted handoff")
     if action == "plan_review":
         fields(d, "comment", "head", "through", "changes")
