@@ -64,7 +64,7 @@ A new issue needs its own reviewed plan, permitted files, independent checks and
 
 The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. The controller checks coverage and pauses for owner review. A label alone carries no spending authority.
 
-For automatic proposals across issues, the owner can opt into a [finite planning budget](PLANNING.md#standing-approval-for-multiple-issues). Once configured, applying the label triggers planning through GitHub Actions. Every plan still stops for review.
+For automatic proposals across issues, the owner can opt into a [shared autonomy budget](BUDGET.md). Once configured, applying the label triggers planning through GitHub Actions. Every plan still stops for review.
 
 ## Record a plan decision
 
@@ -92,9 +92,9 @@ paused. Neither starts a worker, spends a planning slot or revises the plan auto
 One decision is recorded per fresh proposal. If a run fails, inspect the branch before
 posting another comment. Never reset the branch to reuse an approval.
 
-The [execution budget guide](EXECUTION.md) describes the separate reservation
-ledger for implementation workers. The [scoped worker](EXECUTION.md#scoped-worker)
-can be exercised locally with a simulated adapter. No live workflow spends this allowance yet.
+The [execution guide](EXECUTION.md) describes how workers reserve slots from
+the same allowance as planning, steering and replanning. The [scoped worker](EXECUTION.md#scoped-worker)
+can be exercised locally with a simulated adapter. Hosted workers are pending integration.
 Run `python -B -m unittest test_verification` to exercise the [independent
 verifier and task writer](EXECUTION.md#independent-verification). Docker and the
 preloaded pinned image are required for the isolated integration test.

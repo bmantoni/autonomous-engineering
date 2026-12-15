@@ -70,6 +70,9 @@ def markdown(s):
              "", f"Latest activity — {s['activity']}", "", f"Next — {safe(s['next'])}"]
     if s["pending"] or s.get("reason"):
         lines += ["", f"Attention — {safe(s['pending'] or s['reason'])}"]
+    if "usage" in s:
+        from .autonomy_pool import summary
+        lines += ["", summary(s["usage"]) + " (at checkpoint)"]
     if "budget" in s:
         b = s["budget"]
         deadline = datetime.fromtimestamp(b["expires"], timezone.utc).isoformat()
@@ -85,6 +88,10 @@ def markdown(s):
     for i, m in enumerate(s["milestones"], 1):
         evidence = " · ".join(e["action"] + " — " + safe(e["detail"]) for e in m["evidence"])
         lines.append(f"| {i} | {safe(m['title'])} | {m['criterion']} | {m['status']} | {evidence} |")
+    if "revision_proposal" in s:
+        lines += ["", "## Proposed revision awaiting review", ""]
+        for i, m in enumerate(s["revision_proposal"]["proposal"], 1):
+            lines.append(f"{i}. {safe(m['title'])} — {safe(m['verification'])} ({m['approval']})")
     lines += ["", "## Decisions", ""]
     for d in s["decisions"]:
         lines.append(f"- Comment {d['comment']} · {safe(d['question'])} — {safe(d['decision'])}")

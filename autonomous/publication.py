@@ -29,14 +29,18 @@ def authenticate(check, request, handoff, evidence, key):
 def reservation(api, repo, request):
     ledger = request["ledger"]
     require(re.fullmatch("[0-9a-f]{40}", ledger), "Invalid reservation commit")
-    current = api(f"/git/ref/heads/{BRANCH}")["object"]["sha"]
+    row = request["scope"]
+    require(row.get("purpose", "execution") == "execution", "Not an execution receipt")
+    branch, path = ((BRANCH, PATH) if "purpose" in row else
+                    ("execution-budget/ledger", ".autonomous/execution-budget.json"))
+    current = api(f"/git/ref/heads/{branch}")["object"]["sha"]
     if current != ledger:
         require(api(f"/compare/{ledger}...{current}?per_page=1")["status"] == "ahead",
                 "Detached reservation")
     commit = api(f"/commits/{ledger}")
     require((commit.get("author") or {}).get("login") == "github-actions[bot]"
             and commit["commit"]["verification"]["verified"] is True, "Unsigned reservation")
-    data = json.loads(read_file(api, PATH, ledger, MAX_BYTES))
+    data = json.loads(read_file(api, path, ledger, MAX_BYTES))
     require(data["repository"] == repo and digest(data["reservations"][-1]) == digest(request["scope"]),
             "Wrong reservation")
 
@@ -75,7 +79,7 @@ def _write(api, state, check, request, handoff, report):
         (path.casefold().startswith(entry["path"].casefold() + "/") and entry["type"] != "tree")
         for entry in tree["tree"]), "Unsafe evidence path")
     passed = report["outcome"] == "PASSED"
-    record = dict(report=report, scope=row, ledger=request["ledger"], check_name=check.name,
+    record = dict(report=report, scope=row, ledger=request["ledger"], check_name=check.name, usage=request["usage"],
                   verified_facts=check.expected if passed else None)
     record["file_digest"] = digest(handoff["candidate"]["content"]) if passed and check.policy.output else None
     entries = [dict(path=path, type="blob", mode="100644", content=json.dumps(record, indent=2) + "\n")]

@@ -24,7 +24,11 @@ The [optional planner](../PLANNING.md) reserves one attempt with a signed branch
 
 ### Cross-issue reservations
 
-The reusable workflow can accept a caller repository variable, `PLAN_BUDGET`. Each expiry has one shared ledger branch. Independent issues can run concurrently. A create-only ref or fast-forward update reserves capacity before the issue-specific claim. If the second write fails, the slot remains consumed. Approval categories in model output cannot increase this limit. The publisher may still record a result after expiry because it cannot start another model call.
+Use one caller repository variable, `AUTONOMY_BUDGET`. The [shared ledger](../BUDGET.md)
+serializes planning, steering, replanning and implementation on a single branch
+across issues and expiries. Label and manual planning use the same reservation.
+The first write imports signed prior ledgers. The task checkpoint reports usage
+at the time of its update. A lost response never frees a committed slot.
 
 ## Review before execution
 
@@ -39,7 +43,7 @@ policy and reserve execution capacity. A model's review category cannot confer a
 
 ## Execution reservations
 
-The [execution ledger](../EXECUTION.md) keeps all expiries on a single branch.
+The [shared ledger](../BUDGET.md) keeps all expiries on a single branch.
 One atomic update records both the allowance debit and the issue and milestone pair.
 Changing the expiry can replenish capacity without allowing a duplicate attempt.
 The scoped worker authenticates the first review and checks policy before building
@@ -77,8 +81,9 @@ of event back to the original plan review. It checks a resume against the live
 thread before execution. The approved prefix, task policy and budget survive a
 pause unchanged. A revision request blocks further work pending separate review.
 
-Explicit phrases are processed locally. Optional interpretation requires a
-separate grant tied to one question and a committed claim before inference.
+Explicit phrases are processed locally. Interpretation and replanning each reserve
+one shared slot for the question before inference. A proposed revision remains
+blocked for fresh review.
 Only the deterministic path can resume work. The earlier #14 documentation
 trial remains separate. See the [operator guide](../EXECUTION.md#owner-steering)
 for recovery and the remaining hosted integration.

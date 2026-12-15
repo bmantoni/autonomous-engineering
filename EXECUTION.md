@@ -1,28 +1,15 @@
 # Execution reservations
 
-The trusted controller has a Python reservation function and a scoped worker interface.
-No deployed workflow reads `EXECUTION_BUDGET` yet. Leave it unset until a reviewed
-worker and verification policy are installed and the owner approves a trial.
-
-## Setting a limit
-
-The caller repository variable `EXECUTION_BUDGET` uses `calls:expiry`. Use an integer
-from 1 to 100 and a ten-digit Unix timestamp in seconds. At reservation time the
-deadline must be at least ten minutes and at most thirty days away. One slot covers
-one worker invocation. Provider charges and remote infrastructure have separate limits.
-`PLAN_BUDGET` cannot fund execution. A review command alone cannot fund it either.
-
-Keep the same expiry to retain the same allowance. Changing the count at an existing
-expiry fails. A fresh expiry starts a new allowance. Switching back to an existing,
-unexpired value restores only its remaining capacity. Previous milestone reservations
-continue to block duplicate attempts across all expiries.
+The trusted controller shares one [AUTONOMY_BUDGET](BUDGET.md) across planning,
+owner feedback, proposed revisions and execution. A plan review alone never
+authorizes a model call. The hosted worker integration is still pending.
 
 ## Audit and recovery
 
-In the caller repository, select branch `execution-budget/ledger` and open
-`.autonomous/execution-budget.json`. The branch appears on the first reservation.
-Count the rows matching the current expiry and subtract from its limit. Each row
-identifies the issue and PR, approved proposal SHA, owner comment, scope, task head,
+In the caller repository, select branch `autonomy-budget/ledger` and open
+`.autonomous/autonomy-budget.json`. The branch appears on the first reservation.
+Count all purposes at the current expiry to calculate the remaining balance.
+Each execution row identifies the issue and PR, approved proposal SHA, owner comment, scope, task head,
 milestone, run ID and attempt. Use the run ID under Actions to check actual job status.
 A reservation can exist even if no model call started.
 
@@ -176,18 +163,20 @@ question to resolve the conflict. An edited or superseded resume stops recovery
 before a subsequent worker can start. A lost response after publication requires
 inspection of the current branch. Never restore an older checkpoint to retry.
 
-### Optional interpretation
+### Automatic interpretation and revision proposals
 
-Leave interpretation disabled by default. A future trusted caller can pass an
-isolated classifier for unclear replies only. For one paid interpretation, the
-owner must separately authorize `STEERING_GRANT` with the bot question comment ID,
-a colon and a ten-digit Unix expiry. The grant must have at least five minutes
-and at most 24 hours remaining when claimed. Configure it before the reply event.
-The planning and execution budgets never authorize this call.
+A trusted caller can supply isolated classifier and replanning adapters. A clear
+reply is processed locally. An unclear reply can consume one shared slot to extract
+a revision request, pause or ask for clarification. Only the deterministic path
+can release the current pause. Interpretation cannot confer approval.
 
-The controller commits a claim with the question, reply ID, reply digest, run
-and expiry before calling the classifier. Only the prompt and reply data go to
-the adapter. It can suggest a pause or revision. Other outputs request clarification.
-It cannot resume or cancel work, change the plan, or grant permissions. A lost
-response or changed comment after reservation leaves the task paused with the
-claim recorded. Reconcile manually. Do not retry automatically.
+With a replanner installed, a revision request can consume one additional slot.
+The planner receives the original plan, criteria, verified prefix length, owner
+reply and any extracted guidance. The controller validates the revised proposal,
+preserves the verified prefix and records it separately for review. The active
+plan stays unchanged and blocked. Adopting a revision requires a fresh review
+path. The scoped adapters do not automatically promote a proposed revision.
+
+The ledger binds each purpose to the question and reply. If the allowance is
+missing or exhausted, the adapter stops before the next model call. Inspect
+the draft and ledger after an interruption. Never retry a paid attempt automatically.

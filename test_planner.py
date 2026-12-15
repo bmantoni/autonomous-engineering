@@ -22,10 +22,18 @@ def answer(*items):
 class Service(Remote):
     def __init__(self):
         super().__init__()
+        from test_planning_pool import Ledger
+        self.pool = Ledger()
         self.history = {}
         self.comments = []
 
     def __call__(self, path, method="GET", **data):
+        if (path.startswith("/git/matching-refs/") or "autonomy-budget" in path or
+                path == "/commits/commit0" or
+                (path == "/git/refs" and "autonomy-budget" in data["ref"]) or
+                (path == "/git/trees" and "autonomy-budget" in data["tree"][0]["path"]) or
+                (path == "/git/commits" and "planning slot" in data["message"])):
+            return self.pool(path, method, **data)
         if path == "/pulls/18":
             return self.pull
         if path == "/issues/18/comments":
@@ -38,9 +46,16 @@ class Service(Remote):
         if path == "/contents/README.md?ref=base":
             return dict(type="file", size=5, encoding="base64", content="SGVsbG8=")
         result = super().__call__(path, method, **data)
+        if path == "/git/trees":
+            # GitHub preserves unmodified entries when the writer supplies base_tree.
+            self.trees[result["sha"]] = {**self.trees.get(data["base_tree"], {}),
+                                         **self.trees[result["sha"]]}
         if path.startswith("/contents/"):
             result["size"] = len(base64.b64decode(result["content"]))
         if path == "/git/commits":
+            old = result["sha"]
+            result["sha"] = f"{len(self.commits):040x}"
+            self.commits[result["sha"]] = self.commits[old]
             self.history[result["sha"]] = dict(author=dict(login="github-actions[bot]"),
                 commit=dict(message=data["message"], verification=dict(verified=True)),
                 parents=[dict(sha=data["parents"][0])])
@@ -57,18 +72,22 @@ class Planner(unittest.TestCase):
         self.assertFalse(caller[True]["workflow_dispatch"]["inputs"]["check_only"]["default"])
         self.assertIn("!inputs.check_only", caller["jobs"]["intake"]["if"])
         self.assertIn("needs.intake.result == 'success'", job["if"])
-        self.assertIn("vars.PLAN_BUDGET != ''", job["if"])
+        self.assertIn("vars.AUTONOMY_BUDGET != ''", job["if"])
         self.assertEqual(job["if"].count("("), job["if"].count(")"))
         workflow = yaml.safe_load(Path(".github/workflows/reusable-plan.yml").read_text())
         self.assertEqual(workflow[True]["workflow_call"]["secrets"], {"OPENAI_API_KEY": {"required": True}})
         jobs = workflow["jobs"]
-        self.assertEqual(workflow["env"]["PLAN_BUDGET"], "${{ vars.PLAN_BUDGET }}")
+        self.assertEqual(workflow["env"]["AUTONOMY_BUDGET"], "${{ vars.AUTONOMY_BUDGET }}")
         self.assertEqual(jobs["claim"]["outputs"]["deadline"], "${{ steps.reserve.outputs.deadline }}")
         self.assertEqual(jobs["propose"]["steps"][0]["env"]["DEADLINE"], "${{ needs.claim.outputs.deadline }}")
         self.assertEqual(jobs["credential"]["permissions"], {})
         self.assertEqual(jobs["credential"]["environment"], "engineering-planner")
         self.assertEqual(jobs["claim"]["needs"], "credential")
         self.assertIn("github.event.inputs.check_only != 'true'", jobs["claim"]["if"])
+        self.assertNotIn("GITHUB_EVENT_NAME", jobs["propose"]["steps"][0]["run"])
+        self.assertIn('480 ))" -le "$DEADLINE"', jobs["propose"]["steps"][0]["run"])
+        self.assertNotIn("PLAN_GRANT", str(workflow))
+        self.assertNotIn("PLAN_GRANT", str(caller))
         model = jobs["propose"]
         self.assertEqual(model["permissions"], {})
         self.assertEqual(model["needs"], "claim")
@@ -86,11 +105,15 @@ class Planner(unittest.TestCase):
         self.env = dict(ISSUE_NUMBER="11", GITHUB_REPOSITORY="org/project",
                         GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="issues",
                         GITHUB_ACTOR="org", GITHUB_TRIGGERING_ACTOR="org", GITHUB_RUN_ATTEMPT="1",
-                        PLAN_GRANT="11:1700001800", GITHUB_RUN_ID="101", GITHUB_SHA="base")
+                        AUTONOMY_BUDGET="11:1700001800", GITHUB_RUN_ID="101", GITHUB_SHA="base")
 
     def call(self, mode="claim", **changes):
         with tempfile.TemporaryDirectory() as tmp:
-            return process(self.api, Path(tmp), {**self.env, **changes}, mode, 1700000000)
+            event = Path(tmp) / "event.json"
+            event.write_text(json.dumps(dict(action="labeled", label=dict(name="autonomous"),
+                                             sender=dict(login="org"), issue=self.api.issue)))
+            return process(self.api, Path(tmp), {**self.env, **changes, "GITHUB_EVENT_PATH":str(event)},
+                           mode, 1700000000)
 
     def test_handoff(self):
         claim = self.call()
@@ -126,8 +149,8 @@ class Planner(unittest.TestCase):
             self.call()
 
     def test_gates(self):
-        for key, value in [("PLAN_GRANT", ""), ("PLAN_GRANT", "12:1700001800"),
-                           ("PLAN_GRANT", "11:1700000000"), ("GITHUB_ACTOR", "other"),
+        for key, value in [("AUTONOMY_BUDGET", ""), ("AUTONOMY_BUDGET", "0:1700001800"),
+                           ("AUTONOMY_BUDGET", "11:1700000000"), ("GITHUB_ACTOR", "other"),
                            ("GITHUB_RUN_ATTEMPT", "2"), ("GITHUB_TRIGGERING_ACTOR", "other"),
                            ("GITHUB_REF", "refs/heads/pr"), ("GITHUB_SHA", "new")]:
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -141,8 +164,11 @@ class Planner(unittest.TestCase):
 
     def test_manual(self):
         with self.assertRaises(ValueError):
+            self.call(GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="true", AUTONOMY_BUDGET="")
+        with self.assertRaises(ValueError):
             self.call(GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="false")
         self.assertIn("claim", self.call(GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="true"))
+        self.assertIsNotNone(self.api.pool.head)
 
     def test_schema(self):
         for change in [dict(title="Step 1"), dict(title="@owner"), dict(criterion=True),
