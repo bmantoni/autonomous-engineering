@@ -47,17 +47,20 @@ def validate(raw, count):
     return items
 
 
+def milestone_title(item):
+    deps = ", ".join(map(str, item["depends_on"])) or "none"
+    return (f"{item['title']} — Depends on {deps}. Check: {item['verification']} "
+            f"Risk: {item['risk']} Review: {item['approval']}")
+
+
 def propose(task, raw, run):
     state = task.load()
     require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
     items = validate(raw, len(state["criteria"]))
     for item in items:
-        deps = ", ".join(map(str, item["depends_on"])) or "none"
-        title = (f"{item['title']} — Depends on {deps}. Check: {item['verification']} "
-                 f"Risk: {item['risk']} Review: {item['approval']}")
         state = task.apply(state["revision"], "plan", criterion=item["criterion"],
-                           title=title, next_action="Review the complete proposal")
+                           title=milestone_title(item), next_action="Review the complete proposal")
     task.apply(state["revision"], "ask", reason=f"Review proposed plan from run {run}. What should change?",
                next_action="Owner review required. No execution or spending authorized.")
     (task.directory / "proposal.json").write_text(json.dumps({"milestones": items}, indent=2)
