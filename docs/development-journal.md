@@ -73,3 +73,9 @@ The CLI then inspected its own [checkpoint](https://github.com/bmantoni/autonomo
 ### 7 · A second repository has its own permission boundary
 
 The [visualizer trial](../REUSABLE.md#integration-evidence) exercised the same pinned controller under a different repository token. Both checkouts and the first checkpoint succeeded. Draft creation returned 403. After Codex opened the draft via the connector, the workflow attached the PR, updated the tracker and posted its progress link. A repeat left the head and comment unchanged. This demonstrated recovery without expanding permissions. A fully automatic first run still depends on the caller allowing Actions to open PRs.
+
+### 8 · Reviewing a plan without starting a worker
+
+The visualizer's [planning trial](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/43) showed where authorization lives. An environment variable was unavailable when GitHub evaluated the calling job. Moving the allowance to repository scope let the next label event reuse intake and reserve one slot before inference. Closing the draft left the reservation intact.
+
+The real [Modal proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) made scope concrete. Its first three milestones cover local preparation. The fourth asks the owner about remote limits. We replayed revision 18 offline and compared all 15 milestones with the saved proposal. The review parser accepted scopes ending at one, two or three and rejected every longer scope. We left the live draft untouched. An approved plan still needs an independent execution policy and budget.

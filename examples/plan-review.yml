@@ -1,0 +1,16 @@
+name: Review engineering plans
+on:
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  review:
+    if: >-
+      github.event.issue.pull_request && github.actor == github.repository_owner &&
+      (startsWith(github.event.comment.body, '/approve-plan ') ||
+       startsWith(github.event.comment.body, '/revise-plan '))
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@92676ff2cfabb77f5080d80315b15ebbf95b9ab6
