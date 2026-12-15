@@ -1,6 +1,6 @@
 # Execution reservations
 
-This increment supplies a Python reservation function for the trusted controller.
+The trusted controller has a Python reservation function and a scoped worker interface.
 No deployed workflow reads `EXECUTION_BUDGET` yet. Leave it unset until a reviewed
 worker and verification policy are installed and the owner approves a trial.
 
@@ -49,3 +49,30 @@ model startup. Do not launch on exceptions or retry automatically. Only trusted
 writers should be allowed to update the ledger. A missing branch looks like first
 use. The implementation stops before the JSON file exceeds 900,000 bytes so a
 maintainer can plan archival without discarding replay protection.
+
+## Scoped worker
+
+Run `python -B -m unittest test_scoped_worker` from the repository root with PyYAML
+installed. Tests use in-memory GitHub responses and an injected model stub. They
+make no paid calls. Keep the repository variable unset for these checks.
+
+1. Trusted code selects a policy from a reviewed controller commit. The
+   [visualizer example](examples/visualizer_policy.py) pins issue 39 and the proposal
+   SHA. It specifies six readable text files and metadata for a seed image.
+2. `scoped_worker.prepare` checks signed ancestry, replays both checkpoints, and
+   checks the live approval, issue and draft. It accepts only milestone one.
+   It reads regular files at the exact draft SHA, then reserves one execution slot.
+   A revoked approval, changed head or expired deadline stops handoff. A successful
+   debit stays consumed even when a later check fails.
+3. `scoped_worker.run` passes one prompt to a trusted inference adapter. It checks
+   expiry at startup and does not retry. Keep the original packet on the trusted side.
+   The adapter must provide process isolation, deny tool access, keep publication
+   credentials out of the model job and prevent reuse of a packet. An injected
+   Python callback alone provides no sandbox. No hosted adapter is enabled here.
+4. `scoped_worker.candidate` accepts a short report and, only when specified, one new
+   JSON object at an exact path. It returns an UNVERIFIED handoff bound to the
+   request digest. Never run instructions from the report or accept it as test evidence.
+
+The example reserves the storyboard addition for milestone two. Independent checks
+and continuation are required before later milestones can run. No worker in this
+increment can publish a change, initiate a render or advance the task state.

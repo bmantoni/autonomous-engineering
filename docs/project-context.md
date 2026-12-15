@@ -42,9 +42,10 @@ policy and reserve execution capacity. A model's review category cannot confer a
 The [execution ledger](../EXECUTION.md) keeps all expiries on a single branch.
 One atomic update records both the allowance debit and the issue and milestone pair.
 Changing the expiry can replenish capacity without allowing a duplicate attempt.
-The reservation function expects a trusted replay and checked owner decision.
-The worker integration still needs to authenticate those inputs and check policy
-immediately before launch.
+The scoped worker authenticates the first review and checks policy before building
+a bounded request. Its adapter receives only a prompt. The trusted controller
+retains the request for candidate validation. The next integration must isolate
+hosted inference from publication and independently verify every handoff.
 
 ## Recovery and trust boundaries
 

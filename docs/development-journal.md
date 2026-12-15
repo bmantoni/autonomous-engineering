@@ -83,3 +83,9 @@ The real [Modal proposal](https://github.com/bmantoni/thematic-evolution-ai-vide
 ### 9 · An execution allowance can expire while a task remains open
 
 A worker may lose its response after GitHub accepts the reservation. We simulated that interruption, then tried a second run for the same milestone. The ledger rejected it. Renewing the allowance also preserved the earlier claim. Keeping all execution reservations on one branch lets Git arbitrate competing writes across renewals. The tests exercised the controller locally without invoking a paid worker.
+
+### 10 · The first task handoff after owner review
+
+The [live owner decision](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40#issuecomment-7731398097) advanced the checkpoint to revision 19. It recorded approval through milestone three and left the task paused.
+
+We exercised the worker against that exact Git snapshot offline. The controller assembled six text files and seed image metadata into a 47,168-byte serialized request with a simulated receipt. The fixture supplied GitHub identity and signature responses, the ledger and model output. The handoff remained UNVERIFIED. Separate tests revoked the comment and expired the deadline after reservation. Both stopped before inference and preserved the debit. The real draft and execution allowance were untouched.
