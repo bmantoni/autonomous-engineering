@@ -8,6 +8,11 @@ on:
         description: Open issue number
         required: true
         type: string
+      approve:
+        description: Authorize one paid planning invocation under the key limit
+        required: true
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   intake:
@@ -19,5 +24,18 @@ jobs:
       issues: read
       pull-requests: write
     uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@b02a096f7123a7989b75a9e530f35b4631e735f2
+    with:
+      issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}
+  plan:
+    needs: intake
+    if: >-
+      github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
+       (github.event_name == 'issues' && startsWith(vars.PLAN_GRANT, format('{0}:', github.event.issue.number))))
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@7ac7d10e56e5c4559f9eb8552b6e86d54b0d8bc3
     with:
       issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}

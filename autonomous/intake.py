@@ -59,14 +59,18 @@ def authorize(repo, actor, event, issue_id, issue):
                 "Authorization label removed")
 
 
-def publish(api, task, root, parent, branch, create):
+def publish(api, task, root, parent, branch, create, *, proposal=None):
     # Publish both files in one commit. The first ref never points to an empty task.
     tree = api(f"/git/commits/{parent}")["tree"]["sha"]
     entries = [dict(path=p.relative_to(root).as_posix(), mode="100644", type="blob",
                     content=p.read_text(encoding="utf-8")) for p in (task.path, task.tracker)]
+    if proposal is not None:
+        require(proposal == task.directory / "proposal.json" and not create, "Unexpected proposal")
+        entries.append(dict(path=proposal.relative_to(root).as_posix(), mode="100644", type="blob",
+                            content=proposal.read_text(encoding="utf-8")))
     updated = api("/git/trees", "POST", base_tree=tree, tree=entries)
     commit = api("/git/commits", "POST", tree=updated["sha"], parents=[parent],
-                 message=f"Checkpoint intake for issue #{task.key[1]}")
+                 message=f"Checkpoint {'planning' if task.load()['revision'] > 2 else 'intake'} for issue #{task.key[1]}")
     if create:
         api("/git/refs", "POST", ref=f"refs/heads/{branch}", sha=commit["sha"])
     else:

@@ -18,6 +18,10 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 
 [The caller](../examples/engineering.yml) pins a reusable workflow that checks out the caller as data and runs a separately pinned controller. The token belongs to the caller. Repository identity, issue number and progress links follow that caller. Owner label events, manual dispatch and isolated smoke pushes share the same intake logic. See [permissions and recovery](../REUSABLE.md).
 
+## Planning after intake
+
+The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives bounded repository context and has no repository permissions. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. Owner review is a hard stop. No general worker consumes the result yet.
+
 ## Recovery and trust boundaries
 
 - A local writer lock and expected revision guard a single store. Across runners, use per-issue Actions concurrency, head checks and fast-forward updates. A checksum detects corruption but cannot establish who wrote the data.

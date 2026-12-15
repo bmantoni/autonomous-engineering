@@ -1,0 +1,139 @@
+import base64
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import yaml
+
+from autonomous.intake import intake
+from autonomous.planner import process, validate
+from test_intake import Remote
+
+
+def item(i):
+    return dict(title=f"Step {i}", criterion=i, depends_on=list(range(1, i)),
+                verification="Run unit tests", risk="Changed input", approval="review")
+
+
+def answer(*items):
+    return json.dumps(dict(milestones=items))
+
+
+class Service(Remote):
+    def __init__(self):
+        super().__init__()
+        self.history = {}
+        self.comments = []
+
+    def __call__(self, path, method="GET", **data):
+        if path == "/pulls/18":
+            return self.pull
+        if path == "/issues/18/comments":
+            self.comments.append(data["body"])
+            return {}
+        if path.startswith("/commits/"):
+            return self.history[path.split("/")[-1]]
+        if path == "/contents?ref=base":
+            return [{"name": "README.md"}, {"name": ".autonomous"}, {"name": "main.py"}]
+        if path == "/contents/README.md?ref=base":
+            return dict(type="file", size=5, encoding="base64", content="SGVsbG8=")
+        result = super().__call__(path, method, **data)
+        if path.startswith("/contents/"):
+            result["size"] = len(base64.b64decode(result["content"]))
+        if path == "/git/commits":
+            self.history[result["sha"]] = dict(author=dict(login="github-actions[bot]"),
+                commit=dict(message=data["message"], verification=dict(verified=True)),
+                parents=[dict(sha=data["parents"][0])])
+        return result
+
+
+class Planner(unittest.TestCase):
+    def test_workflow_isolation(self):
+        caller = yaml.safe_load(Path("examples/engineering.yml").read_text())
+        self.assertFalse(caller[True]["workflow_dispatch"]["inputs"]["approve"]["default"])
+        job = caller["jobs"]["plan"]
+        self.assertEqual(job["needs"], "intake")
+        self.assertNotIn("secrets", job)
+        jobs = yaml.safe_load(Path(".github/workflows/reusable-plan.yml").read_text())["jobs"]
+        model = jobs["propose"]
+        self.assertEqual(model["permissions"], {})
+        self.assertEqual(model["needs"], "claim")
+        self.assertEqual(model["environment"], "engineering-planner")
+        self.assertNotIn("checkout", str(model))
+        self.assertNotIn("OPENAI_API_KEY", str([jobs["claim"], jobs["publish"]]))
+        args = model["steps"][-1]["with"]
+        self.assertEqual(args["permission-profile"], ":read-only")
+        schema = json.loads(args["output-schema"])
+        self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)))
+
+    def setUp(self):
+        self.api = Service()
+        intake(self.api, "org/project", "org", "issues", 11)
+        self.env = dict(ISSUE_NUMBER="11", GITHUB_REPOSITORY="org/project",
+                        GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="issues",
+                        GITHUB_ACTOR="org", GITHUB_TRIGGERING_ACTOR="org", GITHUB_RUN_ATTEMPT="1",
+                        PLAN_GRANT="11:1700001800", GITHUB_RUN_ID="101", GITHUB_SHA="base")
+
+    def call(self, mode="claim", **changes):
+        with tempfile.TemporaryDirectory() as tmp:
+            return process(self.api, Path(tmp), {**self.env, **changes}, mode, 1700000000)
+
+    def test_handoff(self):
+        claim = self.call()
+        context = json.loads(claim["payload"])
+        self.assertEqual(context["entries"], ["README.md", "main.py"])
+        self.assertEqual(context["readme"], "Hello")
+        self.call("finish", CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
+        files = self.api.trees[self.api.commits[self.api.head]]
+        self.assertEqual(len(files), 3)
+        self.assertIn("WAITING_FOR_INPUT", next(v for k,v in files.items() if k.endswith(".md")))
+        self.assertEqual(len(self.api.comments), 1)
+        with self.assertRaises(ValueError):
+            self.call()
+
+    def test_interrupt_and_wrong_run(self):
+        claim = self.call()["claim"]
+        with self.assertRaises(ValueError):
+            self.call(GITHUB_RUN_ID="102")
+        with self.assertRaises(ValueError):
+            self.call("finish", CLAIM=claim, GITHUB_RUN_ID="102")
+        with self.assertRaises(ValueError):
+            self.call("finish", CLAIM="changed")
+        self.assertEqual(self.api.head, claim)
+
+    def test_failure_blocks(self):
+        claim = self.call()["claim"]
+        with self.assertRaises(ValueError):
+            self.call("finish", CLAIM=claim, ANSWER="invalid")
+        files = self.api.trees[self.api.commits[self.api.head]]
+        self.assertIn("BLOCKED", next(v for k,v in files.items() if k.endswith(".md")))
+        self.assertEqual(len(files), 2)
+        with self.assertRaises(ValueError):
+            self.call()
+
+    def test_gates(self):
+        for key, value in [("PLAN_GRANT", ""), ("PLAN_GRANT", "12:1700001800"),
+                           ("PLAN_GRANT", "11:1700000000"), ("GITHUB_ACTOR", "other"),
+                           ("GITHUB_RUN_ATTEMPT", "2"), ("GITHUB_TRIGGERING_ACTOR", "other"),
+                           ("GITHUB_REF", "refs/heads/pr"), ("GITHUB_SHA", "new")]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.call(**{key: value})
+        self.api.issue["labels"] = []
+        with self.assertRaises(ValueError):
+            self.call()
+        self.api.issue["title"] = "Rewritten"
+        with self.assertRaises(ValueError):
+            self.call(GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="true")
+
+    def test_manual(self):
+        with self.assertRaises(ValueError):
+            self.call(GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="false")
+        self.assertIn("claim", self.call(GITHUB_EVENT_NAME="workflow_dispatch", APPROVE="true"))
+
+    def test_schema(self):
+        for change in [dict(title="Step 1"), dict(title="@owner"), dict(criterion=True),
+                       dict(criterion=1), dict(depends_on=[2]), dict(depends_on=[1, 1]),
+                       dict(depends_on=[False]), dict(command="run"), dict(risk=""),
+                       dict(approval="approved"), dict(verification="bad\ntext")]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate(answer(item(1), {**item(2), **change}), 2)
