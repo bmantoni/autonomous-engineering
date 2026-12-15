@@ -53,11 +53,13 @@ def reserve(api, env, state, head, milestone, now):
             == repo.split("/")[0], "Expected first owner run on main")
     review = state.get("plan_review")
     branch = f"task/issue-{issue}"
-    require(review and not review["changes"] and state["repository"] == repo
+    require(review and review["changes"] is None and state["repository"] == repo
             and state["branch"] == branch and state["active"] is None
-            and state["status"] in ("WAITING_FOR_INPUT", "IMPLEMENTING")
-            and (state["activity"] == "plan_review" or state["activity"] == "verify")
             and number(milestone) <= number(review["through"]) <= len(state["milestones"])
+            and ((milestone == 1 and state["status"] == "WAITING_FOR_INPUT"
+                  and state["activity"] == "plan_review")
+                 or (milestone > 1 and state["status"] == "IMPLEMENTING"
+                     and state["activity"] == "verify"))
             and all(m["status"] == ("VERIFIED" if i < milestone else "PLANNED")
                     for i, m in enumerate(state["milestones"], 1)), "Ineligible milestone")
     record = dict(issue=issue, pr=state["pr"], proposal=review["head"], comment=review["comment"],

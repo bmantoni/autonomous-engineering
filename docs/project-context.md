@@ -37,6 +37,15 @@ changes. The checkpoint stays in WAITING_FOR_INPUT. Generic answers cannot relea
 Future execution must revalidate the live decision, enforce an independent file and capability
 policy and reserve execution capacity. A model's review category cannot confer authority.
 
+## Execution reservations
+
+The [execution ledger](../EXECUTION.md) keeps all expiries on a single branch.
+One atomic update records both the allowance debit and the issue and milestone pair.
+Changing the expiry can replenish capacity without allowing a duplicate attempt.
+The reservation function expects a trusted replay and checked owner decision.
+The worker integration still needs to authenticate those inputs and check policy
+immediately before launch.
+
 ## Recovery and trust boundaries
 
 - A local writer lock and expected revision guard a single store. Across runners, use per-issue Actions concurrency, head checks and fast-forward updates. A checksum detects corruption but cannot establish who wrote the data.
