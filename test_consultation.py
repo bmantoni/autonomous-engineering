@@ -161,6 +161,8 @@ class Consultation(unittest.TestCase):
         self.assertNotIn("checkout", str(jobs["interpret"]))
         self.assertEqual(jobs["record"]["needs"], ["receive", "interpret"])
         for job in ("receive", "record"):
+            self.assertEqual(jobs[job]["permissions"], {
+                "contents": "write", "issues": "read", "pull-requests": "write"})
             self.assertNotIn("OPENAI_API_KEY", str(jobs[job]))
             first, project, step = jobs[job]["steps"]
             self.assertRegex(first["with"]["ref"], "^[a-f0-9]{40}$")
