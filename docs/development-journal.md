@@ -144,3 +144,8 @@ commit and the PR still reports its parent. Revalidate the live draft before
 posting. A manual dispatch can recover an unposted initial question with the
 same signed configuration and deadline. A matching bot question, prior steering
 reservation on that head or expired window prevents recovery.
+
+The recovery run reached the comment API but GitHub returned 403 on the draft
+with issues write and pull requests read. Match the working plan publisher
+by granting pull requests write and reducing issues to read. The model job
+keeps an empty permission set.

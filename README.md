@@ -137,7 +137,7 @@ Pin [the consultation workflow](.github/workflows/reusable-consultation.yml) in 
 with a manual boolean input named `enable` and an `issue_comment.created` trigger.
 Filter to the owner and the intended draft. Serialize with the task's other writers.
 Use the same engineering-planner secret and AUTONOMY_BUDGET as planning.
-Grant contents and issues write access and pull requests read access to the caller.
+Grant contents and pull requests write access and issues read access to the caller.
 
 Supply `.engineering/steering.json` on main alongside the existing policy. Set `head`
 to the reviewed checkpoint SHA, `intro` to the planning context and `questions`
