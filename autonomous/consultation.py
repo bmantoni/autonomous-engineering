@@ -53,13 +53,14 @@ def transition(s, action, d):
     choice, answers = d["intent"], d["answers"]
     require(choice in ("answer", "pause", "stop", "revise") and type(answers) is list
             and len(answers) == len(c["answers"]) and all(v in VALUES for v in answers)
-            and (choice == "answer" or all(v == "unclear" for v in answers)),
+            and (choice != "stop" or all(v == "unclear" for v in answers)),
             "Invalid planning decision")
     if d["run"] is not None:
         require(number(d["run"]) not in [r["run"] for r in c["replies"]]
                 and choice != "stop", "Invalid model decision")
     else:
-        require(choice != "answer", "Missing interpretation receipt")
+        require(choice != "answer" and answers == ["unclear"] * len(answers),
+                "Missing interpretation receipt")
     c["answers"] = [old if v == "unclear" else v for old, v in zip(c["answers"], answers)]
     c["replies"].append(dict(d))
     s["processed"].append(d["comment"])
@@ -108,7 +109,7 @@ def classify(raw, count):
         intent, answers = result["intent"], result["answers"]
         require(intent in ("answer", "pause", "revise") and type(answers) is list
                 and len(answers) == count and all(v in VALUES for v in answers), "Invalid classification")
-        return intent, answers if intent == "answer" else ["unclear"] * count
+        return intent, answers
     except (ValueError, RecursionError, TypeError):
         return "answer", ["unclear"] * count
 

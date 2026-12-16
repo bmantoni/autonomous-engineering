@@ -202,3 +202,17 @@ class Consultation(unittest.TestCase):
                 wait_for_draft(Mock(return_value={"object":{"sha":"other"}}), state, "old", "new")
             with self.assertRaisesRegex(ValueError, "Unexpected draft"):
                 wait_for_draft(Mock(side_effect=[current, old]), state, "other", "new")
+
+    def test_control_intent_preserves_explicit_answers(self):
+        for intent in ("revise", "pause"):
+            raw = json.dumps(dict(intent=intent, answers=["yes", "no", "yes", "yes"]))
+            self.assertEqual(classify(raw, 4), (intent, ["yes", "no", "yes", "yes"]))
+        self.comment("Ready, but change the second condition.")
+        self.submit()
+        posted = self.submit('{"intent":"revise","answers":["yes","no"]}')
+        state = self.state()
+        self.assertEqual(state["status"], "BLOCKED")
+        self.assertEqual(state["consultation"]["answers"], ["yes", "no"])
+        self.assertIn("Recorded no", self.comments[posted["posted"]]["body"])
+        self.assertIn("Ready? **yes**", markdown(state))
+        self.assertEqual(len(self.chain.ledger.records()), 3)
