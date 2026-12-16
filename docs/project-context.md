@@ -133,3 +133,7 @@ The second writer checks the signed ledger entry, live comments and task head
 again before saving only enumerated results and comment references. The existing
 approval stays unchanged. A second incomplete reply ends automatic interpretation.
 Failed or competing runs require inspection.
+
+### Planning reply corrections
+
+For a discarded first revision reply, an owner can review .engineering/answer-correction.json on main (head, run, comment and ordered answers), then dispatch restore alone. The receiver checks the draft, question, reply digest and reservation. It appends a correction without reopening interpretation or scheduling work.

@@ -151,3 +151,7 @@ Simple pause, stop and revision requests are handled without inference. A model
 can record yes, no or unclear per question, pause or flag a revision. All outcomes
 leave execution closed. Inspect the tracker and ledger after failures. There are
 no automatic paid retries. Run `python -m unittest test_consultation` for offline tests.
+
+### Planning reply corrections
+
+Planning replies can request changes and answer individual questions together. A revision request keeps execution blocked.

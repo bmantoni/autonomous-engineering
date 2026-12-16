@@ -149,3 +149,7 @@ The recovery run reached the comment API but GitHub returned 403 on the draft
 with issues write and pull requests read. Match the working plan publisher
 by granting pull requests write and reducing issues to read. The model job
 keeps an empty permission set.
+
+### Planning reply corrections
+
+Issue #60 exposed a writer bug in the live trial. The interpreter returned four answers with a revision request. The writer discarded them. Keep intent separate from answers and preserve the original event when correcting history.

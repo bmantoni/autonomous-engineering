@@ -154,6 +154,8 @@ class Consultation(unittest.TestCase):
         import yaml
         workflow = yaml.safe_load(Path(".github/workflows/reusable-consultation.yml").read_text())
         jobs = workflow["jobs"]
+        self.assertIn("github.event.inputs.restore == 'true'", jobs["receive"]["if"])
+        self.assertIn("needs.receive.outputs.packet != ''", jobs["interpret"]["if"])
         self.assertEqual(workflow["permissions"], {})
         self.assertEqual(jobs["interpret"]["permissions"], {})
         self.assertEqual(jobs["interpret"]["environment"], "engineering-planner")
