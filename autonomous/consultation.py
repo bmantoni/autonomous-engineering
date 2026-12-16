@@ -31,6 +31,23 @@ def validate(config):
 
 def transition(s, action, d):
     through = number(s["plan_review"]["through"])
+    if action == "steer_restore":
+        fields(d, "parent", "run", "comment", "answers")
+        c = s["consultation"]
+        original, = c["replies"]
+        answers = d["answers"]
+        require(s["status"] == "BLOCKED" and s["activity"] == "steer_record"
+                and original["intent"] == "revise" and original["run"] == number(d["run"])
+                and original["comment"] == number(d["comment"])
+                and re.fullmatch("[0-9a-f]{40}", d["parent"])
+                and c["answers"] == original["answers"] == ["unclear"] * len(c["config"]["questions"])
+                and type(answers) is list and len(answers) == len(c["answers"])
+                and all(v in VALUES for v in answers) and any(v != "unclear" for v in answers),
+                "Only the first blocked, discarded interpretation can be restored")
+        c["answers"] = list(answers)
+        s["decisions"].append(dict(comment=d["comment"], question="Reviewed correction",
+                                   decision="Answers restored. Revision review still required."))
+        return
     require(s["status"] == "WAITING_FOR_INPUT" and s["active"] is None
             and len(s.get("handoffs", [])) == through < len(s["milestones"])
             and all(m["status"] == "VERIFIED" for m in s["milestones"][:through])
@@ -53,13 +70,14 @@ def transition(s, action, d):
     choice, answers = d["intent"], d["answers"]
     require(choice in ("answer", "pause", "stop", "revise") and type(answers) is list
             and len(answers) == len(c["answers"]) and all(v in VALUES for v in answers)
-            and (choice == "answer" or all(v == "unclear" for v in answers)),
+            and (choice != "stop" or all(v == "unclear" for v in answers)),
             "Invalid planning decision")
     if d["run"] is not None:
         require(number(d["run"]) not in [r["run"] for r in c["replies"]]
                 and choice != "stop", "Invalid model decision")
     else:
-        require(choice != "answer", "Missing interpretation receipt")
+        require(choice != "answer" and answers == ["unclear"] * len(answers),
+                "Missing interpretation receipt")
     c["answers"] = [old if v == "unclear" else v for old, v in zip(c["answers"], answers)]
     c["replies"].append(dict(d))
     s["processed"].append(d["comment"])
@@ -108,7 +126,7 @@ def classify(raw, count):
         intent, answers = result["intent"], result["answers"]
         require(intent in ("answer", "pause", "revise") and type(answers) is list
                 and len(answers) == count and all(v in VALUES for v in answers), "Invalid classification")
-        return intent, answers if intent == "answer" else ["unclear"] * count
+        return intent, answers
     except (ValueError, RecursionError, TypeError):
         return "answer", ["unclear"] * count
 
@@ -142,7 +160,34 @@ def wait_for_draft(api, state, parent, sha):
     raise ValueError("Draft has not caught up to checkpoint")
 
 
-def process(api, env, deployment, config, event, clock, *, result=None):
+def restore(api, state, head, config, correction):
+    """Apply only an owner-reviewed correction from main, never from model output."""
+    fields(correction, "head", "run", "comment", "answers")
+    c = state["consultation"]
+    require(c["config"] == config and head == correction["head"], "Correction target changed")
+    reply, = c["replies"]
+    parent = reply["parent"]
+    original = render(parent, dict(c, replies=[], answers=["unclear"] * len(c["answers"])))
+
+    def guard():
+        comment = _pair(api, state, parent, reply["question"], reply["comment"], expected=original)
+        require(digest(comment["body"]) == reply["digest"], "Owner reply changed")
+        ref = api("/git/ref/heads/" + pool.BRANCH)
+        rows = pool._read(api, state["repository"], ref["object"]["sha"], pool.PATH)["reservations"]
+        pool._check(rows)
+        expected = dict(issue=state["issue"], pr=state["pr"], head=parent, purpose="steering",
+                        run=reply["run"], comment=reply["comment"], question=reply["question"],
+                        digest=reply["digest"])
+        require(any(all(r.get(k) == v for k, v in expected.items()) for r in rows),
+                "Missing original steering reservation")
+
+    guard()
+    return _save(api, state, head, "steer_restore", guard, run=correction["run"],
+                 comment=correction["comment"], answers=correction["answers"],
+                 next_action="Review the requested change. Execution remains blocked.")
+
+
+def process(api, env, deployment, config, event, clock, *, result=None, correction=None):
     repo, pr = env["GITHUB_REPOSITORY"], deployment.pr
     _owner(env, deployment.checks[0].policy.repository)
     validate(config)
@@ -157,11 +202,18 @@ def process(api, env, deployment, config, event, clock, *, result=None):
         wait_for_draft(api, updated, head, sha)
         live(api, updated, sha)
         body = render(sha, updated["consultation"])
+        if updated["activity"] == "steer_restore":
+            body = "Correction to the earlier planning record. No new interpretation ran.\n\n" + body
         response = api(f"/issues/{pr}/comments", "POST", body=body)
         return dict(head=sha, posted=number(response["id"]))
 
     if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
-        require(event.get("inputs", {}).get("enable") == "true", "Owner must enable interpretation")
+        inputs = event.get("inputs", {})
+        if inputs.get("restore") == "true":
+            require(inputs.get("enable") != "true" and result is None and correction is not None,
+                    "Restoration must run alone")
+            return post(*restore(api, state, head, config, correction))
+        require(inputs.get("enable") == "true", "Owner must enable interpretation")
         require(result is None, "Unexpected interpretation")
         limit, expires = pool.allowance(env["AUTONOMY_BUDGET"], int(clock()))
         ref = api("/git/ref/heads/" + pool.BRANCH)
@@ -253,8 +305,13 @@ def main(env):
             "Invalid steering config")
     config = _json(path.read_text(encoding="utf-8"))
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    correction = None
+    if env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and event["inputs"].get("restore") == "true":
+        path = root / "answer-correction.json"
+        require(not path.is_symlink() and path.stat().st_size <= 2048, "Invalid correction file")
+        correction = _json(path.read_text(encoding="utf-8"))
     reply = process(GitHub(repo, env["GH_TOKEN"]), env, load_policy(root, repo), config,
-                    event, time.time, result=env.get("INTERPRETATION"))
+                    event, time.time, result=env.get("INTERPRETATION"), correction=correction)
     if "packet" in reply:
         output("packet", json.dumps(reply["packet"], separators=(",", ":")))
         output("deadline", str(reply["deadline"]))

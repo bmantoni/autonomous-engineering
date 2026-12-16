@@ -10,7 +10,7 @@ jobs:
     if: >-
       github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      ((github.event_name == 'workflow_dispatch' && github.event.inputs.enable == 'true') ||
+      ((github.event_name == 'workflow_dispatch' && (github.event.inputs.enable == 'true' || github.event.inputs.restore == 'true')) ||
        (github.event_name == 'issue_comment' && github.event.action == 'created' &&
         github.event.issue.pull_request && github.event.comment.author_association == 'OWNER'))
     runs-on: ubuntu-latest
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 85a5abac81144df83d5b36eb70503b645893679a
+          ref: ecc11b63b70cd32a365255445a800a220df14162
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -68,6 +68,7 @@ jobs:
             Return one answer per question in the original order. Map only explicit statements
             in the new reply to yes or no. Use unclear for missing, ambiguous, conditional or
             contradictory answers. A generic go-ahead does not resolve specific prerequisites.
+            Preserve explicit answers even when the owner asks to revise or pause.
             Prior answers are context only. Use pause for a request to wait or stop, revise
             for requested changes to the plan or limits, otherwise answer.
             ${{ needs.receive.outputs.packet }}
@@ -84,7 +85,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 85a5abac81144df83d5b36eb70503b645893679a
+          ref: ecc11b63b70cd32a365255445a800a220df14162
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
