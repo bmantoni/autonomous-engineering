@@ -216,3 +216,31 @@ class Consultation(unittest.TestCase):
         self.assertIn("Recorded no", self.comments[posted["posted"]]["body"])
         self.assertIn("Ready? **yes**", markdown(state))
         self.assertEqual(len(self.chain.ledger.records()), 3)
+
+    def test_reviewed_restoration_without_additional_slot(self):
+        comment = self.comment("Ready but change the scope")
+        self.submit()
+        old = self.submit('{"intent":"revise","answers":["unclear","unclear"]}')
+        self.env.update(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="901")
+        self.event["inputs"] = dict(restore="true", enable="false")
+        fix = dict(head=old["head"], comment=comment["id"], run=800, answers=["yes","no"])
+        def apply(correction):
+            return process(self.chain.api, self.env, self.policy, self.config,
+                           self.event, lambda: self.now, correction=correction)
+        for change in [dict(head="a"*40), dict(run=901), dict(comment=222),
+                       dict(answers=["yes"]), dict(answers=["yes","deploy"])]:
+            with self.assertRaises(ValueError):
+                apply(dict(fix, **change))
+        comment["updated_at"] = "edited"
+        with self.assertRaises(ValueError):
+            apply(fix)
+        comment["updated_at"] = comment["created_at"]
+        result = apply(fix)
+        state = self.state()
+        self.assertEqual(state["status"], "BLOCKED")
+        self.assertEqual(state["consultation"]["answers"], ["yes","no"])
+        self.assertEqual(state["consultation"]["replies"][0]["answers"], ["unclear"]*2)
+        self.assertIn("Correction", self.comments[result["posted"]]["body"])
+        self.assertEqual(len(self.chain.ledger.records()), 3)
+        with self.assertRaises(ValueError):
+            apply(fix)
