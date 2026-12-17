@@ -48,6 +48,8 @@ The table describes the target lifecycle above. The standard workflows currently
 
 [Increment 3](https://github.com/bmantoni/autonomous-engineering/issues/68) adds a [reusable worker](.github/workflows/reusable-implementation.yml) for the first approved edit milestone. Codex inspects a read-only project and returns exact edits for existing or new files. The controller builds a proposed diff and can run Python unit tests in a disposable offline container. The result is an **unverified handoff**. The worker cannot publish changes or advance the task.
 
+[Increment 4](https://github.com/bmantoni/autonomous-engineering/issues/69) adds optional [independent verification and publication](docs/project-context.md#independent-verification-and-publication). With owner opt-in, a separate job rebuilds the candidate and runs project-defined checks. The publisher rechecks the approval and task head before committing verified files, evidence and progress together. A failing check records a blocked checkpoint and sanitized evidence without the proposed code.
+
 The standard installer does not invoke this preview. Connecting it consumes an execution reservation and requires a separate owner dispatch. See the [worker contract and limits](docs/project-context.md#multi-file-implementation-worker) before considering a trial.
 
 ## Install in another repository

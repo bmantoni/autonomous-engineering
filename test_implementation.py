@@ -47,7 +47,24 @@ class Workflow(unittest.TestCase):
         self.assertIn("AGENTS.md", args["prompt"])
         self.assertEqual(set(json.loads(args["output-schema"])["required"]), {"edits", "summary", "blockers"})
         self.assertNotIn("environment", check)
-        self.assertNotIn("publish", jobs)
+        self.assertFalse(flow[True]["workflow_call"]["inputs"]["publish"]["default"])
+        self.assertIn("github.event.inputs.publish == 'true'", gate["if"])
+        verify, publish = jobs["verify"], jobs["publish"]
+        for job in (verify, publish):
+            self.assertIn("inputs.publish", job["if"])
+            self.assertEqual(job["steps"][0], claim["steps"][0])
+            self.assertNotIn("environment", job)
+            self.assertNotIn("OPENAI_API_KEY", str(job))
+        self.assertEqual(verify["permissions"], {"contents": "read"})
+        self.assertEqual(verify["steps"][1], model["steps"][1])
+        self.assertNotIn("GH_TOKEN", str(verify))
+        self.assertEqual(verify["steps"][-1]["env"]["POLICY"], "${{ needs.claim.outputs.policy }}")
+        self.assertEqual(publish["permissions"]["contents"], "write")
+        self.assertIn("verify", publish["needs"])
+        self.assertEqual(len(publish["steps"]), 2)
+        writer = publish["steps"][-1]
+        self.assertEqual(writer["env"]["REPORT"], "${{ needs.verify.outputs.report }}")
+        self.assertEqual(writer["run"], "python -B -m autonomous.verified_publication")
 
 
 class Implementation(unittest.TestCase):

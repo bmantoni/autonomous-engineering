@@ -45,7 +45,32 @@ A reviewed caller must run on main from an owner workflow dispatch with `mode` s
 1. **Claim.** The [controller](../autonomous/implementation.py) replays the signed decision and checks the draft, live issue and unedited owner approval. Only the first milestone with review approval and edit capability can run. Tests additionally require the test capability. The controller checks up to six exact targets against the Git tree, including existing file hashes and parent types. It reserves once in the shared ledger and checks the draft again. An interruption consumes the slot. Inspect the ledger before considering recovery. Reruns cannot launch another worker.
 2. **Propose.** The eight-minute model job has contents read permission without persisted checkout credentials. It prepares the [same filtered text workspace](../PLANNING.md#repository-aware-planning) at the task head. Codex inspects files, consults scoped guidance and returns at most 24 ordered replacements in 48,000 UTF-8 bytes. The controller requires each anchor to match exactly once. An empty anchor creates a new file. No file deletion, rename, executable edit, hidden target or workflow change is supported.
 3. **Check.** A separate job rebuilds the project at the same head, validates edits and computes a unified diff. Edited files are limited to 128 KiB each and the diff to 64,000 bytes. For Python checks, the runner pulls the pinned image and runs unittest discovery under `tests/` without installing project dependencies. The non-root container has no network, a read-only project and filesystem, one CPU, 256 MiB, 32 processes and a 60-second timeout. Only exit status is retained. An empty or wholly skipped suite fails.
-4. **Return.** The caller receives a single JSON `handoff` with the request digest, reservation and ledger identifiers, paths, diff, summary, check outcomes and blockers. Treat all content as untrusted. Invalid edits or missing job output stop delivery. A failing check can return a blocked diff. Nothing is committed to the task branch. Independent verification and publication belong to #69. Later milestones require #70.
+4. **Return.** The caller receives a single JSON `handoff` with the request digest, reservation and ledger identifiers, paths, diff, summary, check outcomes and blockers. Treat all content as untrusted. Invalid edits or missing job output stop delivery. A failing check can return a blocked diff. The default path stops here. Later milestones require #70.
+
+### Independent verification and publication
+
+[Increment 4](https://github.com/bmantoni/autonomous-engineering/issues/69) extends the same reusable workflow. Publication defaults to false. A caller must expose a boolean `publish` on its owner dispatch and pass it through as the reusable workflow input. Both must be true. This path requires an approved first milestone with edit and test capabilities. It makes no additional model call. The worker's optional check and the required independent checks serve different purposes.
+
+Before dispatch, review `.engineering/verification.json` on the adopting repository's main branch. This example permits two paths and checks a function independently of the proposed test file.
+
+```json
+{
+  "editable": ["main.py", "tests/test_value.py"],
+  "checks": [
+    {
+      "name": "value",
+      "python": "from main import value\\nprint(value())",
+      "stdout": "2\\n"
+    }
+  ]
+}
+```
+
+- **Policy.** The claim job reads the regular policy blob at the dispatch SHA before reserving a slot. Every proposed target must be explicitly allowed by the policy and the approved plan. Up to 100 exact names and one to four checks fit the schema. Hidden paths, including the policy and GitHub workflows, cannot be edit targets. Leave other automation and trusted checks outside the writable list. Rejecting a policy before reservation consumes no slot.
+- **Reconstruction.** A [separate verifier](../autonomous/independent.py) checks the task SHA and hashes each tracked file against its Git blob. It copies regular files, including binary assets, into a fresh directory without Git metadata or untracked files. Links, submodules, transformed checkout bytes and detected credentials stop the run. The full tracked tree must be suitable for untrusted code to read. Credential detection is heuristic. The verifier reconstructs the edits from the original answer, compares the handoff and applies them only to this disposable copy.
+- **Isolation.** Each trusted Python check runs in a new offline, non-root container with a read-only mount, the pinned worker image and the same CPU, memory and time limits. The host requires exit zero and an exact match to nonempty expected stdout of at most 4,096 bytes. Include the trailing newline for `print`. The job records check names and result categories. Raw output, tracebacks, model commentary and secrets stay out of receipts. Use behavior checks specific to the requirement. A passing example alone cannot establish general correctness.
+- **Publication.** Only the verifier job supplies the report through GitHub job dependencies. The [writer](../autonomous/verified_publication.py) runs on a separate runner without a project checkout. It replays approval, authenticates the reservation, reloads the pinned policy and reconstructs the edits from GitHub blobs. It compares the request, policy, handoff and file digests with the verifier report. Digests bind the inputs. The trusted job dependency establishes report origin.
+- **Recovery.** A successful non-forced task ref update publishes a single commit containing the verified files, checkpoint, progress and `verification/1-<run>.json` under the task directory for the receipt. Only success returns the new `head`. A failed check, timeout or worker blocker records a blocked checkpoint and receipt without candidate files. Missing or invalid job outputs, stale approval and a moved head stop publication. Inspect the branch and ledger after interruption. Duplicate delivery against a changed head is rejected. No retry, merge or deployment follows.
 
 ### Cross-issue reservations
 
