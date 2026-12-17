@@ -119,9 +119,14 @@ class Planner(unittest.TestCase):
         args = model["steps"][-1]["with"]
         self.assertEqual(args["permission-profile"], ":read-only")
         schema = json.loads(args["output-schema"])
-        self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)))
+        self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)) | {"operation"})
         self.assertNotIn("SOURCES", jobs["publish"]["steps"][-1]["env"])
         review = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
+        revision = review["jobs"]["replan"]["steps"][-1]["with"]
+        self.assertEqual(json.loads(revision["output-schema"]), schema)
+        for model_args in (revision, args):
+            self.assertIn(".engineering/operations.json", model_args["prompt"])
+            self.assertIn("Never run operations", model_args["prompt"])
         pins = [job["steps"][0]["with"]["ref"] for job in
                 (jobs["claim"], jobs["publish"], review["jobs"]["review"])]
         self.assertEqual(len(set(pins)), 1)
