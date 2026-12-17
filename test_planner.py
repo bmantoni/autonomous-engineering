@@ -98,17 +98,29 @@ class Planner(unittest.TestCase):
         self.assertNotIn("PLAN_GRANT", str(workflow))
         self.assertNotIn("PLAN_GRANT", str(caller))
         model = jobs["propose"]
-        self.assertEqual(model["permissions"], {})
+        self.assertEqual(model["permissions"], {"contents": "read"})
         self.assertEqual(model["needs"], "claim")
         self.assertEqual(model["environment"], "engineering-planner")
-        self.assertNotIn("checkout", str(model))
+        _, controller, source, prepare, action = model["steps"]
+        for checkout in (controller, source):
+            self.assertRegex(checkout["uses"], r"^actions/checkout@[0-9a-f]{40}$")
+            self.assertFalse(checkout["with"]["persist-credentials"])
+        self.assertEqual(controller["with"]["ref"], jobs["claim"]["steps"][0]["with"]["ref"])
+        self.assertEqual(source["with"]["ref"], "${{ github.sha }}")
+        self.assertEqual(source["with"]["repository"], "${{ github.repository }}")
+        self.assertIn("autonomous.planning_context", prepare["run"])
+        self.assertIn("rm -rf -- controller source", prepare["run"])
+        self.assertNotIn("GH_TOKEN", str(model))
+        self.assertEqual(action["with"]["working-directory"], "${{ github.workspace }}/project")
+        self.assertEqual(action["with"]["safety-strategy"], "drop-sudo")
+        for phrase in ("AGENTS.md", "AGENTS.override.md", "nested guidance", "local search"):
+            self.assertIn(phrase, action["with"]["prompt"])
         self.assertNotIn("OPENAI_API_KEY", str([jobs["claim"], jobs["publish"]]))
         args = model["steps"][-1]["with"]
         self.assertEqual(args["permission-profile"], ":read-only")
         schema = json.loads(args["output-schema"])
         self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)))
-        self.assertEqual(jobs["claim"]["outputs"]["sources"], "${{ steps.reserve.outputs.sources }}")
-        self.assertEqual(jobs["publish"]["steps"][-1]["env"]["SOURCES"], "${{ needs.claim.outputs.sources }}")
+        self.assertNotIn("SOURCES", jobs["publish"]["steps"][-1]["env"])
         review = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
         pins = [job["steps"][0]["with"]["ref"] for job in
                 (jobs["claim"], jobs["publish"], review["jobs"]["review"])]
