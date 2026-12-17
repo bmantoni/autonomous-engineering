@@ -11,6 +11,7 @@ import time
 from .controller import fields, identity, number, require
 from .intake import GitHub, authorize, criteria, publish
 from .store import TaskStore
+from .planning_context import SECRET, safe_path, snapshot
 from .autonomy_pool import allowance, reserve, summary, report_for
 
 
@@ -21,15 +22,54 @@ def line(value, limit):
     return value
 
 
-def validate(raw, count):
+DETAILS = ("scope", "evidence", "questions", "capabilities")
+GATES = {"spend", "deployment", "destructive"}
+CAPABILITIES = GATES | {"inspect", "edit", "test"}
+
+
+def details(item, sources):
+    require(not SECRET.search(json.dumps(item)), "Possible credential in proposal")
+    for key, limit in zip(DETAILS, (6, 4, 3, 6)):
+        values = item[key]
+        require(type(values) is list and len(values) <= limit
+                and all(isinstance(v, str) for v in values)
+                and len(values) == len(set(values)), f"Expected distinct {key}")
+    for path in item["scope"]:
+        require(safe_path(path) or (len(path) <= 160 and re.fullmatch(r"\.github/workflows/[a-zA-Z0-9_-]+\.ya?ml", path)),
+                "Invalid proposed path")
+    require(all(safe_path(p) for p in item["evidence"]), "Unsafe evidence path")
+    if sources is not None:
+        require(set(item["evidence"]) <= sources, "Unknown evidence")
+        if sources:
+            require(item["evidence"], "Missing evidence")
+        else:
+            require(item["approval"] == "clarify", "No usable repository context")
+    for question in item["questions"]:
+        line(question, 200)
+    require(bool(item["questions"]) == (item["approval"] == "clarify"), "Question needs clarification gate")
+    caps = set(item["capabilities"])
+    require(caps and caps <= CAPABILITIES, "Unknown capability")
+    require("edit" not in caps or item["scope"], "Missing change scope")
+    gated = caps & GATES
+    require(not gated or item["approval"] in gated, "External operation requires separate approval")
+    if any(path.startswith(".github/") for path in item["scope"]):
+        require(item["approval"] in ("deployment", "clarify"), "Workflow changes need owner review")
+    if sources is not None and not sources:
+        require(caps == {"inspect"} and not item["scope"], "No implementation scope without context")
+
+
+def validate(raw, count, *, sources=None):
     require(0 < len(raw.encode()) <= 24000, "Invalid proposal size")
     plan = json.loads(raw)
     fields(plan, "milestones")
     items = plan["milestones"]
     require(type(items) is list and count <= len(items) <= 16, "Invalid milestone count")
     titles, covered = set(), set()
+    # Legacy proposals remain replayable. Fresh publication always supplies sources.
+    extended = sources is not None or any(isinstance(i, dict) and set(i).intersection(DETAILS) for i in items)
     for index, item in enumerate(items, 1):
-        fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval")
+        fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval",
+               *(DETAILS if extended else ()))
         title = line(item["title"], 100).casefold()
         require(title not in titles, "Duplicate title")
         titles.add(title)
@@ -43,28 +83,34 @@ def validate(raw, count):
         line(item["risk"], 200)
         require(item["approval"] in ("review", "spend", "deployment", "destructive", "clarify"),
                 "Unknown review category")
+        if extended:
+            details(item, sources)
     require(covered == set(range(1, count+1)), "Missing acceptance criterion")
     return items
 
 
 def milestone_title(item):
     deps = ", ".join(map(str, item["depends_on"])) or "none"
-    return (f"{item['title']} — Depends on {deps}. Check: {item['verification']} "
-            f"Risk: {item['risk']} Review: {item['approval']}")
+    title = (f"{item['title']} — Depends on {deps}. Check: {item['verification']} "
+             f"Risk: {item['risk']} Review: {item['approval']}")
+    if "scope" in item:
+        title += " " + " ".join(f"{key.title()}: {', '.join(item[key]) or 'none'}" for key in DETAILS)
+    return title
 
 
-def propose(task, raw, run, **snapshot):
+def propose(task, raw, run, *, sources, **snapshot):
     state = task.load()
     require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
-    items = validate(raw, len(state["criteria"]))
+    items = validate(raw, len(state["criteria"]), sources=sources)
+    serialized = json.dumps({"milestones": items}, indent=2) + "\n"
+    require(len(serialized) <= 24000, "Stored proposal too large")
     for item in items:
         state = task.apply(state["revision"], "plan", criterion=item["criterion"],
                            title=milestone_title(item), next_action="Review the complete proposal")
     task.apply(state["revision"], "ask", reason=f"Review proposed plan from run {run}. What should change?",
                next_action="Owner review required. No execution or spending authorized.", **snapshot)
-    (task.directory / "proposal.json").write_text(json.dumps({"milestones": items}, indent=2)
-                                                   + "\n", encoding="utf-8")
+    (task.directory / "proposal.json").write_text(serialized, encoding="utf-8")
 
 
 def read_file(api, path, sha, maximum):
@@ -72,18 +118,6 @@ def read_file(api, path, sha, maximum):
     require(data["type"] == "file" and data["encoding"] == "base64"
             and data["size"] <= maximum, "Invalid snapshot file")
     return base64.b64decode(data["content"]).decode("utf-8")
-
-
-def snapshot(api, base, state):
-    files = api(f"/contents?ref={base}")
-    names = sorted(f["name"] for f in files if not f["name"].startswith("."))[:120]
-    context = {"repository": state["repository"], "base": base, "entries": names,
-               "request": state["requirements"], "criteria": state["criteria"]}
-    if "README.md" in names:
-        context["readme"] = read_file(api, "README.md", base, 500000)[:12000]
-    payload = json.dumps(context, ensure_ascii=True)
-    require(len(payload) <= 48000 and len(state["criteria"]) <= 16, "Request exceeds planning limits")
-    return payload
 
 
 def gate(env, now, *, finishing=False):
@@ -157,11 +191,14 @@ def process(api, root, env, mode, now):
         tree = api(f"/git/commits/{head}")["tree"]["sha"]
         claim = api("/git/commits", "POST", message=reservation, parents=[head], tree=tree)["sha"]
         api(f"/git/refs/heads/{branch}", "PATCH", sha=claim, force=False)
-        return dict(claim=claim, payload=payload, deadline=deadline)
+        sources = [row["path"] for row in json.loads(payload)["excerpts"]]
+        return dict(claim=claim, payload=payload, deadline=deadline, sources=json.dumps(sources))
     stats = report_for(api, repo, issue, run, initial)
     proposal = None
     try:
-        propose(task, env.get("ANSWER", ""), run, usage=stats)
+        sources = json.loads(env.get("SOURCES", "null"))
+        require(type(sources) is list and all(safe_path(p) for p in sources), "Missing trusted source list")
+        propose(task, env.get("ANSWER", ""), run, sources=set(sources), usage=stats)
         proposal = task.directory / "proposal.json"
     except (ValueError, RecursionError):
         require(task.load()["revision"] == 2, "Unexpected partial proposal")
