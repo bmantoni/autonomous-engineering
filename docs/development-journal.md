@@ -191,3 +191,11 @@ The offline simulation published both a source file and its test together on suc
 An offline rehearsal against visualizer commit 735e721 identified two Python method calls and a dummy test credential that tripped the full-tree scan. Narrow exceptions for committed references and dummy values allowed all 90 tracked files to be reconstructed. New edits still receive the stricter filter. The exercise tested tree reconstruction only. It did not run a visualizer check or modify that repository.
 
 The local suite passed 225 tests with six skips, plus eight spike cases. Fixed local programs exercised output comparison. Docker and OS symlink coverage remain outstanding. No live Actions job or paid call ran.
+
+## Approval and continuation across fresh workers
+
+[Increment 5](https://github.com/bmantoni/autonomous-engineering/issues/70) moves verified draft commits under the owner's plan approval. The standard review workflow creates a bounded serial matrix from the remaining approved prefix. Projects no longer need a separate job for each stage. Each fresh controller replays the branch history, checks prior receipts and resolves the latest accepted version of every changed file. It chooses the first eligible milestone independently of GitHub's matrix scheduling order.
+
+Two simulated interruptions made the recovery rule concrete. When GitHub accepted the first commit and its acknowledgement was lost, a fresh run recovered that commit and started milestone two. When only the budget reservation survived, the next run refused a second debit. A signed receipt proves progress. A reservation alone means the attempt may already have cost money.
+
+Two workers updated the same file in sequence and reached final review with two execution reservations. Tests also covered changed evidence, a missing prerequisite, revoked authorization, exhausted budget and failed verification. The local suite passed 235 tests with six Docker or symlink skips, plus eight separate spike cases. A disposable project upgraded and rolled back the standard pair from ad08f33. All worker jobs pinned the tested controller. This exercised workflow files and simulated GitHub state locally. No hosted run or paid invocation occurred.
