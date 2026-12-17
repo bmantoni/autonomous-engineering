@@ -11,6 +11,8 @@ from .controller import require
 
 LIMIT = 48000
 MAX_BYTES = 2 * 1024 * 1024
+PRIVATE = re.compile(r"(^|/)(\.env($|\.)|\.aws/|\.ssh/|\.netrc$|\.npmrc$|id_(rsa|ed25519)$)"
+                     r"|\.(pem|p12|pfx|key)$", re.I)
 SENSITIVE = re.compile(r"secret|credential|password|passwd|private[_-]?key|api[_-]?key|token|\.env", re.I)
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-|hf_)[\w-]{16,}"
@@ -21,7 +23,7 @@ SECRET = re.compile(
 def safe_path(path):
     return (isinstance(path, str) and len(path) <= 160
             and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*", path)
-            and not SENSITIVE.search(path) and not SECRET.search(path))
+            and not PRIVATE.search(path) and not SENSITIVE.search(path) and not SECRET.search(path))
 
 
 def evidence_path(path):

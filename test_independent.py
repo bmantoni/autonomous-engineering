@@ -177,6 +177,15 @@ class Tree(unittest.TestCase):
             with patch.object(subprocess, "Popen", side_effect=fixture):
                 self.assertEqual(independent.isolated(Path("."), check), expected)
 
+    def test_existing_references_and_test_literals(self):
+        code = b'token = token.strip()\nsecret = vault.from_name("example")\nAPI_SECRET="test-secret"'
+        self.assertFalse(independent.sensitive("example.py", code))
+        self.assertTrue(independent.sensitive("example.py", code + b'\nsecret="test-secret-other"'))
+        self.assertTrue(independent.sensitive("example.py", code + b'\ntoken="abcdefghijk"'))
+        self.assertTrue(independent.sensitive(".env", code))
+        for name in ("key.pem", "config/id_rsa", "account.pfx"):
+            self.assertFalse(independent.safe_path(name))
+
     def test_exact_snapshot_and_checkout_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

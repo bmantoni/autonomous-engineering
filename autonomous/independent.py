@@ -10,19 +10,16 @@ import uuid
 
 from .controller import fields, require, text
 from .implementation import candidate, output
-from .planning_context import SECRET, safe_path
+from .planning_context import PRIVATE, SECRET, safe_path
 from .scoped_worker import _json, digest
 from .worker import IMAGE
-
-PRIVATE = re.compile(r"(^|/)(\.env($|\.)|\.aws/|\.ssh/|\.netrc$|\.npmrc$|id_(rsa|ed25519)$)"
-                     r"|\.(pem|p12|pfx|key)$", re.I)
 
 
 def validate(policy, request):
     """The project owner defines exact writable paths and independent checks on main."""
     fields(policy, "editable", "checks")
     paths, checks = policy["editable"], policy["checks"]
-    require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) and not PRIVATE.search(p) for p in paths)
+    require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) for p in paths)
             and len(set(paths)) == len(paths) and set(request["targets"]) <= set(paths),
             "Scope exceeds project policy")
     require("test" in request["milestone"]["capabilities"], "Independent tests require approval")
@@ -36,6 +33,24 @@ def validate(policy, request):
                 and len(text(check["python"]).encode()) <= 8192 and "\0" not in check["python"]
                 and len(text(check["stdout"]).encode()) <= 4096, "Invalid trusted check")
         names.add(name)
+
+
+def sensitive(name, data):
+    """Distinguish Python references and fixed dummy values from credential literals."""
+    if PRIVATE.search(name):
+        return True
+    source = data.decode("utf-8", errors="replace")
+    for match in SECRET.finditer(source):
+        value = match.group()
+        suffix = source[match.end():match.end()+1]
+        if name.endswith(".py") and suffix.startswith("(") and re.fullmatch(
+                r"(?:token|secret)\s*=\s*(?:[a-z_]\w*\.)+[a-z_]\w*", value, re.I):
+            continue
+        if re.fullmatch(r"""(?:token|secret)\s*=\s*["']test-(?:token|secret)""", value, re.I
+                        ) and suffix.startswith(("'", '"')):
+            continue
+        return True
+    return False
 
 
 def materialize(source, head, project):
@@ -56,9 +71,8 @@ def materialize(source, head, project):
                 and not any(p.casefold() in (".", "..", ".git") for p in name.split("/"))
                 and src.is_file() and src.resolve() == source.resolve() / name,
                 "Unsupported task tree entry")
-        require(not PRIVATE.search(name), "Sensitive file in task tree")
         data = src.read_bytes()
-        require(not SECRET.search(data.decode("utf-8", errors="replace")), "Possible credential in task tree")
+        require(not sensitive(name, data), "Sensitive file in task tree")
         require(hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() == sha.decode(),
                 "Task checkout bytes differ from Git")
         dest = project / name
