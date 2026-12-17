@@ -178,7 +178,7 @@ comment handled within 15 minutes on the original event attempt.
 | --- | --- |
 | Please continue with the approved work. | Return to the existing milestone sequence. The controller checks policy and budget again. |
 | Let's pause for now. | Remain paused and ask a fresh question. |
-| Please revise the storyboard timing. | Block and reference the revision request by comment ID. A revised plan needs separate review. |
+| Please revise the batch schedule. | Block and reference the revision request by comment ID. A revised plan needs separate review. |
 | Stop this task. | Cancel the task. No further worker can be selected. |
 | Yes, and deploy it too. | Stay paused and ask for clarification. |
 

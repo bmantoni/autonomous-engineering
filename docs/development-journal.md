@@ -1,5 +1,11 @@
 # Development journal
 
+## December 17, 2026 · Discovering project operations
+
+The owner asked how AE could plan verification for a project without learning its domain. We put the operation's purpose, input contract, limits, gate and checks together in the adopting project. Both planners receive the declarations. The publisher checks references against the pinned revision. Naming an operation in a plan leaves execution behind the separate owner dispatch.
+
+A sample catalog passed the read-only setup command with adapters deliberately written to fail if executed. Simulated planning and revision received the project declarations. Malformed policies stopped before the planning reservation. Unknown names, mismatched gates and missing citations failed validation. The full suite passed 277 tests with six skips and eight additional spike cases. These tests exercise the contract. Model selection quality and hosted delivery remain open.
+
 ## December 17, 2026 · Losing a response after dispatch
 
 [Increment 7](https://github.com/bmantoni/autonomous-engineering/issues/72) separates the approval to build a feature from permission to use paid infrastructure. The project knows what a unit costs and how to verify the result. AE can bind the owner's decision to those limits and a particular reviewed revision without receiving a provider credential.
@@ -10,13 +16,13 @@ All 12 new checks passed offline. The local suite passed 272 tests with six skip
 
 ## December 15, 2026 · Planning beyond a single issue
 
-[One hosted proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) decomposed five acceptance criteria into 15 milestones. The six-step interactive baseline grouped several checks together. The proposal made frame provenance and model integrity explicit. We still needed a manual approval dispatch after label intake.
+[One hosted proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) decomposed five acceptance criteria into 15 milestones. The six-step interactive baseline grouped several checks together. The proposal made output provenance and dependency integrity explicit. We still needed a manual approval dispatch after label intake.
 
 To remove that per-issue step, we added an optional allowance across owner-labeled issues. Per-issue locks cannot prevent two unrelated issues from using the last available slot. Simulated races for the initial branch and final slot each produced one successful reservation. A lost acknowledgment preserved the reservation. Live pool behavior and spending remain unverified.
 
 ## December 14, 2026 · Separating planning from execution
 
-We preserved the [interactive six-milestone baseline](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/34) before testing hosted decomposition. A fresh intake will exclude that branch from the planner input. The baseline verified offline video handling only. Local planning tests cover validation and interruption. A live comparison remains pending.
+We preserved the [interactive six-milestone baseline](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/34) before testing hosted decomposition. A fresh intake will exclude that branch from the planner input. The baseline verified offline processing only. Local planning tests cover validation and interruption. A live comparison remains pending.
 
 These entries preserve the observations behind engineering decisions for future contributors and the separate blogging project. Dates use New York time. Each result applies to the linked trial.
 
@@ -80,13 +86,13 @@ The CLI then inspected its own [checkpoint](https://github.com/bmantoni/autonomo
 
 ### 7 · A second repository has its own permission boundary
 
-The [visualizer trial](../REUSABLE.md#integration-evidence) exercised the same pinned controller under a different repository token. Both checkouts and the first checkpoint succeeded. Draft creation returned 403. After Codex opened the draft via the connector, the workflow attached the PR, updated the tracker and posted its progress link. A repeat left the head and comment unchanged. This demonstrated recovery without expanding permissions. A fully automatic first run still depends on the caller allowing Actions to open PRs.
+The [adopter trial](../REUSABLE.md#integration-evidence) exercised the same pinned controller under a different repository token. Both checkouts and the first checkpoint succeeded. Draft creation returned 403. After Codex opened the draft via the connector, the workflow attached the PR, updated the tracker and posted its progress link. A repeat left the head and comment unchanged. This demonstrated recovery without expanding permissions. A fully automatic first run still depends on the caller allowing Actions to open PRs.
 
 ### 8 · Reviewing a plan without starting a worker
 
-The visualizer's [planning trial](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/43) showed where authorization lives. An environment variable was unavailable when GitHub evaluated the calling job. Moving the allowance to repository scope let the next label event reuse intake and reserve one slot before inference. Closing the draft left the reservation intact.
+The adopter's [planning trial](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/43) showed where authorization lives. An environment variable was unavailable when GitHub evaluated the calling job. Moving the allowance to repository scope let the next label event reuse intake and reserve one slot before inference. Closing the draft left the reservation intact.
 
-The real [Modal proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) made scope concrete. Its first three milestones cover local preparation. The fourth asks the owner about remote limits. We replayed revision 18 offline and compared all 15 milestones with the saved proposal. The review parser accepted scopes ending at one, two or three and rejected every longer scope. We left the live draft untouched. An approved plan still needs an independent execution policy and budget.
+The real [deployment proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) made scope concrete. Its first three milestones cover local preparation. The fourth asks the owner about remote limits. We replayed revision 18 offline and compared all 15 milestones with the saved proposal. The review parser accepted scopes ending at one, two or three and rejected every longer scope. We left the live draft untouched. An approved plan still needs an independent execution policy and budget.
 
 ### 9 · An execution allowance can expire while a task remains open
 
@@ -102,7 +108,7 @@ We exercised the worker against that exact Git snapshot offline. The controller 
 
 In the offline fixture, a worker claimed success for a three-frame candidate. The trusted check expected four. The simulated writer kept the failure receipt and omitted the file. Substituting a different candidate after a passing check invalidated the evidence. Moving the task head before publication also stopped the ref update.
 
-At visualizer revision 19 the static inventory matched the seed blob, timing and feedback code and H.264 preview settings. Replacing the encoder name in memory broke the match. We ran the trusted harness locally without importing the renderer. Docker was unavailable, so container isolation remains unverified on a real runner. The production entry point returned CHECK_ERROR in its absence. No renderer or paid worker ran.
+At adopter revision 19 the static inventory matched the input blob, processing code and output settings. Replacing the output setting in memory broke the match. We ran the trusted harness locally without importing project code. Docker was unavailable, so container isolation remains unverified on a real runner. The production entry point returned CHECK_ERROR in its absence. No project code or paid worker ran.
 
 ### 12 · Recovering a chain after a lost response
 
@@ -110,19 +116,19 @@ Two simulated workers ran in sequence. The first proposed a frame list. Independ
 
 The interruption tests exposed two different recovery decisions. When GitHub accepted publication but the runner lost the response, a fresh run skipped the verified step. When only the reservation survived, the controller stopped and preserved the consumed slot. Renewing the allowance could fund the next unclaimed step without erasing the earlier claim.
 
-Offline replay of the visualizer's revision 19 selected the static inventory check. GitHub responses, reservations and inference were simulated. No hosted chain has run yet.
+Offline replay of the adopter's revision 19 selected the static inventory check. GitHub responses, reservations and inference were simulated. No hosted chain has run yet.
 
 ### 13 · Owner feedback between verified milestones
 
 The simulated PR paused before worker one and again after its verified handoff. A fresh owner reply resumed the approved sequence without changing its scope. The second worker read the first result, and the controller stopped before deployment. Removing the execution allowance still prevented a worker from starting after a clear resume.
 
-Two competing replies initially exposed a recovery bug. The controller correctly refused to choose between them but also rejected a fresh question. The adapter now allows a new checkpoint and question while paused. An edited resume blocks continuation, and a lost interpretation response leaves its separate claim intact. Even a classifier returning a resume decision cannot release a worker. All comments and paid interpretation were simulated. The visualizer still needs a hosted caller.
+Two competing replies initially exposed a recovery bug. The controller correctly refused to choose between them but also rejected a fresh question. The adapter now allows a new checkpoint and question while paused. An edited resume blocks continuation, and a lost interpretation response leaves its separate claim intact. Even a classifier returning a resume decision cannot release a worker. All comments and paid interpretation were simulated. The adopter still needs a hosted caller.
 
 ### 14 · One allowance across the task lifecycle
 
 The owner wanted to manage the work through normal GitHub conversation. A separate grant for each ambiguous reply would have required knowing the reply ID or question before configuring a grant. The controller now reserves a shared slot only when an adapter needs inference. In the two-slot simulation, interpretation extracted a requirement to preserve FPS, then replanning used the remaining slot to propose a revision. With only one slot, the request stayed blocked without a replanning call.
 
-The offline migration used the visualizer's existing issue 42 reservation. Reusing its expiry retained one consumed slot. Competing planning and execution writers could not both take the last slot. No live variable or ledger changed during this test.
+The offline migration used the adopter's existing issue 42 reservation. Reusing its expiry retained one consumed slot. Competing planning and execution writers could not both take the last slot. No live variable or ledger changed during this test.
 
 ## 2026-12-15 · One dispatch, three workers
 
@@ -164,23 +170,23 @@ Issue #60 exposed a writer bug in the live trial. The interpreter returned four 
 
 ## Adopting the same workflows twice
 
-The visualizer already had the two upstream callers. Running the new installation check against its checkout proposed only .engineering/ae.json. The workflows on disk used Windows line endings, so the comparison normalizes CRLF before hashing. The installer leaves matching files alone.
+The adopter already had the two upstream callers. Running the new installation check against its checkout proposed only .engineering/ae.json. The workflows on disk used Windows line endings, so the comparison normalizes CRLF before hashing. The installer leaves matching files alone.
 
-A disposable Git repository installed the examples at 64fda88, upgraded to fb7552e, matched both files on the visualizer's merged main branch, then rolled back to 64fda88. These are three local operations. No hosted workflows or paid planning jobs ran. Updating an adopter remains a reviewed PR. This tests the adoption boundary before we give the planner more repository context in #67.
+A disposable Git repository installed the examples at 64fda88, upgraded to fb7552e, matched both files on the adopter's merged main branch, then rolled back to 64fda88. These are three local operations. No hosted workflows or paid planning jobs ran. Updating an adopter remains a reviewed PR. This tests the adoption boundary before we give the planner more repository context in #67.
 
 ## Finding the right excerpts for planning
 
-An offline rehearsal of [visualizer issue #69](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/69) at visualizer commit 735e721 exposed a ranking problem. Repeating the word tests in path names favored the test suite over the implementation. The first selection missed the main renderer completely. Reserving slots by file kind and using the most frequently mentioned filename from root guidance brought chain_flux.py into the selection without adding a project-specific path to AE.
+An offline rehearsal of [adopter issue #69](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/69) at adopter commit 735e721 exposed a ranking problem. Repeating the word tests in path names favored the test suite over the implementation. The first selection missed the main implementation completely. Reserving slots by file kind and using the most frequently mentioned filename from root guidance brought the entry point into the selection without adding a project-specific path to AE.
 
-The resulting snapshot covered seven criteria and 12 excerpts in 39,818 ASCII characters. It included the renderer, release registry, private render client, worker, timing code, tests and project guidance. This experiment tested selection and payload limits only. No label was applied, no planning call was made and the quality of an actual model-generated plan remains unmeasured.
+The resulting snapshot covered seven criteria and 12 excerpts in 39,818 ASCII characters. It included the entry point, release registry, client, worker, scheduling code, tests and project guidance. This experiment tested selection and payload limits only. No label was applied, no planning call was made and the quality of an actual model-generated plan remains unmeasured.
 
 ## Letting the planner investigate the project
 
 The renderer miss exposed a more general problem with the first #67 design. A file ranking rule had to predict which references an engineer would follow before anyone read the code. We retired the selector. Codex now chooses its own search path from a read-only project. The controller owns the revision, spending reservation, file safety checks, evidence validation and review gate. Project instructions can shape a milestone without granting permission to execute it.
 
-Starting at the project root gives Codex root guidance. Nested guidance needs an explicit search when a plan reaches into a subdirectory. We also found that filtering all hidden paths removed the visualizer's engineering policy. The workspace now includes eligible .engineering and .github files and excludes project Codex configuration.
+Starting at the project root gives Codex root guidance. Nested guidance needs an explicit search when a plan reaches into a subdirectory. We also found that filtering all hidden paths removed the adopter's engineering policy. The workspace now includes eligible .engineering and .github files and excludes project Codex configuration.
 
-The offline rehearsal at 735e721 prepared 75 files for the seven criteria in issue #69. We independently verified four sample citations covering AGENTS.md, policy, renderer and timing tests. That establishes what the agent could inspect. Whether it follows the right references and applies the guardrails remains a live evaluation question.
+The offline rehearsal at 735e721 prepared 75 files for the seven criteria in issue #69. We independently verified four sample citations covering AGENTS.md, policy, implementation and scheduling tests. That establishes what the agent could inspect. Whether it follows the right references and applies the guardrails remains a live evaluation question.
 
 ## Separating implementation from publication
 
@@ -196,7 +202,7 @@ The full local suite passed 213 tests with five skips, plus eight spike cases. D
 
 The offline simulation published both a source file and its test together on success. On a mismatch it kept the check name and failure category, marked the task blocked and withheld both files. Duplicate delivery, a stale ref immediately before the update and revoked approval all stopped publication. A worker blocker also prevented release even when the independent check passed.
 
-An offline rehearsal against visualizer commit 735e721 identified two Python method calls and a dummy test credential that tripped the full-tree scan. Narrow exceptions for committed references and dummy values allowed all 90 tracked files to be reconstructed. New edits still receive the stricter filter. The exercise tested tree reconstruction only. It did not run a visualizer check or modify that repository.
+An offline rehearsal against adopter commit 735e721 identified two Python method calls and a dummy test credential that tripped the full-tree scan. Narrow exceptions for committed references and dummy values allowed all 90 tracked files to be reconstructed. New edits still receive the stricter filter. The exercise tested tree reconstruction only. It did not run a adopter check or modify that repository.
 
 The local suite passed 225 tests with six skips, plus eight spike cases. Fixed local programs exercised output comparison. Docker and OS symlink coverage remain outstanding. No live Actions job or paid call ran.
 

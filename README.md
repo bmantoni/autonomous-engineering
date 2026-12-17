@@ -21,7 +21,7 @@ flowchart TD
     I -->|More work| F
     I -->|Question| J[Owner responds on PR]
     J --> F
-    I -->|External operation| K[Owner authorizes deployment or render]
+    I -->|External operation| K[Owner authorizes a project operation]
     K --> L[Execute and verify]
     L --> I
     I -->|Complete| M[Final review and owner-approved merge]
@@ -52,7 +52,7 @@ Set up [project verification](docs/project-context.md#independent-verification-a
 
 ### Project-owned external operations
 
-For a deployment, render or other external job, the optional [project operation workflow](OPERATIONS.md) lets the owner preview and authorize one exact request on main. The project defines typed inputs, limits, provider access and independent checks. AE records a claim and evidence under the task on a separate branch. Infrastructure spending remains separate from `AUTONOMY_BUDGET`. The project supplies the provider and verification scripts.
+For a project-defined external job, the optional [project operation workflow](OPERATIONS.md) lets the owner preview and authorize one exact request on main. The project defines typed inputs, limits, provider access and independent checks. AE records a claim and evidence under the task on a separate branch. Infrastructure spending remains separate from `AUTONOMY_BUDGET`. The project supplies the provider and verification scripts. Both planning and replanning discover declared operations and propose separate milestones for them. Start with the [agent-assisted setup guide and offline check](OPERATIONS.md#agent-assisted-setup).
 
 ## Install in another repository
 
@@ -148,7 +148,7 @@ Read the proposal and reply with a new top-level comment on the draft PR. The ow
 | “Let's do the first three milestones.” | Approves milestones 1–3, subject to the same gate. |
 | “Actually, let's pause here.” | Pauses work. A running paid attempt may already have consumed a slot. |
 | “Yes, continue.” | Resumes eligible work within the existing approval. |
-| “1. Use PNG.” | Records an answer to question 1 if it is open. Other questions stay open. |
+| “1. Use CSV.” | Records an answer to question 1 if it is open. Other questions stay open. |
 | “I like it, but let's keep the resolution configurable.” | Requests a revision. A new proposal requires a fresh decision. |
 | “Stop.” | Cancels the task. |
 

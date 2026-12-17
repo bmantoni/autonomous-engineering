@@ -33,10 +33,17 @@ Codex starts at the project root. Its [instruction discovery](https://developers
 
 Eligible files are regular, nonempty UTF-8 blobs up to 2 MiB with simple relative paths up to 160 characters. Hidden paths are excluded except under `.github/` and `.engineering/`. Links, submodules, NUL-containing files and likely credentials are omitted. Unsafe or unsupported AGENTS files stop preparation so guardrails are not silently dropped. Preparation failures retain the reservation. Credential checks are heuristic and can miss secrets or hide benign code. Use only projects and issues cleared for model access.
 
+### Discovering project operations
+
+Initial and revised plans receive an `operations` object from the pinned project revision. An absent catalog gives an empty object. The controller checks [.engineering/operations.json](OPERATIONS.md) before reserving the planning or replanning slot. A malformed declaration blocks that step. A steering call already used to interpret feedback remains charged. Keep the combined request within the planning size limits.
+
+The planner uses each purpose, input schema, resource ceilings and independent checks to decide whether an operation fits the task. It should explain the proposed inputs, evidence and response to failure. Missing capabilities or conflicting limits call for an owner question. A separate milestone cites the catalog and names the operation. The controller checks its gate against the same pinned declaration. The owner still reviews whether the operation makes sense. Only a [separate manual dispatch](OPERATIONS.md#preview-and-authorize) can authorize external work. The plan supplies no executable inputs or credentials.
+
 ### Reviewing a milestone
 
 | Field | Publisher check |
 | --- | --- |
+| operation | Empty for ordinary work. A named project operation requires the catalog citation, empty file scope and exactly its declared approval gate as the sole capability. |
 | scope | Up to six proposed relative paths, required for edits. Workflow paths require deployment or clarification review. |
 | evidence | One to four distinct eligible paths from the pinned tree when evidence is available. |
 | questions | One to three owner questions for a clarification milestone. Empty for other categories. |
@@ -48,4 +55,4 @@ The owner reviews the exact proposal commit. Validation replays signed task hist
 
 ## Comparison protocol
 
-Use the preserved visualizer request with equivalent acceptance criteria on a fresh issue. Keep the baseline branch and conversation out of the prompt. Freeze the generated proposal before comparing it to the six-milestone baseline. Assess coverage, ordering, independently measurable checks, risk and approval boundaries, and likely handoff costs. Do not infer execution speed or cost from a proposal. A plan alone cannot verify a GPU render.
+Use the original project request with equivalent acceptance criteria on a fresh issue. Keep the baseline branch and conversation out of the prompt. Freeze the generated proposal before comparing it to the six-milestone baseline. Assess coverage, ordering, independently measurable checks, risk and approval boundaries, and likely handoff costs. Do not infer execution speed or cost from a proposal. A plan alone cannot verify a remote operation.
