@@ -88,6 +88,7 @@ def read_blob(api, entry):
     require(len(data) == entry["size"] and hashlib.sha1(header + data).hexdigest() == sha,
             "Planning blob mismatch")
     require(usable(data), "Unavailable evidence")
+    return data
 
 
 def evidence(api, base):

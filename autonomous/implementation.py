@@ -31,7 +31,7 @@ class Review:
     milestone: int = 1
 
 
-def targets(api, head, paths):
+def targets(api, head, paths, *, originals=None):
     tree = api(f"/git/trees/{head}?recursive=1")
     require(tree["truncated"] is False, "Incomplete task tree")
     entries = {item["path"].casefold(): item for item in tree["tree"]}
@@ -49,7 +49,9 @@ def targets(api, head, paths):
         if entry is not None:
             require(entry["path"] == path and entry["type"] == "blob" and entry["mode"] == "100644"
                     and 0 < entry["size"] <= FILE_LIMIT, "Unsupported edit target")
-            read_blob(api, entry)
+            data = read_blob(api, entry)
+            if originals is not None:
+                originals[path] = data
         result[path] = entry["sha"] if entry else None
     names = [name.casefold() for name in paths]
     require(len(set(names)) == len(names) and not any(a.startswith(b + "/") for a in names for b in names),
@@ -57,7 +59,7 @@ def targets(api, head, paths):
     return result
 
 
-def claim(api, env, head, proposal, pr, issue, check, clock=time.time):
+def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, preflight=None):
     """Authenticate the signed review and derive all edit authority from milestone one."""
     repo, issue = identity(env["GITHUB_REPOSITORY"], issue)
     require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and check in ("none", "python-unittest"),
@@ -73,6 +75,8 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time):
                    targets=targets(api, head, item["scope"]))
     require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
             "Unsafe or oversized request")
+    if preflight:
+        preflight(request)
     receipt = reserve(api, env, state, head, 1, clock())
     live(api, state, head)
     require(clock() + 480 <= receipt["reservation"]["expires"], "Insufficient time for worker")
@@ -143,8 +147,7 @@ def isolated(project):
         return dict(status="timeout", exit_code=None)
 
 
-def handoff(project, request, raw, check_runner=isolated):
-    """Use a fresh prepared workspace. Results remain untrusted even if checks pass."""
+def candidate(project, request, raw):
     require(len(raw.encode()) <= ANSWER_LIMIT and not raw.startswith("\ufeff"), "Invalid response size")
     response = _json(raw)
     fields(response, "summary", "edits", "blockers")
@@ -154,6 +157,13 @@ def handoff(project, request, raw, check_runner=isolated):
             and not SECRET.search(json.dumps(response)), "Unsafe handoff")
     updated, diff = changes(project, request, response["edits"])
     require(updated or blockers, "Missing changes or blocker")
+    return response, updated, diff
+
+
+def handoff(project, request, raw, check_runner=isolated):
+    """Use a fresh prepared workspace. Results remain untrusted even if checks pass."""
+    response, updated, diff = candidate(project, request, raw)
+    blockers = response["blockers"]
     checks = []
     if updated and request["check"] == "python-unittest":
         for path, content in updated.items():
