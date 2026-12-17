@@ -86,6 +86,8 @@ class Reusable(unittest.TestCase):
         for gate in (caller["if"], self.job["if"]):
             self.assertIn("github.event.label.name == 'autonomous'", gate)
             self.assertIn("github.actor == github.repository_owner", gate)
+        self.assertIn("github.event.issue.user.login == github.repository_owner", self.job["if"])
+        self.assertIn("github.event.sender.login == github.repository_owner", self.job["if"])
         self.assertRegex(caller["uses"], r"/reusable-intake.yml@[a-f0-9]{40}$")
         self.assertNotIn("secrets", caller)
         self.assertEqual(caller["permissions"], self.job["permissions"])

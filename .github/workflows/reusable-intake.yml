@@ -23,6 +23,7 @@ jobs:
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'issues' && github.ref == 'refs/heads/main' &&
         github.event.action == 'labeled' && github.event.label.name == 'autonomous' &&
+        github.event.issue.user.login == github.repository_owner && github.event.sender.login == github.repository_owner &&
         inputs.issue == format('{0}', github.event.issue.number)) ||
        (github.event_name == 'push' && !github.event.deleted &&
         github.ref == format('refs/heads/intake-smoke/{0}', inputs.issue)))
@@ -51,7 +52,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 239b16c21c742dbfdd2c7dfad327430dc74d17ab
+          ref: c3434364ac5ca67a813f131a1c3bcf2adb0498c3
           path: controller
           persist-credentials: false
       - id: start

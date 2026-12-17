@@ -37,7 +37,14 @@ class Workflow(unittest.TestCase):
         self.assertEqual(record["steps"][0], checkout)
         self.assertEqual(notify["steps"][0], checkout)
         self.assertEqual(notify["permissions"]["contents"], "read")
-        self.assertEqual(set(record["outputs"]), {"revision"})
+        self.assertEqual(set(record["outputs"]), {"revision", "issue", "pr", "proposal", "anchor", "slots"})
+        self.assertTrue(all("steps.resolve.outputs." in v for v in record["outputs"].values()))
+        self.assertIn("github.event.comment.user.login == github.repository_owner", job["if"])
+        import json
+        schema = json.loads(model["steps"][-1]["with"]["output-schema"])
+        self.assertEqual(set(schema["required"]), {"intent", "answers", "through"})
+        self.assertEqual(set(schema["properties"]["intent"]["enum"]),
+                         {"answer", "revise", "clarify", "pause", "approve", "resume"})
         replan, propose = workflow["jobs"]["replan"], workflow["jobs"]["propose"]
         self.assertEqual(replan["permissions"], {"contents": "read"})
         self.assertEqual(replan["steps"][-1]["with"]["permission-profile"], ":read-only")
@@ -48,11 +55,15 @@ class Workflow(unittest.TestCase):
         self.assertEqual(worker["uses"], "./.github/workflows/reusable-implementation.yml")
         self.assertEqual(worker["strategy"]["max-parallel"], 1)
         self.assertTrue(worker["strategy"]["fail-fast"])
-        self.assertEqual(worker["strategy"]["matrix"]["slot"], "${{ fromJSON(needs.review.outputs.slots) }}")
+        self.assertEqual(worker["strategy"]["matrix"]["slot"], "${{ fromJSON(needs.record.outputs.slots || needs.review.outputs.slots || '[]') }}")
         self.assertTrue(worker["with"]["publish"])
         self.assertIn("vars.AUTONOMY_BUDGET", worker["if"])
         self.assertNotIn("startsWith", job["if"])
-        self.assertEqual(worker["needs"], "review")
+        self.assertEqual(worker["needs"], ["review", "record"])
+        self.assertIn("needs.record.result == 'success'", worker["if"])
+        self.assertIn("needs.record.result == 'skipped'", worker["if"])
+        self.assertNotIn("needs.interpret", str(worker))
+        self.assertIn("needs.record.outputs.anchor", worker["with"]["head"])
         self.assertIn("needs.review.outputs.anchor", worker["with"]["head"])
 
 
