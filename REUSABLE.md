@@ -1,16 +1,41 @@
-# Adopt engineering intake
+# Adopt Autonomous Engineering
 
-Copy [examples/engineering.yml](examples/engineering.yml) to `.github/workflows/engineering.yml` in a personally owned GitHub.com repository with main as its default branch. Review the pinned workflow before merging the caller. No package install or external credentials are needed.
+Start with a personally owned GitHub.com repository whose default branch is `main`. Install both [Engineering intake](examples/engineering.yml) and [Review engineering plans](examples/plan-review.yml) from a trusted AE checkout. They support intake, optional planning and a recorded review decision. Neither caller starts implementation workers or deploys infrastructure.
 
-1. Allow the pinned checkout action and reusable workflow in the caller's Actions policy. For automatic draft creation the caller must allow GitHub Actions to create pull requests. GitHub groups this setting with PR approval. The workflow never approves or merges.
-2. Use an open, unlocked issue with [an unchecked acceptance checklist](INTAKE.md). Once the caller is on main, the owner creates the `autonomous` label if needed and applies it to an existing issue. The workflow checks the event number and fetches the issue to confirm the label is still present. For manual recovery select **Engineering intake** and enter the decimal issue number. Manual dispatch does not require the label. Both the original and triggering actor must be the owner. Organization ownership is unsupported.
-3. Inspect the run summary and `task/issue-N`. Expect a draft targeting main, revision 2 with its PR number, and one progress comment. The reusable job returns `pr` and `tracker`. Repeating the dispatch reconciles the same issue without creating another task. Keep the issue body unchanged during recovery.
+## Install on a review branch
+
+Use Python 3.11+ and Git. Review the AE checkout and its two examples before running code. Keep a full local history so the installer can verify earlier versions. Run these commands from the AE root, replacing `../project` with your local project checkout. Use a clean topic branch in that repository.
+
+```sh
+git -C ../project switch -c adopt-ae
+git rev-parse HEAD
+python -B -m autonomous.adopt check ../project
+python -B -m autonomous.adopt install ../project
+python -B -m autonomous.adopt check ../project
+git -C ../project add -- .engineering/ae.json .github/workflows/engineering.yml .github/workflows/plan-review.yml
+git -C ../project diff --cached
+```
+
+The first check normally exits 1. Review the diff, commit on the topic branch and open a PR in the adopting repository. The tool writes working-tree files only. It does not stage, commit, push, call GitHub, configure secrets or reserve paid work.
+
+- **check** exits 0 for matching callers, 1 when a clean install or upgrade is available, and 2 for a conflict or error. It never writes. It compares local commits and cannot discover new remote releases.
+- **install** adds missing callers and records existing matching examples without rewriting them. On a project with older copies, first use `install --revision FULL_SHA ../project` at their original AE revision. Review unexpected local differences manually. There is no force option.
+- **upgrade** checks both installed files against the recorded AE revision before replacing either. An unchanged pair leaves the installation record alone. To roll back, revert the adoption PR or use `upgrade ../project --revision PREVIOUS_FULL_SHA` on a new branch. Use the 40-character lowercase commit ID from the prior record.
+
+The project keeps its version selection in `.engineering/ae.json`. Schema 1 records the upstream source, AE revision and SHA-256 of each managed workflow with LF line endings. Commit this generated record alongside the pair. Keep project policy, secrets, allowances and custom jobs separate. Each example pins reusable components individually. Those component SHAs can differ from the installation revision.
+
+Use `--revision` with any command to select the examples from a specific reviewed AE commit. Otherwise the source is local AE HEAD, regardless of uncommitted edits to the examples. The tool trusts the selected AE history. It checks pins and detects changes since adoption but cannot establish the authenticity of a commit. Use a trusted local checkout without concurrent writers. After an interruption inspect all three paths and restore the last reviewed set if necessary.
+
+## Configure GitHub
+
+1. Allow the pinned reusable workflows and their actions in the adopter's Actions policy. Enable GitHub Actions to create pull requests. No model key or budget is needed for intake.
+2. For a free acceptance check, leave planning approval unchecked and manually dispatch **Engineering intake** twice against the same open issue with [unchecked acceptance criteria](INTAKE.md). Expect one task branch, draft PR and progress comment. Do not change the issue between attempts.
+3. The owner can also apply the `autonomous` label. With a configured repository `AUTONOMY_BUDGET`, this can spend a planning slot. Review [planning](PLANNING.md) and [budget settings](BUDGET.md) before enabling it. Use the protected main-only `engineering-planner` environment and the documented named secret. Keep credentials out of the configuration file.
+4. For an authorized proposal follow [plan review](README.md#record-a-plan-decision). Both review commands pause. The existing project-specific [worker trials](EXECUTION.md) need their own configuration and authorization.
 
 ## Trust and permissions
 
-The caller grants `issues: read` for issue metadata, `contents: write` for Git objects and task refs, and `pull-requests: write` for the draft and conversation. Other permissions are disabled. The controller receives the caller's automatic token. Do not inherit secrets or supply API keys. A pinned checkout reads the caller SHA into a separate directory. Python runs in isolated mode from a second checkout of the public controller at `239b16c`. No caller scripts or issue text are executed. The workflow stops at intake. It does not plan, invoke a model, deploy or merge.
-
-The example exposes owner label events and manual dispatch. A separate smoke caller can opt into owner pushes on `intake-smoke/N` with the matching decimal input. This allows testing before installing a default-branch workflow. Never pass an arbitrary event payload as code. The workflow serializes operations per issue.
+The intake and planning jobs can read issues, write contents and update PRs. Review can read issues and PRs and write the checkpoint. Inspect the individual job permissions, reusable workflow pins, embedded controller checkouts and named secret handoff in each upgrade. Never inherit all secrets. Keep local policies outside the managed pair. Check the GitHub allowlist before switching pins.
 
 ## Recovery and upgrades
 
@@ -24,7 +49,7 @@ Tracks #N. [Progress and evidence](https://github.com/OWNER/REPO/blob/task/issue
 
 Dispatch again. Changed requirements, a conflicting PR or divergent history require review. Never reset the branch. For a missing comment, repeat intake while the PR remains a draft. The workflow checks up to 1,000 comments before refusing an ambiguous retry.
 
-Pin the workflow using the full commit SHA. For an upgrade, review the workflow diff, checkout pins, embedded controller revision and permission changes. Change the caller pin in a PR and repeat a disposable intake twice. Revert the caller pin to roll back future calls. Keep existing task history intact.
+For an upgrade, fetch and review the new AE revision in the framework checkout. On a fresh project branch, run check, upgrade and check again using the same target revision. Inspect both callers and the record in one PR. Repeat the free intake check after merge. Keep existing task history and the budget ledger intact.
 
 ## Integration evidence
 

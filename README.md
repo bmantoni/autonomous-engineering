@@ -28,6 +28,17 @@ flowchart TD
     G -->|Blocked or budget exhausted| N[Pause for owner review]
 ```
 
+## Install in another repository
+
+From a reviewed AE checkout, run the following against a topic branch in your project. See [installation, upgrade and rollback](REUSABLE.md) for permissions and compatibility.
+
+```sh
+python -B -m autonomous.adopt install ../project
+python -B -m autonomous.adopt check ../project
+```
+
+Review the two workflows and `.engineering/ae.json` together in the project's PR. To adopt a later reviewed version, run `python -B -m autonomous.adopt upgrade ../project` from that AE checkout. Local edits to managed files block upgrades.
+
 ## Try a task locally
 
 From the root of a trusted checkout, run this example with Python 3.11 or newer. It uses the standard library, makes no network requests and removes its scratch files when it exits.
@@ -94,7 +105,7 @@ For automatic proposals across issues, the owner can opt into a [shared autonomy
 
 ## Record a plan decision
 
-After adopting the hosted planner, install the [review caller](examples/plan-review.yml) as
+The standard installer includes the [review caller](examples/plan-review.yml) as
 `.github/workflows/plan-review.yml` on the caller's default branch `main`. Allow the pinned
 reusable workflow and checkout action. The controller repository must be readable with
 the caller token. This version supports personal repositories owned by the reviewer.
