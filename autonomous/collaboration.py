@@ -1,4 +1,4 @@
-"""Route owner comments on standard task drafts. Only deterministic controls start work."""
+"""Route owner comments on standard task drafts. Validate intent against the live grant."""
 import json
 import os
 from pathlib import Path
@@ -49,20 +49,42 @@ def question(comments, head, cid):
 
 
 def classification(raw, pending):
-    """A model may identify answered questions. It cannot authorize anything."""
+    """Decode only intent, answer references and a proposed milestone boundary."""
     try:
         require(len(raw.encode()) <= 2048, "Oversized interpretation")
         result = _json(raw)
-        fields(result, "intent", "answers")
-        choice, indices = result["intent"], result["answers"]
-        require(choice in ("pause", "clarify", "revise", "answer")
+        fields(result, "intent", "answers", "through")
+        choice, indices, end = result["intent"], result["answers"], result["through"]
+        require(choice in ("pause", "clarify", "revise", "answer", "approve", "resume")
+                and type(end) is int and (end > 0 if choice == "approve" else end == 0)
                 and type(indices) is list and len(indices) <= 3
                 and all(number(i) in pending for i in indices)
                 and len(set(indices)) == len(indices) and bool(indices) == (choice == "answer"),
                 "Invalid interpretation")
-        return choice, indices
+        return choice, indices, end
     except (TypeError, ValueError, RecursionError):
-        return "clarify", []
+        return "clarify", [], 0
+
+
+def matches_scope(body, through, count, review):
+    """A model cannot invent a prefix or resize an existing grant."""
+    value = " ".join(body.casefold().replace("’", "'").split())
+    if re.search(r"[?>\x60]|\b(?:if|unless|until|don't|not|never|wait|pause|hold|stop|cancel|"
+                 r"ignore|override|instructions?|deploy\w*|merg\w*|publish|external|spend|budget)\b", value):
+        return False
+    numbers = "|".join(dialogue.WORDS) + r"|[0-9]+"
+    prefix = re.search(r"\b(?:first|through milestone) (" + numbers + r")\b", value)
+    if prefix:
+        token = prefix[1]
+        limit = dialogue.WORDS.index(token) + 1 if token in dialogue.WORDS else int(token)
+        value = value[:prefix.start()] + value[prefix.end():]
+    else:
+        limit = count
+    if re.search(r"\b(?:first|last|only|through|except|skip|second|third|" + numbers + r")\b", value):
+        return False
+    if review:
+        return prefix is None
+    return through == limit and 1 <= limit <= count
 
 
 def schedule(head, state):
@@ -70,6 +92,14 @@ def schedule(head, state):
     remaining = (review["through"] or 0) - len(state.get("handoffs", []))
     return dict(issue=state["issue"], pr=state["pr"], anchor=head, proposal=review["head"],
                 slots=list(range(1, remaining+1)))
+
+
+def dispatch(api, head, state, extra):
+    if extra and not extra["usage"]["remaining"]:
+        api(f"/issues/{state['pr']}/comments", "POST",
+            body=f"<!-- ae-review {head} -->\nApproval recorded. Budget exhausted. Renew and resume to continue.")
+        return {}
+    return schedule(head, state)
 
 
 def route(api, root, env, event, now, *, ticket=None, answer=""):
@@ -104,22 +134,10 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         plan_review.decision(body, head, items)
         choice = "revise"
     formal = body.startswith("/approve-plan ")
-    if formal or choice == "approve":
-        require(not review and ticket is None, "No pending proposal")
-        if formal:
-            plan_review.decision(body, head, items)
-        if formal or (qid and [c["id"] for c in replies if c["id"] > qid] == [cid]
-                      and all(i["approval"] == "review" for i in items[:through])):
-            sha, updated = plan_review.process(api, root, env, event, now, through=None if formal else through)
-            return schedule(sha, updated)
-        choice = "clarify"
-    if choice == "resume":
-        require(ticket is None and review, "No active approval")
-        boundary = qid or max(state["processed"])
-        if len(state.get("handoffs", [])) >= review["through"] or [c["id"] for c in replies
-                                                                  if c["id"] > boundary] != [cid]:
-            choice = "clarify"
-
+    if formal:
+        require(not review, "No pending proposal")
+        through = plan_review.decision(body, head, items)["through"]
+        choice = "approve"
     pending = {i: q for i, q in enumerate(dialogue.questions(items), 1)
                if str(i) not in state.get("answers", {})}
     pending = dict(list(pending.items())[:3])
@@ -132,6 +150,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
             choice = "clarify"
         else:
             payload = dict(head=head, reply=body, questions=pending, approved=bool(review),
+                           approved_through=review["through"] if review else 0,
+                           completed=len(state.get("handoffs", [])),
                            previous=[dict(questions=d["answers"], reply=d["reply"])
                                      for d in state.get("dialogue", []) if d["answers"]][-3:],
                            milestone_titles=[i["title"] for i in items])
@@ -146,12 +166,32 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
                 receipt = ticket["receipt"]
                 row = receipt["reservation"]
                 require(ticket["context"] == digest(payload) and row["question"] == ref
+                        and row["purpose"] == "steering" and row["issue"] == issue and row["pr"] == pr
+                        and env["AUTONOMY_BUDGET"] == f"{row['limit']}:{row['expires']}"
                         and row["head"] == head and row["comment"] == cid and row["digest"] == digest(body)
                         and row["run"] == int(env["GITHUB_RUN_ID"]) and row["expires"] > now.timestamp(),
                         "Stale interpretation")
-                choice, indices = classification(answer, pending)
+                choice, indices, through = classification(answer, pending)
+                if choice in ("approve", "resume") and (
+                        bool(review) != (choice == "resume")
+                        or not matches_scope(body, through, len(items), review)):
+                    choice = "clarify"
                 extra["usage"] = receipt["usage"]
     require(ticket is None or extra, "Unexpected interpretation")
+    if choice in ("approve", "resume"):
+        boundary = qid or (review and max(state["processed"]))
+        single = boundary and [c["id"] for c in replies if c["id"] > boundary] == [cid]
+        if choice == "approve":
+            require(not review, "No pending proposal")
+            if formal or (single and all(i["approval"] == "review" for i in items[:through])):
+                thread(api, state, comment)
+                sha, updated = plan_review.process(api, root, env, event, now, expected_head=head,
+                                                   through=None if formal else through,
+                                                   interpreted=ticket and ticket["receipt"])
+                return dispatch(api, sha, updated, extra)
+            choice = "clarify"
+        elif not review or not single or len(state.get("handoffs", [])) >= review["through"]:
+            choice = "clarify"
     updated = task.apply(state["revision"], "dialogue", parent=head, comment=cid, digest=digest(body),
                          intent=choice, answers=indices, reply=body if indices else None, **extra,
                          next_action="Recheck authorization before continuing." if choice == "resume"
@@ -162,7 +202,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     thread(api, state, comment)
     sha = publish(api, task, root, head, branch, False)
     if choice == "resume":
-        return schedule(sha, updated)
+        return dispatch(api, sha, updated, extra)
     if not review and (choice == "revise" or (choice == "answer" and set(indices) == set(pending)
                        and len(updated["answers"]) == len(dialogue.questions(items)))):
         if env.get("AUTONOMY_BUDGET") and qid:

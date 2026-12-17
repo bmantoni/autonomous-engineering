@@ -51,6 +51,9 @@ def criteria(body):
 def authorize(repo, actor, event, issue_id, issue):
     owner = repo.split("/")[0]
     require(actor == owner and event in ("workflow_dispatch", "issues"), "Unauthorized")
+    author = issue.get("user") or {}
+    require(author.get("type") == "User" and author.get("login", "").lower() == owner,
+            "Only owner-authored issues are eligible")
     require(issue["number"] == issue_id and "pull_request" not in issue
             and issue["html_url"].lower() == f"https://github.com/{repo}/issues/{issue_id}"
             and issue["state"] == "open" and not issue.get("locked"), "Ineligible issue")

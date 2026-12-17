@@ -98,8 +98,9 @@ def unchanged(s, live, comment):
             "Stale issue or reply")
 
 
-def process(api, root, env, event, now, *, through=None):
+def process(api, root, env, event, now, *, through=None, interpreted=None, expected_head=None):
     repo, issue, pr, head, branch, live, comment = envelope(api, env, event, now)
+    require(expected_head is None or head == expected_head, "Proposal changed")
     cid = comment["id"]
     if comment["body"] == f"/resume-plan {head}":
         from .handoffs import _load
@@ -116,7 +117,13 @@ def process(api, root, env, event, now, *, through=None):
     if through is not None:
         from .dialogue import control
         from .scoped_worker import digest
-        require(control(body, len(items), False) == ("approve", through), "Ambiguous approval")
+        if interpreted is None:
+            require(control(body, len(items), False) == ("approve", through), "Ambiguous approval")
+        else:
+            row = interpreted["reservation"]
+            require(row["head"] == head and row["comment"] == cid and row["digest"] == digest(body)
+                    and row["purpose"] == "steering", "Wrong interpretation receipt")
+            extra["usage"] = interpreted["usage"]
         extra["approval_digest"] = digest(body)
         body = f"/approve-plan {head} through {through}"
     review = decision(body, head, items)

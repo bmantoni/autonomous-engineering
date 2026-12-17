@@ -9,7 +9,7 @@ WORDS = "one two three four five six seven eight nine ten eleven twelve thirteen
 
 
 def control(body, count, approved):
-    """Only whole, unqualified owner statements can grant or resume authority."""
+    """Recognize common unqualified controls without a model call."""
     value = " ".join(body.lower().replace("’", "'").split()).rstrip(".!")
     value = re.sub(r"^(?:ok(?:ay)?|yes)[, ]+", "", value)
     value = re.sub(r"^please ", "", value)

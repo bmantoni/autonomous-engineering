@@ -10,7 +10,7 @@ class Remote:
     """In-memory Git and PR endpoints. Lose a response after a successful write."""
 
     def __init__(self):
-        self.issue = dict(number=11, title="Intake", state="open",
+        self.issue = dict(number=11, user=dict(login="Org", type="User"), title="Intake", state="open",
                           labels=[{"name": "autonomous"}],
                           html_url="https://github.com/org/project/issues/11",
                           body="A request\r\n## Acceptance criteria\r\n- [ ] First\r\n"
@@ -100,6 +100,14 @@ class IntakeTests(unittest.TestCase):
                 self.assertEqual(self.run_task()[0], 18)
                 for write in ("/git/refs", "/pulls", "/git/refs/heads/task/issue-11"):
                     self.assertEqual(self.api.writes.count(write), 1)
+
+    def test_public_issue_cannot_be_adopted_even_by_owner(self):
+        for user in (None, dict(login="visitor", type="User"), dict(login="org", type="Bot")):
+            self.api.issue["user"] = user
+            for event in ("issues", "workflow_dispatch"):
+                with self.assertRaisesRegex(ValueError, "owner-authored"):
+                    intake(self.api, "org/project", "org", event, 11)
+        self.assertFalse(self.api.writes)
 
     def test_ineligible(self):
         for update in [dict(state="closed"), dict(locked=True), dict(pull_request={}),
