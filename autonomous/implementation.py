@@ -4,6 +4,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -61,6 +62,7 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time):
     repo, issue = identity(env["GITHUB_REPOSITORY"], issue)
     require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and check in ("none", "python-unittest"),
             "Expected manual dispatch with a known check")
+    require(re.fullmatch("[a-f0-9]{40}", proposal), "Invalid proposal revision")
     policy = Review(repo, issue, proposal)
     state, items = reviewed_plan(api, policy, head, number(pr))
     item = items[0]
@@ -118,3 +120,84 @@ def changes(project, request, edits):
     diff = "".join(difference(p, originals[p], updated[p]) for p in sorted(updated))
     require(len(diff.encode()) <= DIFF_LIMIT, "Oversized diff")
     return updated, diff
+
+
+def isolated(project):
+    """Run a fixed test entry point with no host credentials or writable mount."""
+    harness = ("import sys, unittest\nsys.path.insert(0, '.')\n"
+               "suite = unittest.defaultTestLoader.discover('tests')\n"
+               "result = unittest.TextTestRunner().run(suite)\n"
+               "sys.exit(0 if result.wasSuccessful() and result.testsRun > len(result.skipped) else 1)")
+    name = "ae-check-" + uuid.uuid4().hex
+    cmd = ["docker", "run", "--name", name, "--pull=never", "--rm", "--network=none",
+           "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+           "--user=65534:65534", "--memory=256m", "--cpus=1", "--pids-limit=32",
+           "--log-driver=none", "--mount", f"type=bind,src={project.resolve()},dst=/work,readonly",
+           "--workdir=/work", IMAGE, "python", "-I", "-B", "-c", harness]
+    try:
+        result = subprocess.run(cmd, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return dict(status="passed" if result.returncode == 0 else "failed", exit_code=result.returncode)
+    except subprocess.TimeoutExpired:
+        subprocess.run(["docker", "rm", "-f", name], timeout=10, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL)
+        return dict(status="timeout", exit_code=None)
+
+
+def handoff(project, request, raw, check_runner=isolated):
+    """Use a fresh prepared workspace. Results remain untrusted even if checks pass."""
+    require(len(raw.encode()) <= ANSWER_LIMIT and not raw.startswith("\ufeff"), "Invalid response size")
+    response = _json(raw)
+    fields(response, "summary", "edits", "blockers")
+    blockers = response["blockers"]
+    require(type(blockers) is list and len(blockers) <= 4 and
+            all(text(s).isprintable() and len(s) <= 400 for s in [response["summary"], *blockers])
+            and not SECRET.search(json.dumps(response)), "Unsafe handoff")
+    updated, diff = changes(project, request, response["edits"])
+    require(updated or blockers, "Missing changes or blocker")
+    checks = []
+    if updated and request["check"] == "python-unittest":
+        for path, content in updated.items():
+            target = project / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content.encode())
+        try:
+            result = check_runner(project)
+        except (OSError, subprocess.SubprocessError):
+            result = dict(status="unavailable", exit_code=None)
+        checks.append(dict(name=request["check"], **result))
+        if result["status"] != "passed":
+            blockers = blockers + ["Worker check " + result["status"]]
+    return dict(status="UNVERIFIED", request_sha256=digest(request), scope=request["scope"],
+                ledger=request["ledger"], summary=response["summary"], blockers=blockers,
+                checks=checks, diff=diff, paths=sorted(updated))
+
+
+def output(key, data):
+    value = json.dumps(data, separators=(",", ":"), allow_nan=False)
+    require(len(value) <= 120000, "Output exceeds worker transport limit")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+        print(f"{key}={value}", file=stream)
+
+
+def main(mode, env):
+    if mode == "image":
+        subprocess.run(["docker", "pull", IMAGE], timeout=90, check=True)
+        return
+    if mode == "claim":
+        repo = env["GITHUB_REPOSITORY"]
+        request = claim(GitHub(repo, env["GH_TOKEN"]), env, env["HEAD_SHA"], env["PROPOSAL"],
+                        int(env["PR"]), int(env["ISSUE"]), env["CHECK"])
+        output("request", request)
+        return
+    require(mode in ("workspace", "handoff"), "Unknown operation")
+    request = _json(env["REQUEST"])
+    project = Path("../project")
+    prepare(Path("../source"), request["scope"]["head"], project)
+    if mode == "workspace":
+        require(time.time() + 480 <= request["scope"]["expires"], "Worker window expired")
+    else:
+        output("handoff", handoff(project, request, env["ANSWER"]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], os.environ)
