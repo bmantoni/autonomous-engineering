@@ -28,6 +28,22 @@ flowchart TD
     G -->|Blocked or budget exhausted| N[Pause for owner review]
 ```
 
+## Who does what
+
+The table describes the target lifecycle above. The standard workflows currently pause after plan review. Project guidance in `AGENTS.md` helps both agents make decisions. A mandatory restriction needs an independent check in the controller or the execution environment.
+
+| Responsibility | Codex Planning Agent | Codex Implementation Agent | AE Controller | Guardrails |
+| --- | --- | --- | --- | --- |
+| Investigate the issue | Trace requirements through code, tests and docs | Recheck assumptions against current files | Pin the issue and repository revision | Read-only planning, filtered inputs |
+| Apply project guidance | Identify applicable root and nested rules | Follow conventions for affected files | Enforce configured policy | Instructions cannot grant permissions |
+| Define milestones | Propose dependencies, scope, risks and checks | Flag missing prerequisites | Validate coverage, citations and ordering | Owner reviews the exact plan revision |
+| Start work | Identify required capabilities | Take one approved milestone | Verify approval and reserve budget | Stop on stale state or an uncertain attempt |
+| Change code | Identify likely files | Propose source and test changes | Check paths and change limits | Isolated workspace without publishing credentials |
+| Verify behavior | Specify measurable outcomes | Run bounded checks and report failures | Independently verify the candidate | Agent reports alone cannot establish success |
+| Handle uncertainty | Raise design questions | Report blockers and partial work | Pause and authenticate owner replies | No implicit expansion of scope or budget |
+| Hand off progress | Explain dependencies | Return a diff and check results | Record verified progress for the next worker | Reject stale or conflicting checkpoints |
+| Deploy or merge | Flag external operations | Describe any required follow-up | Gate publication and external actions | Explicit owner authorization |
+
 ## Install in another repository
 
 From a reviewed AE checkout, run the following against a topic branch in your project. See [installation, upgrade and rollback](REUSABLE.md) for permissions and compatibility.
@@ -99,7 +115,9 @@ A new issue needs its own reviewed plan, permitted files, independent checks and
 
 ## Request a milestone plan
 
-The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. The controller checks coverage and pauses for owner review. A label alone carries no spending authority.
+The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. Codex explores a read-only checkout of the intake revision and consults project `AGENTS.md` guidance, including rules scoped to proposed changes. Each milestone lists proposed paths, evidence, checks, owner questions and capabilities. The publisher validates the proposal and pauses for owner review. A label alone carries no spending authority.
+
+Before upgrading, review [what the planner receives](PLANNING.md#repository-aware-planning) and update the intake and review callers together. The agent chooses which eligible files to read and can send their contents to the model. Use only repositories cleared for that access.
 
 For automatic proposals across issues, the owner can opt into a [shared autonomy budget](BUDGET.md). Once configured, applying the label triggers planning through GitHub Actions. Every plan still stops for review.
 

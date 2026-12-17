@@ -17,11 +17,34 @@ Read the [migration and recovery instructions](BUDGET.md#migration) before switc
 
 ## What crosses the boundary
 
-The controller checks the issue, live label when applicable, linked draft and signed two-commit intake against the caller SHA. It sends the issue title, body and criteria, up to 120 visible root names and up to 12,000 README characters as untrusted JSON. The overall input limit is 48,000 ASCII characters. Review that material before approving. No task branch checkout, previous plan or PR thread is supplied to the model.
+The controller checks the issue, live label when applicable, linked draft and signed two-commit intake against the caller SHA. Upgrade both examples together using the [adoption guide](REUSABLE.md). Codex can read eligible files across the project and send their contents to the model. Confirm that the repository is suitable for that use before enabling paid planning. No task branch checkout, previous plan or PR thread is supplied to the model.
 
-Before calling Codex, a fast-forward reservation commit records the run. A separate read-only job without repository permissions receives the snapshot. The publisher accepts at most 16 ordered milestones with unique titles, one criterion each, distinct earlier dependencies, verification, risk and a review category. Every criterion must be covered. These checks enforce structure. The owner must evaluate feasibility, accuracy and safety.
+Before calling Codex, a fast-forward reservation commit records the run. A separate job with only contents read permission checks out the caller revision without persisting credentials. The publisher accepts at most 16 ordered milestones with unique titles, one criterion each, distinct earlier dependencies, verification, risk and a review category. Every criterion must be covered. These checks enforce structure. The owner must evaluate feasibility, accuracy and safety.
 
 Read `proposal.json` and `progress.md` on the task branch. Both are committed with the waiting checkpoint. Record feedback on the draft. No reply launches execution in this version. A rejected result blocks the task. An interrupted reservation, changed request, expired grant or moved branch may require manual investigation. Inspect the head and usage before taking any further action. Never rewind the branch to retry.
+
+## Repository-aware planning
+
+The controller passes the request, criteria, repository and exact intake SHA in at most 48,000 serialized ASCII characters. The [workspace builder](autonomous/planning_context.py) verifies the checkout HEAD and exports committed text files into a fresh project directory. The workflow discards both raw runner checkouts before starting Codex. The new Git root has no history or index. Codex uses filesystem search and bounded reads to follow references across code, documentation and tests. The job has eight minutes including preparation. One budget unit covers the invocation, which may involve several model requests.
+
+The [Codex Action](https://developers.openai.com/codex/github-action/) runs with `drop-sudo` and `:read-only`. The prompt limits work to inspection and planning. No project commands or tests are requested. The sandbox restricts writes and network use. A read-only shell can still read local files. Keep unrelated secrets off the runner.
+
+Codex starts at the project root. Its [instruction discovery](https://developers.openai.com/codex/guides/agents-md/) stops at the working directory, so the prompt explicitly asks it to inspect guidance down to each proposed path. A nonempty `AGENTS.override.md` takes precedence over `AGENTS.md` in the same directory. Deeper guidance applies within its subtree. For example, a project rule requiring compatibility tests should shape the verification plan. Conflicts should become owner questions. The model can miss rules. Enforce mandatory gates in the controller. No instruction file can grant permissions or budget.
+
+Eligible files are regular, nonempty UTF-8 blobs up to 2 MiB with simple relative paths up to 160 characters. Hidden paths are excluded except under `.github/` and `.engineering/`. Links, submodules, NUL-containing files and likely credentials are omitted. Unsafe or unsupported AGENTS files stop preparation so guardrails are not silently dropped. Preparation failures retain the reservation. Credential checks are heuristic and can miss secrets or hide benign code. Use only projects and issues cleared for model access.
+
+### Reviewing a milestone
+
+| Field | Publisher check |
+| --- | --- |
+| scope | Up to six proposed relative paths, required for edits. Workflow paths require deployment or clarification review. |
+| evidence | One to four distinct eligible paths from the pinned tree when evidence is available. |
+| questions | One to three owner questions for a clarification milestone. Empty for other categories. |
+| capabilities | One or more of inspect, edit, test, spend, deployment and destructive. External requests require a matching separate gate. |
+
+Without evidence, only inspection and clarification with empty scope are accepted. The publisher independently fetches the intake tree and verifies each cited blob by path, size, Git hash and content filters. An incomplete tree blocks validation. The owner must check whether the evidence supports the conclusions and project guidance was followed. The plan records scope and capabilities for discussion. Neither grants permission to change files, spend money or invoke an operation.
+
+The owner reviews the exact proposal commit. Validation replays signed task history back to the intake base, checks the live issue and PR, and compares the stored proposal with the checkpoint. A later main commit does not refresh an existing plan. Recheck freshness before implementation. Earlier six-field plans remain readable. Newly published plans require the expanded fields. A malformed response consumes its reserved attempt and blocks publication without a paid retry.
 
 ## Comparison protocol
 
