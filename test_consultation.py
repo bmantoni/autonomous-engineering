@@ -15,7 +15,8 @@ from test_execution_pool import NOW, END
 class Consultation(unittest.TestCase):
     def setUp(self):
         chain = self.chain = test_handoffs.Chain()
-        chain.initialize((item(1), item(2), dict(item(2), title="Owner gate", approval="clarify")))
+        gate = dict(item(2), title="Owner gate", approval="clarify", questions=["Ready?", "Do you agree?"])
+        chain.initialize((item(1), item(2), gate))
         chain.env["AUTONOMY_BUDGET"] = f"4:{END}"
         chain.drive()
         self.env = dict(chain.env, GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="800")

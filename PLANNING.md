@@ -17,7 +17,7 @@ Read the [migration and recovery instructions](BUDGET.md#migration) before switc
 
 ## What crosses the boundary
 
-The controller checks the issue, live label when applicable, linked draft and signed two-commit intake against the caller SHA. It sends the issue title, body and criteria, up to 120 visible root names and up to 12,000 README characters as untrusted JSON. The overall input limit is 48,000 ASCII characters. Review that material before approving. No task branch checkout, previous plan or PR thread is supplied to the model.
+The controller checks the issue, live label when applicable, linked draft and signed two-commit intake against the caller SHA. Upgrade both examples together using the [adoption guide](REUSABLE.md). The new planner sends source excerpts in addition to the issue. Confirm that the repository is suitable for that use before enabling paid planning. No task branch checkout, previous plan or PR thread is supplied to the model.
 
 Before calling Codex, a fast-forward reservation commit records the run. A separate read-only job without repository permissions receives the snapshot. The publisher accepts at most 16 ordered milestones with unique titles, one criterion each, distinct earlier dependencies, verification, risk and a review category. Every criterion must be covered. These checks enforce structure. The owner must evaluate feasibility, accuracy and safety.
 
@@ -25,7 +25,24 @@ Read `proposal.json` and `progress.md` on the task branch. Both are committed wi
 
 ## Repository-aware planning
 
-[Increment 2](https://github.com/bmantoni/autonomous-engineering/issues/67) uses the signed intake base as the only source of repository context. The trusted controller selects bounded excerpts before reserving a planning slot. The model receives data without repository access. The publisher checks citations, proposed scope, owner questions and requested capabilities. Review still stops before execution.
+The [selector](autonomous/planning_context.py) reads the recursive Git tree at the signed intake commit and requests up to 12 regular blobs by object ID. It validates the declared size and Git blob hash. It never interprets issue text as a fetch path. An incomplete tree or mismatched blob stops the claim before a budget reservation.
+
+Source and test names are matched against issue terms. The selector makes room for instructions, architecture, the README, source and tests. A frequently mentioned filename in root guidance can bring an entry point into consideration. Long files contribute a contiguous window near the strongest cluster of matching lines. Each excerpt has a path, blob ID and starting line. This heuristic can miss relevant code. Review the cited files and request revisions for gaps.
+
+Each candidate is limited to 128 KiB, each excerpt to 3,000 characters and the entire serialized input to 48,000 ASCII characters including the request and criteria. The selector skips links, hidden paths, known generated directories, unsupported extensions, binary data and likely credential files. Common credential signatures block the issue or exclude the entire affected file. Detection is heuristic. Only enable planning when the selected repository and issues can be shared with the model. No secrets belong in either.
+
+### Reviewing a milestone
+
+| Field | Publisher check |
+| --- | --- |
+| scope | Up to six proposed relative paths, required for edits. Workflow paths require deployment or clarification review. |
+| evidence | One to four distinct paths from the trusted snapshot when excerpts are available. |
+| questions | One to three owner questions for a clarification milestone. Empty for other categories. |
+| capabilities | One or more of inspect, edit, test, spend, deployment and destructive. External requests require a matching separate gate. |
+
+Without usable excerpts, only inspection and clarification with empty evidence and scope are accepted. The publisher receives the trusted source list directly from the claim job. It checks membership, not whether a cited excerpt actually proves the model's conclusion. The plan records scope and capabilities for discussion. Neither grants permission to change files, spend money or invoke an operation.
+
+The owner reviews the exact proposal commit. Validation replays signed task history back to the intake base, checks the live issue and PR, and compares the stored proposal with the checkpoint. A later main commit does not refresh an existing plan. Recheck freshness before implementation. Earlier six-field plans remain readable. Newly published plans require the expanded fields. A malformed response consumes its reserved attempt and blocks publication without a paid retry.
 
 ## Comparison protocol
 

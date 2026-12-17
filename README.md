@@ -99,7 +99,9 @@ A new issue needs its own reviewed plan, permitted files, independent checks and
 
 ## Request a milestone plan
 
-The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. The controller checks coverage and pauses for owner review. A label alone carries no spending authority.
+The [optional hosted planner](PLANNING.md) proposes ordered milestones for a fresh intake. The controller selects source, test, instruction and documentation excerpts from the exact intake revision. Each milestone lists proposed paths, evidence, checks, owner questions and capabilities. The publisher validates the proposal and pauses for owner review. A label alone carries no spending authority.
+
+Before upgrading, review [what the planner receives](PLANNING.md#repository-aware-planning) and update the intake and review callers together. Planning can now send selected source text to the model. Use only repositories cleared for that access.
 
 For automatic proposals across issues, the owner can opt into a [shared autonomy budget](BUDGET.md). Once configured, applying the label triggers planning through GitHub Actions. Every plan still stops for review.
 

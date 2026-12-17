@@ -159,3 +159,9 @@ Issue #60 exposed a writer bug in the live trial. The interpreter returned four 
 The visualizer already had the two upstream callers. Running the new installation check against its checkout proposed only .engineering/ae.json. The workflows on disk used Windows line endings, so the comparison normalizes CRLF before hashing. The installer leaves matching files alone.
 
 A disposable Git repository installed the examples at 64fda88, upgraded to fb7552e, matched both files on the visualizer's merged main branch, then rolled back to 64fda88. These are three local operations. No hosted workflows or paid planning jobs ran. Updating an adopter remains a reviewed PR. This tests the adoption boundary before we give the planner more repository context in #67.
+
+## Finding the right excerpts for planning
+
+An offline rehearsal of [visualizer issue #69](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/69) at visualizer commit 735e721 exposed a ranking problem. Repeating the word tests in path names favored the test suite over the implementation. The first selection missed the main renderer completely. Reserving slots by file kind and using the most frequently mentioned filename from root guidance brought chain_flux.py into the selection without adding a project-specific path to AE.
+
+The resulting snapshot covered seven criteria and 12 excerpts in 39,818 ASCII characters. It included the renderer, release registry, private render client, worker, timing code, tests and project guidance. This experiment tested selection and payload limits only. No label was applied, no planning call was made and the quality of an actual model-generated plan remains unmeasured.

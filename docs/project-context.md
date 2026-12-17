@@ -26,6 +26,12 @@ Both prior callers must match the recorded version before an upgrade. Unknown fi
 
 [The caller](../examples/engineering.yml) pins a reusable workflow that checks out the caller as data and runs a separately pinned controller. The token belongs to the caller. Repository identity, issue number and progress links follow that caller. Owner label events, manual dispatch and isolated smoke pushes share the same intake logic. See [permissions and recovery](../REUSABLE.md).
 
+## Repository-aware planning
+
+Increment 2 (#67) reads immutable Git blobs from the intake base before reserving a slot. The input includes bounded excerpts from relevant source, tests and documentation as untrusted data. The claim job sends only the evidence path list directly to the publisher. New model answers must declare scope, evidence, questions and capabilities. The controller verifies those fields independently, checks serialized size before the first planning event and renders the details into the milestone titles. Plan review reconstructs the same titles and checks the live issue, proposal head and signed ancestry. Legacy plans remain reviewable.
+
+The two example callers pin matching planning and review workflow revisions. Their controller checkouts also match. Upgrade the pair together after reviewing the [data boundary](../PLANNING.md#repository-aware-planning). Proposed scope is advisory. A future general worker needs its own trusted authorization and verification policy.
+
 ## Planning after intake
 
 The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives bounded repository context and has no repository permissions. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. Owner review is a hard stop. No general worker consumes the result yet.
