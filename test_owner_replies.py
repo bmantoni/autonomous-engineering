@@ -76,7 +76,7 @@ class OwnerReplies(unittest.TestCase):
             self.ask()
 
     def test_revise(self):
-        self.submit(self.event("Please revise the storyboard timing."))
+        self.submit(self.event("Please revise the batch schedule."))
         self.assertEqual(self.state()["status"], "BLOCKED")
         self.assertEqual(self.state()["decisions"][-1]["decision"], "revise")
         self.assertIsNone(self.chain.next(701))
@@ -150,7 +150,7 @@ class OwnerReplies(unittest.TestCase):
             self.submit(self.event("resume"), pending=dict(self.pending, question=old["question"]))
 
     def test_shared_authorization(self):
-        event = self.event("Let's revisit the timing first")
+        event = self.event("Let's revisit the schedule first")
         adapter = Mock(return_value='{"intent":"revise"}')
         for grant in ("", f"0:{self.now+900}", f"1:{self.now+1}", f"1:{self.now+31*86400}"):
             self.env["AUTONOMY_BUDGET"] = grant
@@ -208,9 +208,9 @@ class OwnerReplies(unittest.TestCase):
 
     def test_guidance_and_replanning_share_two_calls(self):
         revised = list(self.chain.fixture.plan)
-        revised[0] = dict(revised[0], title="Recheck the frame schedule")
+        revised[0] = dict(revised[0], title="Recheck the batch schedule")
         planner = Mock(return_value=json.dumps(dict(milestones=revised)))
-        event = self.event("I like the second option but keep the old frame rate")
+        event = self.event("I like the second option but keep the old batch size")
         self.submit(event, lambda _: '{"intent":"revise","guidance":"Preserve FPS"}', replan=planner)
         self.assertEqual(json.loads(planner.call_args.args[0])["guidance"], "Preserve FPS")
         self.assertEqual([r["purpose"] for r in self.chain.ledger.records()], ["steering", "replanning"])

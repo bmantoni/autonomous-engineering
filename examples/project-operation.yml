@@ -1,0 +1,197 @@
+name: Project operation
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Tracked owner issue on main
+        required: true
+        type: string
+      operation:
+        description: Reviewed operation name
+        required: true
+        type: string
+      parameters:
+        description: Public JSON inputs
+        required: true
+        type: string
+      expires:
+        description: UTC Unix expiry within 24 hours
+        required: true
+        type: string
+      approval:
+        description: Use preview first, then authorize with the exact SHA-256 shown in the log
+        required: true
+        default: preview
+        type: string
+permissions: {}
+jobs:
+  claim:
+    if: >-
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      issues: read
+    outputs:
+      work: ${{ steps.start.outputs.work }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: f6029ee229a31fb6f29cec9bb1aecb656c746bcf
+          path: controller
+      - id: start
+        working-directory: controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m autonomous.operations start
+  local_build:
+    needs: claim
+    if: github.run_attempt == 1 && needs.claim.outputs.work != '' && fromJSON(needs.claim.outputs.work).order.gate == 'local'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      issues: read
+    env:
+      WORK: ${{ needs.claim.outputs.work }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: f6029ee229a31fb6f29cec9bb1aecb656c746bcf
+          path: controller
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: project
+      - working-directory: controller
+        env:
+          OPERATION_MODE: local
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m autonomous.operations confirm
+      - working-directory: project
+        env:
+          AE_RESULT: ${{ runner.temp }}/result.bin
+          SECONDS_LIMIT: ${{ fromJSON(needs.claim.outputs.work).order.limits.seconds }}
+          DEADLINE: ${{ fromJSON(needs.claim.outputs.work).order.expires }}
+        run: |
+          test "$(date +%s)" -lt "$DEADLINE"
+          timeout --kill-after=5 "$SECONDS_LIMIT" python -I -B .engineering/execute.py
+          test -f "$AE_RESULT"
+          test ! -L "$AE_RESULT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: operation-${{ github.run_id }}
+          path: ${{ runner.temp }}/result.bin
+          if-no-files-found: error
+          retention-days: 7
+  execute:
+    needs: claim
+    if: >-
+      github.run_attempt == 1 && needs.claim.outputs.work != '' &&
+      (fromJSON(needs.claim.outputs.work).order.gate == 'deployment' ||
+       fromJSON(needs.claim.outputs.work).order.gate == 'spend')
+    runs-on: ubuntu-latest
+    environment: project-operation
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      issues: read
+    env:
+      WORK: ${{ needs.claim.outputs.work }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: f6029ee229a31fb6f29cec9bb1aecb656c746bcf
+          path: controller
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: project
+      - working-directory: controller
+        env:
+          OPERATION_MODE: provider
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m autonomous.operations confirm
+      - working-directory: project
+        env:
+          PROVIDER_TOKEN: ${{ secrets.PROVIDER_TOKEN }}
+          SECONDS_LIMIT: ${{ fromJSON(needs.claim.outputs.work).order.limits.seconds }}
+          DEADLINE: ${{ fromJSON(needs.claim.outputs.work).order.expires }}
+        run: |
+          test -n "$PROVIDER_TOKEN"
+          test "$(date +%s)" -lt "$DEADLINE"
+          timeout --kill-after=5 "$SECONDS_LIMIT" python -I -B .engineering/execute.py
+  verify:
+    needs: [claim, execute, local_build]
+    if: >-
+      always() && !cancelled() && github.run_attempt == 1 && needs.claim.result == 'success' &&
+      ((needs.local_build.result == 'success' && needs.execute.result == 'skipped') ||
+       (needs.execute.result == 'success' && needs.local_build.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      evidence: ${{ steps.check.outputs.evidence }}
+      digest: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: project
+      - if: needs.local_build.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: operation-${{ github.run_id }}
+          path: ${{ runner.temp }}/received
+      - id: hash
+        if: needs.local_build.result == 'success'
+        run: |
+          set -eo pipefail
+          result="$RUNNER_TEMP/received/result.bin"
+          test -f "$result"
+          test ! -L "$result"
+          digest=$(sha256sum "$result" | cut -d ' ' -f 1)
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          echo "AE_RESULT=$result" >> "$GITHUB_ENV"
+      - id: check
+        working-directory: project
+        env:
+          WORK: ${{ needs.claim.outputs.work }}
+        run: python -I -B .engineering/verify.py
+  record:
+    needs: [claim, execute, local_build, verify]
+    if: >-
+      always() && github.run_attempt == 1 && needs.claim.result == 'success' &&
+      needs.claim.outputs.work != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: f6029ee229a31fb6f29cec9bb1aecb656c746bcf
+          path: controller
+      - working-directory: controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORK: ${{ needs.claim.outputs.work }}
+          EXECUTION: ${{ needs.local_build.result != 'skipped' && needs.local_build.result || needs.execute.result }}
+          ARTIFACT_SHA256: ${{ needs.verify.outputs.digest }}
+          VERIFY: ${{ needs.verify.result }}
+          EVIDENCE: ${{ needs.verify.outputs.evidence }}
+        run: python -B -m autonomous.operations finish

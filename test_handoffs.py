@@ -35,12 +35,12 @@ class Chain(unittest.TestCase):
         files["input.json"] = '{"value": 4}'
         self.ledger = ExecutionLedger()
         self.env = dict(f.env, GITHUB_SHA="b"*40, AUTONOMY_BUDGET=f"2:{END}")
-        p = Policy("org/project", 11, f.head, 1, ("input.json",), output="frames.json")
+        p = Policy("org/project", 11, f.head, 1, ("input.json",), output="records.json")
         self.checks = (
-            Check(p, "count", test_verification.HARNESS, {"count":4, "keys":["frames"]}),
-            Check(replace(p, milestone=2, inputs=("frames.json",), output=None),
+            Check(p, "count", test_verification.HARNESS, {"count":4, "keys":["records"]}),
+            Check(replace(p, milestone=2, inputs=("records.json",), output=None),
                   "read-previous", 'import json,sys; print(json.dumps({"count":len(json.loads('
-                  'json.load(sys.stdin)["files"]["frames.json"])["frames"])}))', {"count":4}))
+                  'json.load(sys.stdin)["files"]["records.json"])["records"])}))', {"count":4}))
         self.lost = False
         self.calls = []
 
@@ -98,7 +98,7 @@ class Chain(unittest.TestCase):
         key = secrets.token_bytes(32)
         def infer(prompt):
             self.calls.append(n)
-            content = json.dumps({"frames":list(range(count))}) if n == 1 else None
+            content = json.dumps({"records":list(range(count))}) if n == 1 else None
             return json.dumps(dict(summary="Fixture", path=request["output"], content=content))
         handoff = run(request, infer, lambda:NOW)
         with patch("autonomous.verification.isolated", side_effect=test_verification.fixture):
@@ -140,7 +140,7 @@ class Chain(unittest.TestCase):
 
     def test_failed_verification_blocks(self):
         self.assertEqual(self.step(701, 3)["outcome"], "FAILED")
-        self.assertNotIn("frames.json", self.files())
+        self.assertNotIn("records.json", self.files())
         self.assertIsNone(self.step(702))
         self.assertEqual(self.calls, [1])
         self.assertEqual(recover(self.api, self.checks, self.task.head, 18)[0]["status"], "BLOCKED")
@@ -190,9 +190,9 @@ class Chain(unittest.TestCase):
     def test_modified_evidence_or_output(self):
         self.step(701)
         files = self.files()
-        for path in ("frames.json", next(p for p in files if "/verification/" in p)):
+        for path in ("records.json", next(p for p in files if "/verification/" in p)):
             old = files[path]
-            files[path] = old.replace("PASSED", "FAILED") if path != "frames.json" else "{}"
+            files[path] = old.replace("PASSED", "FAILED") if path != "records.json" else "{}"
             with self.assertRaises(ValueError):
                 self.step(702)
             files[path] = old

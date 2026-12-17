@@ -4,7 +4,7 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 
 ## Why GitHub holds the state
 
-[Visualizer issue #24](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/24) asked for engineering work that an owner could supervise from a phone while the development machine was offline. A branch survives runner shutdown, a draft PR gives the owner a discussion surface and a Markdown report lets them inspect progress without a local tool. The framework lives separately so the controller has no dependency on rendering or GPU infrastructure.
+[Originating issue #24](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/24) asked for engineering work that an owner could supervise from a phone while the development machine was offline. A branch survives runner shutdown, a draft PR gives the owner a discussion surface and a Markdown report lets them inspect progress without a local tool. The framework lives separately so the controller has no dependency on project infrastructure.
 
 ## Follow a task through the system
 
@@ -32,6 +32,16 @@ Increment 2 (#67) gives Codex the issue and criteria plus a read-only project ro
 
 The two example callers pin matching planning and review workflow revisions. Their controller checkouts also match. Upgrade the pair together after reviewing the [data boundary](../PLANNING.md#repository-aware-planning). A proposed scope alone grants no access. The worker checks signed approval and the project policy on every milestone.
 
+## Project-owned operations
+
+[Increment 7](https://github.com/bmantoni/autonomous-engineering/issues/72) adds an optional [workflow contract](../OPERATIONS.md) outside the managed callers. [The controller](../autonomous/operations.py) reads a reviewed task and operation policy at the owner-dispatched main SHA. It validates the owner, live issue, checkpoint and typed parameters, then hashes the order including policy limits and expiry. A manual preview prints the digest. A second matching owner dispatch can claim the operation.
+
+The [catalog reader](../autonomous/operation_catalog.py) validates project declarations before planning and replanning reservations. Both prompts receive the pinned catalog and can inspect its source. The publisher rechecks references against Git blobs and includes the name in the checkpoint. At a pending external milestone, dispatch checks the exact operation and matching gate. A completed review-ready task can also support a separately authorized project operation. Earlier proposals remain readable. An unnamed pending operation requires a new plan to use this workflow.
+
+The local gate has a zero provider ceiling and no project environment. A separate job builds one output, uploads it for the current run and hands it to the verifier on a fresh runner. The writer requires the independently computed SHA-256 to agree with the verifier's report. The protected service job accepts only spend and deployment gates. Both execution paths confirm the selected runner type against the live order. The template trusts reviewed project scripts and does not isolate the runner from the network.
+
+A create-only Git ref per issue and operation serializes competing requests. The claim commit carries the order and run in the task directory on that ref. It leaves the worker checkpoint and standard handoff history untouched. A lost acknowledgment leaves a durable barrier to repeat execution. The project job confirms eligibility after queueing. Only its adapter step receives provider access. A separate verifier inspects the actual output and a writer binds its evidence to the original signed claim with a non-forced ref update. Interrupted finalization can leave an unresolved claim. There is no automatic retry or transition of the implementation plan.
+
 ## Planning after intake
 
 The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives contents read permission for checkout without persisted credentials. The Codex step uses the read-only profile and drops sudo. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. The planner stops until an owner decides.
@@ -42,7 +52,7 @@ The [optional planner](../PLANNING.md) reserves one attempt with a signed branch
 
 The plan publisher marks its question with the proposal SHA. An ordinary approval must be the sole owner response to the current bot prompt. The controller recognizes complete phrases and numbered prefixes, then binds the decision to the exact owner text and proposal. The worker checks that decision again before reserving budget and before updating the draft branch. A newer owner reply invalidates a pending worker decision. Edited replies cannot supply authority.
 
-The bot asks up to three open questions at once. A numbered answer such as `2. PNG` records the answer text, comment ID and digest in the task checkpoint. Other questions remain open. Answers never approve work. A later edit to a recorded answer stops the conversation for inspection. Keep confidential data out of every reply.
+The bot asks up to three open questions at once. A numbered answer such as `2. CSV` records the answer text, comment ID and digest in the task checkpoint. Other questions remain open. Answers never approve work. A later edit to a recorded answer stops the conversation for inspection. Keep confidential data out of every reply.
 
 An ambiguous reply may use one steering slot with no checkout. The classifier can also identify unconditional approval or resume intent. The controller rechecks the reservation, event, owner, current prompt, issue and draft before recording intent. An interpreted approval must match the entire proposal or a recognized explicit prefix and cannot cross a separate gate. Resume retains the approved boundary. Only controller outputs can schedule workers. Model interpretation can still mistake the meaning of a reply. Before approval, a requested change or the final planning answer can reserve a separate replanning slot. The [proposal writer](../autonomous/reproposal.py) validates the revised milestones and file citations, records a new proposal and asks for fresh approval. Neither model job can dispatch workers. If the run fails after reservation, inspect the task, replies and ledger before taking further action.
 
@@ -183,7 +193,7 @@ python test_spike.py
 
 At this snapshot, #10 and #11 are closed. #12 through #14 remain open despite successful bounded trials. Compare each requirement with the [journal](development-journal.md) before closing any issue.
 
-The [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) passed its [two-worker trial](../CLI-TRIAL.md) on draft #33. All three commands use read-only checkpoint replay. Strict validation also checks the derived report. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the Modal trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and GPU spending require their own authorization.
+The [checkpoint CLI](https://github.com/bmantoni/autonomous-engineering/issues/15) passed its [two-worker trial](../CLI-TRIAL.md) on draft #33. All three commands use read-only checkpoint replay. Strict validation also checks the derived report. [Repository adoption](https://github.com/bmantoni/autonomous-engineering/issues/16) and [the infrastructure trial](https://github.com/bmantoni/autonomous-engineering/issues/17) remain separate. Deployment and provider spending require their own authorization.
 
 ## Hosted dispatch boundary
 

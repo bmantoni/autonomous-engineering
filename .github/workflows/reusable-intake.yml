@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: c3434364ac5ca67a813f131a1c3bcf2adb0498c3
+          ref: f6029ee229a31fb6f29cec9bb1aecb656c746bcf
           path: controller
           persist-credentials: false
       - id: start

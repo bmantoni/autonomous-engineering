@@ -8,6 +8,7 @@ import tempfile
 from .autonomy_pool import reserve
 from .collaboration import thread
 from .controller import require
+from .operation_catalog import discover
 from .dialogue import message
 from .intake import GitHub, publish
 from .plan_review import checkpoint, envelope
@@ -20,7 +21,7 @@ def prepare(api, env, head, state, items, comment, qid, now):
     answers = {d["comment"]: d["reply"] for d in state["dialogue"]
                if d["comment"] in state.get("answers", {}).values()}
     packet = dict(request=state["requirements"], criteria=state["criteria"], previous=items,
-                  answers=answers, feedback=comment["body"])
+                  answers=answers, feedback=comment["body"], operations=discover(api, evidence(api, head)))
     require(len(json.dumps(packet)) <= 80000, "Revision context too large")
     receipt = reserve(api, env, state["issue"], head, "replanning", int(now.timestamp()),
                       pr=state["pr"], question=qid, comment=comment["id"], digest=digest(comment["body"]))
@@ -39,7 +40,7 @@ def finish(api, env, root, event, now, revision, raw):
             and state["requirements"] == live["title"] + "\n\n" + live["body"], "Changed task")
     thread(api, state, comment)
     entries = evidence(api, head)
-    items = validate(raw, len(state["criteria"]), sources=set(entries))
+    items = validate(raw, len(state["criteria"]), sources=set(entries), operations=discover(api, entries))
     for path in {path for item in items for path in item["evidence"]}:
         read_blob(api, entries[path])
     proposal = task.directory / "proposal.json"

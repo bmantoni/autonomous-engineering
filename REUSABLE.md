@@ -4,6 +4,16 @@ Only the repository owner can enroll work. The owner must author the issue, trig
 
 Start with a personally owned GitHub.com repository whose default branch is `main`. Install both [Engineering intake](examples/engineering.yml) and [Review engineering plans](examples/plan-review.yml) from a trusted AE checkout. They support intake, optional planning and automatic verified draft commits after plan approval. Deployments remain separate.
 
+## Set up with a coding agent
+
+Give the agent a trusted AE checkout and your project checkout. Use the following request.
+
+> Read REUSABLE.md, the project instructions and current workflow configuration. On a project branch, check whether AE is already installed. Prepare an install or upgrade of both standard callers from the reviewed AE commit. Preserve existing project policies and report any drift before overwriting changes. Run the installer check and show me the diff and remaining GitHub settings. Identify verification needs. If the project wants AE to coordinate a separately approved task such as packaging a release or deploying it, follow the optional OPERATIONS.md setup guide and propose project-specific limits for my review. Keep credentials out of the repository and stop before merging, dispatching or spending.
+
+For a project that needs only a build or package, start with the [local ZIP example](OPERATIONS.md#try-a-local-package). It skips provider setup and uses two additional pinned GitHub artifact actions.
+
+The [operation setup guide](OPERATIONS.md#agent-assisted-setup) includes a read-only check for the project-owned files. The standard installer manages only the two callers and installation record. Review the optional operation workflow pin when upgrading.
+
 ## Install on a review branch
 
 Use Python 3.11+ and Git. Review the AE checkout and its two examples before running code. Keep a full local history so the installer can verify earlier versions. Run these commands from the AE root, replacing `../project` with your local project checkout. Use a clean topic branch in that repository.
@@ -56,6 +66,6 @@ For an upgrade, fetch and review the new AE revision in the framework checkout. 
 
 ## Integration evidence
 
-The [visualizer smoke issue](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/25) used the earlier manual-only caller. [Initial intake](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49260806539) created revision 1 but Actions received 403 opening the PR. Codex opened the draft through the connector. [Recovery](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49260950121) attached [draft #26](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/26) and posted [the progress comment](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/26#issuecomment-7694818731). [Repeat intake](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49261087289) kept head `4bd3e1c` and the same comment. [A later manual dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49265019293) verified automatic draft creation after the permission change.
+The [adopter smoke issue](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/25) used the earlier manual-only caller. [Initial intake](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49260806539) created revision 1 but Actions received 403 opening the PR. Codex opened the draft through the connector. [Recovery](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49260950121) attached [draft #26](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/26) and posted [the progress comment](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/26#issuecomment-7694818731). [Repeat intake](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49261087289) kept head `4bd3e1c` and the same comment. [A later manual dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49265019293) verified automatic draft creation after the permission change.
 
 Run `python -m unittest test_reusable test_intake` with PyYAML installed on a trusted checkout. The tests execute the workflow's Python against simulated GitHub endpoints.

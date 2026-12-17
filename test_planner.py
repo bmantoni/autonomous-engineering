@@ -46,7 +46,7 @@ class Service(Remote):
         if path == "/git/trees/base?recursive=1":
             self.blobs = {}
             tree = []
-            for name, data in {"README.md": b"Hello", "main.py": b"pass"}.items():
+            for name, data in {"README.md": b"Hello", "main.py": b"pass", **getattr(self, "extra", {})}.items():
                 sha = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
                 self.blobs[sha] = data
                 tree.append(dict(type="blob", mode="100644", path=name, size=len(data), sha=sha))
@@ -119,9 +119,17 @@ class Planner(unittest.TestCase):
         args = model["steps"][-1]["with"]
         self.assertEqual(args["permission-profile"], ":read-only")
         schema = json.loads(args["output-schema"])
-        self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)))
+        self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)) | {"operation"})
         self.assertNotIn("SOURCES", jobs["publish"]["steps"][-1]["env"])
         review = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
+        revision = review["jobs"]["replan"]["steps"][-1]["with"]
+        self.assertEqual(json.loads(revision["output-schema"]), schema)
+        for model_args in (revision, args):
+            self.assertIn(".engineering/operations.json", model_args["prompt"])
+            self.assertIn("Never run operations", model_args["prompt"])
+            props = json.loads(model_args["output-schema"])["properties"]["milestones"]["items"]["properties"]
+            self.assertIn("local", props["approval"]["enum"])
+            self.assertIn("local", props["capabilities"]["items"]["enum"])
         pins = [job["steps"][0]["with"]["ref"] for job in
                 (jobs["claim"], jobs["publish"], review["jobs"]["review"])]
         self.assertEqual(len(set(pins)), 1)
@@ -146,7 +154,8 @@ class Planner(unittest.TestCase):
     def test_handoff(self):
         claim = self.call()
         context = json.loads(claim["payload"])
-        self.assertEqual(set(context), {"repository", "base", "request", "criteria"})
+        self.assertEqual(set(context), {"repository", "base", "request", "criteria", "operations"})
+        self.assertEqual(context["operations"], {})
         self.assertEqual(context["base"], "base")
         self.call("finish", CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
         files = self.api.trees[self.api.commits[self.api.head]]
@@ -171,6 +180,28 @@ class Planner(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call("finish", CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
         self.assertIn("blocked", original.comments[-1])
+
+    def test_catalog_reaches_planner_and_verified_proposal(self):
+        from autonomous.operation_catalog import PATH
+        spec = dict(purpose="Check a remote service", approval="spend", inputs={"fast":"boolean"},
+                    limits=dict(seconds=15, units=1, max_cost_cents=2), checks=["health"])
+        self.api.extra = {PATH: json.dumps({"probe":spec}).encode()}
+        claim = self.call()
+        self.assertEqual(json.loads(claim["payload"])["operations"], {"probe":spec})
+        operation = dict(item(2), approval="spend", capabilities=["spend"], scope=[],
+                         evidence=[PATH], operation="probe")
+        self.call("finish", CLAIM=claim["claim"], ANSWER=answer(dict(item(1), operation=""), operation))
+        files = self.api.trees[self.api.commits[self.api.head]]
+        self.assertIn("Operation: probe", next(v for k,v in files.items() if k.endswith(".md")))
+        self.assertIn("WAITING_FOR_INPUT", next(v for k,v in files.items() if k.endswith(".md")))
+
+    def test_bad_catalog_prevents_reservation(self):
+        self.api.extra = {".engineering/operations.json": b'{"probe":{}}'}
+        head = self.api.head
+        with self.assertRaises(ValueError):
+            self.call()
+        self.assertEqual(head, self.api.head)
+        self.assertIsNone(self.api.pool.head)
 
     def test_unseen_citation_blocks_publication(self):
         claim = self.call()

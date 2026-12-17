@@ -24,9 +24,9 @@ class WorkerTests(TestCase):
         files["demo.json"] = '{"demo":true}'
         self.tree = dict(truncated=False, tree=[
             dict(path="demo.json", type="blob", mode="100644", size=13),
-            dict(path="seed.png", type="blob", mode="100644", size=900000, sha="d"*40)])
+            dict(path="fixture.bin", type="blob", mode="100644", size=900000, sha="d"*40)])
         self.ledger = ExecutionLedger()
-        self.policy = Policy("org/project", 11, fixture.head, 1, ("demo.json",), ("seed.png",), "new.json")
+        self.policy = Policy("org/project", 11, fixture.head, 1, ("demo.json",), ("fixture.bin",), "new.json")
         self.env = dict(fixture.env, GITHUB_SHA="b"*40, AUTONOMY_BUDGET=f"2:{END}",
                         GH_TOKEN="never-forward-this", OPENAI_API_KEY="never-send-this")
 
@@ -47,7 +47,7 @@ class WorkerTests(TestCase):
         result = run(packet, adapter, lambda: NOW)
         adapter.assert_called_once()
         self.assertNotIn("never-", adapter.call_args.args[0])
-        self.assertEqual(packet["files"]["seed.png"], dict(bytes=900000, blob="d"*40))
+        self.assertEqual(packet["files"]["fixture.bin"], dict(bytes=900000, blob="d"*40))
         self.assertEqual(result["status"], "UNVERIFIED")
         self.assertEqual(result["scope"], self.ledger.records()[0])
         self.assertEqual(result["scope"]["head"], self.head)
