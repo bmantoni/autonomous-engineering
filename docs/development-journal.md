@@ -1,5 +1,13 @@
 # Development journal
 
+## December 17, 2026 · Losing a response after dispatch
+
+[Increment 7](https://github.com/bmantoni/autonomous-engineering/issues/72) separates the approval to build a feature from permission to use paid infrastructure. The project knows what a unit costs and how to verify the result. AE can bind the owner's decision to those limits and a particular reviewed revision without receiving a provider credential.
+
+A simulated GitHub write succeeded just before its response disappeared. The runner received no work order. A later dispatch saw the existing claim and stopped. Two competing requests also yielded one work order. This trades automatic recovery for a chance to reconcile provider activity before paying twice. The same claim remains when verification fails after successful execution.
+
+All 12 new checks passed offline. The local suite passed 272 tests with six skips and eight additional spike cases passed. We exercised the command interface with simulated GitHub responses. Hosted delivery, provider ceilings and real output verification require project integration and a separately authorized trial.
+
 ## December 15, 2026 · Planning beyond a single issue
 
 [One hosted proposal](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/40) decomposed five acceptance criteria into 15 milestones. The six-step interactive baseline grouped several checks together. The proposal made frame provenance and model integrity explicit. We still needed a manual approval dispatch after label intake.

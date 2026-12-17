@@ -32,6 +32,12 @@ Increment 2 (#67) gives Codex the issue and criteria plus a read-only project ro
 
 The two example callers pin matching planning and review workflow revisions. Their controller checkouts also match. Upgrade the pair together after reviewing the [data boundary](../PLANNING.md#repository-aware-planning). A proposed scope alone grants no access. The worker checks signed approval and the project policy on every milestone.
 
+## Project-owned operations
+
+[Increment 7](https://github.com/bmantoni/autonomous-engineering/issues/72) adds an optional [workflow contract](../OPERATIONS.md) outside the managed callers. [The controller](../autonomous/operations.py) reads a reviewed task and operation policy at the owner-dispatched main SHA. It validates the owner, live issue, checkpoint and typed parameters, then hashes the order including policy limits and expiry. A manual preview prints the digest. A second matching owner dispatch can claim the operation.
+
+A create-only Git ref per issue and operation serializes competing requests. The claim commit carries the order and run in the task directory on that ref. It leaves the worker checkpoint and standard handoff history untouched. A lost acknowledgment leaves a durable barrier to repeat execution. The project job confirms eligibility after queueing. Only its adapter step receives provider access. A separate verifier inspects the actual output and a writer binds its evidence to the original signed claim with a non-forced ref update. Interrupted finalization can leave an unresolved claim. There is no automatic retry or transition of the implementation plan.
+
 ## Planning after intake
 
 The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives contents read permission for checkout without persisted credentials. The Codex step uses the read-only profile and drops sudo. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. The planner stops until an owner decides.

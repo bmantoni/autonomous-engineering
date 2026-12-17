@@ -1,0 +1,130 @@
+name: Project operation
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Tracked owner issue on main
+        required: true
+        type: string
+      operation:
+        description: Reviewed operation name
+        required: true
+        type: string
+      parameters:
+        description: Public JSON inputs
+        required: true
+        type: string
+      expires:
+        description: UTC Unix expiry within 24 hours
+        required: true
+        type: string
+      approval:
+        description: Use preview first, then authorize with the exact SHA-256 shown in the log
+        required: true
+        default: preview
+        type: string
+permissions: {}
+jobs:
+  claim:
+    if: >-
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      issues: read
+    outputs:
+      work: ${{ steps.start.outputs.work }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: fce50ee230651aed6c64e131ba4703c6ade1d6ff
+          path: controller
+      - id: start
+        working-directory: controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m autonomous.operations start
+  execute:
+    needs: claim
+    if: github.run_attempt == 1 && needs.claim.outputs.work != ''
+    runs-on: ubuntu-latest
+    environment: project-operation
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      issues: read
+    env:
+      WORK: ${{ needs.claim.outputs.work }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: fce50ee230651aed6c64e131ba4703c6ade1d6ff
+          path: controller
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: project
+      - working-directory: controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B -m autonomous.operations confirm
+      - working-directory: project
+        env:
+          PROVIDER_TOKEN: ${{ secrets.PROVIDER_TOKEN }}
+          SECONDS_LIMIT: ${{ fromJSON(needs.claim.outputs.work).order.limits.seconds }}
+          DEADLINE: ${{ fromJSON(needs.claim.outputs.work).order.expires }}
+        run: |
+          test -n "$PROVIDER_TOKEN"
+          test "$(date +%s)" -lt "$DEADLINE"
+          timeout --kill-after=5 "$SECONDS_LIMIT" python -I -B .engineering/execute.py
+  verify:
+    needs: [claim, execute]
+    if: github.run_attempt == 1 && needs.execute.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      evidence: ${{ steps.check.outputs.evidence }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: project
+      - id: check
+        working-directory: project
+        env:
+          WORK: ${{ needs.claim.outputs.work }}
+        run: python -I -B .engineering/verify.py
+  record:
+    needs: [claim, execute, verify]
+    if: >-
+      always() && github.run_attempt == 1 && needs.claim.result == 'success' &&
+      needs.claim.outputs.work != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          repository: bmantoni/autonomous-engineering
+          ref: fce50ee230651aed6c64e131ba4703c6ade1d6ff
+          path: controller
+      - working-directory: controller
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORK: ${{ needs.claim.outputs.work }}
+          EXECUTION: ${{ needs.execute.result }}
+          VERIFY: ${{ needs.verify.result }}
+          EVIDENCE: ${{ needs.verify.outputs.evidence }}
+        run: python -B -m autonomous.operations finish

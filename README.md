@@ -50,6 +50,10 @@ After [plan approval](#record-a-plan-decision), each eligible milestone gets a f
 
 Set up [project verification](docs/project-context.md#independent-verification-and-publication) and the [shared budget](BUDGET.md) before approving. The current worker handles ordinary edit-and-test milestones in plan order. It stops at the approved boundary, a blocker, a missing prerequisite or a separate approval gate. Completing the plan leaves the draft for owner review.
 
+### Project-owned external operations
+
+For a deployment, render or other external job, the optional [project operation workflow](OPERATIONS.md) lets the owner preview and authorize one exact request on main. The project defines typed inputs, limits, provider access and independent checks. AE records a claim and evidence under the task on a separate branch. Infrastructure spending remains separate from `AUTONOMY_BUDGET`. The project supplies the provider and verification scripts.
+
 ## Install in another repository
 
 From a reviewed AE checkout, run the following against a topic branch in your project. See [installation, upgrade and rollback](REUSABLE.md) for permissions and compatibility.
