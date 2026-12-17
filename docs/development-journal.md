@@ -181,3 +181,13 @@ The offline rehearsal at 735e721 prepared 75 files for the seven criteria in iss
 A local fixture carried a signed-review simulation through budget reservation and a two-file diff. Git accepted the diff against the clean base. The test harness passed the change, failed the original code and rejected an empty suite. We also simulated a timeout and a lost response after reservation. A second run could not take another slot. Even a passing worker check leaves the proposal unverified because the agent can write the tests it runs.
 
 The full local suite passed 213 tests with five skips, plus eight spike cases. Docker and symlink checks were unavailable. No hosted workflow, paid model call or live project change was attempted. The next increment needs to independently verify the candidate before publishing it.
+
+## Independent verification before a task commit
+
+[Increment 4](https://github.com/bmantoni/autonomous-engineering/issues/69) separates the worker's feedback loop from the decision to publish. An agent can change the code and its tests together. An owner-defined check from the dispatch revision gives the verifier an independent expectation. A fresh job reconstructs the reviewed files, applies the same edits and compares bounded output outside the container. The writer reconstructs the proposed files once more and compares digests before moving the task ref.
+
+The offline simulation published both a source file and its test together on success. On a mismatch it kept the check name and failure category, marked the task blocked and withheld both files. Duplicate delivery, a stale ref immediately before the update and revoked approval all stopped publication. A worker blocker also prevented release even when the independent check passed.
+
+An offline rehearsal against visualizer commit 735e721 identified two Python method calls and a dummy test credential that tripped the full-tree scan. Narrow exceptions for committed references and dummy values allowed all 90 tracked files to be reconstructed. New edits still receive the stricter filter. The exercise tested tree reconstruction only. It did not run a visualizer check or modify that repository.
+
+The local suite passed 225 tests with six skips, plus eight spike cases. Fixed local programs exercised output comparison. Docker and OS symlink coverage remain outstanding. No live Actions job or paid call ran.

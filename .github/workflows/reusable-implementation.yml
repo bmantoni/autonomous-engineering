@@ -14,6 +14,9 @@ on:
       head:
         required: true
         type: string
+      publish:
+        type: boolean
+        default: false
       check:
         required: true
         type: string
@@ -21,6 +24,8 @@ on:
       OPENAI_API_KEY:
         required: true
     outputs:
+      head:
+        value: ${{ jobs.publish.outputs.head }}
       handoff:
         value: ${{ jobs.check.outputs.handoff }}
 permissions: {}
@@ -31,6 +36,7 @@ jobs:
   credential:
     if: >-
       github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'execute' &&
+      (!inputs.publish || github.event.inputs.publish == 'true') &&
       github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
@@ -51,11 +57,12 @@ jobs:
       pull-requests: read
     outputs:
       request: ${{ steps.reserve.outputs.request }}
+      policy: ${{ steps.reserve.outputs.policy }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f89e81dacbde0fa9cc1d33bad0ab021b362265b1
+          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
           path: controller
           persist-credentials: false
       - id: reserve
@@ -69,6 +76,7 @@ jobs:
           ISSUE: ${{ inputs.issue }}
           PR: ${{ inputs.pr }}
           CHECK: ${{ inputs.check }}
+          PUBLISH: ${{ inputs.publish }}
   model:
     needs: claim
     if: github.run_attempt == 1 && needs.claim.outputs.request != ''
@@ -83,7 +91,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f89e81dacbde0fa9cc1d33bad0ab021b362265b1
+          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -137,7 +145,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f89e81dacbde0fa9cc1d33bad0ab021b362265b1
+          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -158,3 +166,67 @@ jobs:
         env:
           REQUEST: ${{ needs.claim.outputs.request }}
           ANSWER: ${{ needs.model.outputs.answer }}
+  verify:
+    needs: [claim, model, check]
+    if: >-
+      github.run_attempt == 1 && inputs.publish && needs.check.outputs.handoff != '' &&
+      needs.claim.outputs.policy != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.verify.outputs.report }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          path: controller
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ inputs.head }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - working-directory: controller
+        run: python -B -m autonomous.implementation image
+      - id: verify
+        working-directory: controller
+        run: python -B -m autonomous.independent
+        env:
+          REQUEST: ${{ needs.claim.outputs.request }}
+          ANSWER: ${{ needs.model.outputs.answer }}
+          HANDOFF: ${{ needs.check.outputs.handoff }}
+          POLICY: ${{ needs.claim.outputs.policy }}
+  publish:
+    needs: [claim, model, check, verify]
+    if: github.run_attempt == 1 && inputs.publish && needs.verify.outputs.report != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    outputs:
+      head: ${{ steps.writer.outputs.head }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          path: controller
+          persist-credentials: false
+      - id: writer
+        working-directory: controller
+        run: python -B -m autonomous.verified_publication
+        env:
+          REQUEST: ${{ needs.claim.outputs.request }}
+          ANSWER: ${{ needs.model.outputs.answer }}
+          HANDOFF: ${{ needs.check.outputs.handoff }}
+          REPORT: ${{ needs.verify.outputs.report }}
+          GH_TOKEN: ${{ github.token }}

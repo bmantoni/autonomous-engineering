@@ -43,6 +43,7 @@ def reservation(api, repo, request):
     data = json.loads(read_file(api, path, ledger, MAX_BYTES))
     require(data["repository"] == repo and digest(data["reservations"][-1]) == digest(request["scope"]),
             "Wrong reservation")
+    return data["reservations"]
 
 
 def publish(api, check, request, handoff, evidence, key, *, checks=None):
@@ -73,6 +74,20 @@ def _publish_authenticated(api, check, request, handoff, report, checks):
 
 def _write(api, state, check, request, handoff, report):
     row = request["scope"]
+    files = {}
+    passed = report["outcome"] == "PASSED"
+    record = dict(report=report, scope=row, ledger=request["ledger"], check_name=check.name, usage=request["usage"],
+                  verified_facts=check.expected if passed else None)
+    record["file_digest"] = digest(handoff["candidate"]["content"]) if passed and check.policy.output else None
+    if passed and check.policy.output is not None:
+        files[check.policy.output] = handoff["candidate"]["content"]
+    return commit_record(api, state, record, files)
+
+
+def commit_record(api, state, record, files):
+    """Commit one receipt and checkpoint, including candidate files only on success."""
+    row, report = record["scope"], record["report"]
+    require(not files or report["outcome"] == "PASSED", "Cannot publish failed changes")
     head, branch = row["head"], state["branch"]
     run = number(row["run"])
     base = TaskStore(Path("."), state["repository"], state["issue"]).directory.as_posix()
@@ -82,16 +97,11 @@ def _write(api, state, check, request, handoff, report):
         entry["path"].casefold() == path.casefold() or
         (path.casefold().startswith(entry["path"].casefold() + "/") and entry["type"] != "tree")
         for entry in tree["tree"]), "Unsafe evidence path")
-    passed = report["outcome"] == "PASSED"
-    record = dict(report=report, scope=row, ledger=request["ledger"], check_name=check.name, usage=request["usage"],
-                  verified_facts=check.expected if passed else None)
-    record["file_digest"] = digest(handoff["candidate"]["content"]) if passed and check.policy.output else None
     entries = [dict(path=path, type="blob", mode="100644", content=json.dumps(record, indent=2) + "\n")]
     from .handoffs import checkpoint_files
     entries.extend(checkpoint_files(api, state, record))
-    if passed and check.policy.output is not None:
-        entries.append(dict(path=check.policy.output, type="blob", mode="100644",
-                            content=handoff["candidate"]["content"]))
+    entries.extend(dict(path=name, type="blob", mode="100644", content=content)
+                   for name, content in files.items())
     parent = api(f"/git/commits/{head}")["tree"]["sha"]
     update = api("/git/trees", "POST", base_tree=parent, tree=entries)
     message = f"Verification {report['outcome']} for issue #{state['issue']}, milestone {row['milestone']}, run {run}"
