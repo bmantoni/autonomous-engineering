@@ -11,7 +11,7 @@ import time
 from .controller import fields, identity, number, require
 from .intake import GitHub, authorize, criteria, publish
 from .store import TaskStore
-from .operation_catalog import PATH, NAME, discover
+from .operation_catalog import GATES as OPERATION_GATES, PATH, NAME, discover
 from .planning_context import SECRET, evidence, evidence_path, read_blob, safe_path, snapshot
 from .autonomy_pool import allowance, reserve, summary, report_for
 
@@ -24,7 +24,7 @@ def line(value, limit):
 
 
 DETAILS = ("scope", "evidence", "questions", "capabilities")
-GATES = {"spend", "deployment", "destructive"}
+GATES = {*OPERATION_GATES, "destructive"}
 CAPABILITIES = GATES | {"inspect", "edit", "test"}
 
 
@@ -83,17 +83,21 @@ def validate(raw, count, *, sources=None, operations=None):
                 and len(set(deps)) == len(deps), "Expected distinct earlier dependencies")
         line(item["verification"], 300)
         line(item["risk"], 200)
-        require(item["approval"] in ("review", "spend", "deployment", "destructive", "clarify"),
+        require(item["approval"] in ("review", *OPERATION_GATES, "destructive", "clarify"),
                 "Unknown review category")
+        require(extended or item["approval"] != "local", "Local operation needs a declaration")
         if extended:
             details(item, sources)
             operation = item.get("operation", "")
             require(isinstance(operation, str), "Invalid operation")
-            if operations and item["approval"] in ("spend", "deployment") and not item["scope"]:
-                require(operation, "Name the declared external operation or ask for clarification")
+            require("local" not in item["capabilities"] or item["approval"] == "local",
+                    "Local capability requires a local operation")
+            if item["approval"] == "local" or (operations and item["approval"] in OPERATION_GATES
+                                               and not item["scope"]):
+                require(operation, "Name the declared project operation or ask for clarification")
             if operation:
                 gate = item["approval"]
-                require(re.fullmatch(NAME, operation) and gate in ("deployment", "spend")
+                require(re.fullmatch(NAME, operation) and gate in OPERATION_GATES
                         and item["capabilities"] == [gate] and not item["scope"]
                         and PATH in item["evidence"], "Operation requires a separate cited milestone")
                 if sources is not None:

@@ -43,7 +43,7 @@ class Operations(unittest.TestCase):
                 task.apply(task.load()["revision"], action, next_action="Review", **data)
             apply("attach_pr", pr=18)
             entry = dict(item(1), approval=gate or "review")
-            if gate == "deployment":
+            if gate in ("local", "deployment"):
                 entry.update(operation="export", capabilities=[gate], scope=[], evidence=[".engineering/operations.json"])
             apply("plan", title=ops.milestone_title(entry), criterion=1)
             if gate:
@@ -172,6 +172,65 @@ class Operations(unittest.TestCase):
         self.task("deployment")
         self.spec["approval"] = "spend"
         with self.assertRaisesRegex(ValueError, "boundary"):
+            self.start()
+
+    def local(self):
+        self.spec.update(approval="local", purpose="Package records for review")
+        self.spec["limits"]["max_cost_cents"] = 0
+        self.task("local")
+
+    def test_local_requires_owner_and_separate_approval(self):
+        from autonomous.plan_review import decision
+        from autonomous.operation_catalog import PATH
+        self.local()
+        entry = dict(item(1), operation="export", capabilities=["local"], scope=[],
+                     approval="local", evidence=[PATH])
+        ops.validate(answer(entry), 1, sources={PATH}, operations={"export":self.spec})
+        with self.assertRaisesRegex(ValueError, "separate gate"):
+            decision(f"/approve-plan {self.sha} through 1", self.sha, [entry])
+        for change in (dict(operation=""), dict(capabilities=["local", "deployment"]),
+                       dict(scope=["main.py"]), dict(approval="review")):
+            with self.assertRaises(ValueError):
+                ops.validate(answer(dict(entry, **change)), 1, sources={PATH}, operations={"export":self.spec})
+        self.approve()
+        with patch.dict(self.env, GITHUB_ACTOR="visitor"), self.assertRaises(ValueError):
+            self.start()
+        self.start()
+        with self.assertRaisesRegex(ValueError, "Already claimed"):
+            self.start()
+
+    def test_local_work_order_and_artifact(self):
+        self.local()
+        self.dispatch()
+        self.assertEqual(self.work["order"]["limits"]["max_cost_cents"], 0)
+        with self.assertRaisesRegex(ValueError, "Wrong operation runner"):
+            ops.confirm(self.api, self.env, self.event, self.work, lambda: self.now)
+        self.env.update(OPERATION_MODE="local", ARTIFACT_SHA256=self.evidence["sha256"])
+        ops.confirm(self.api, self.env, self.event, self.work, lambda: self.now)
+        self.finish()
+        self.assertEqual(self.receipt()["status"], "VERIFIED")
+
+    def test_local_rejects_missing_or_changed_artifact(self):
+        for value in ("", "c"*64):
+            with self.subTest(value=value):
+                self.setUp()
+                self.local()
+                self.dispatch()
+                self.env["ARTIFACT_SHA256"] = value
+                with self.assertRaisesRegex(ValueError, "failed"):
+                    self.finish()
+                self.assertEqual(self.receipt()["status"], "FAILED")
+
+    def test_local_cannot_spend_or_change_gate(self):
+        for gate, cost in (("local", 1), ("local", False), ("local", 0.0), ("local", -1),
+                           ("spend", 0), ("deployment", 0)):
+            with patch.dict(self.spec, approval=gate), patch.dict(self.spec["limits"], max_cost_cents=cost):
+                with self.assertRaises(ValueError):
+                    self.start()
+        self.approve()
+        self.spec["approval"] = "local"
+        self.spec["limits"]["max_cost_cents"] = 0
+        with self.assertRaisesRegex(ValueError, "exact operation"):
             self.start()
 
     def test_boundary(self):

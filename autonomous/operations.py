@@ -57,7 +57,7 @@ def request(api, env, event, now):
                 and done < len(items) and items[done].get("operation") == name
                 and items[done]["approval"] == spec["approval"]
                 and all(m["status"] == "VERIFIED" for m in state["milestones"][:done]),
-                "Task is not at an external operation boundary")
+                "Task is not at a project operation boundary")
     order = dict(repository=repo, issue=issue, pr=state["pr"], task=doc["checksum"], revision=sha,
                  operation=name, purpose=spec["purpose"], gate=spec["approval"], inputs=values, limits=spec["limits"], checks=spec["checks"],
                  owner=owner, expires=expires)
@@ -100,6 +100,8 @@ def start(api, env, event, clock=time.time):
 def confirm(api, env, event, work, clock=time.time):
     """Recheck after environment queues and before releasing the project adapter."""
     order, path = request(api, env, event, int(clock()))
+    mode = "local" if order["gate"] == "local" else "provider"
+    require(env.get("OPERATION_MODE", "provider") == mode, "Wrong operation runner")
     require(path == work["path"] and order == work["order"]
             and digest(order) == work["approval"] == event["inputs"]["approval"]
             and number(int(env["GITHUB_RUN_ID"])) == work["run"]
@@ -134,6 +136,8 @@ def finish(api, env, event, work, clock=time.time):
             fields(evidence, "approval", "run", "sha256", "checks")
             require(evidence["approval"] == work["approval"] and number(evidence["run"]) == run
                     and re.fullmatch(HASH, evidence["sha256"]), "Wrong verification evidence")
+            if order["gate"] == "local":
+                require(env.get("ARTIFACT_SHA256") == evidence["sha256"], "Local artifact mismatch")
             fields(evidence["checks"], *order["checks"])
             require(all(x is True for x in evidence["checks"].values()), "Verification failed")
             record.update(status="VERIFIED", evidence=evidence)

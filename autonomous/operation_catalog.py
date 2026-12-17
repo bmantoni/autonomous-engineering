@@ -7,6 +7,7 @@ import re
 from .controller import fields, number, require
 from .planning_context import SECRET, read_blob
 
+GATES = ("local", "deployment", "spend")
 PATH = ".engineering/operations.json"
 NAME = r"[a-z][a-z0-9-]{0,39}"
 
@@ -15,12 +16,14 @@ def declaration(spec, values=None, *, planning=False):
     fields(spec, "purpose", "approval", "inputs", "limits", "checks")
     purpose = spec["purpose"]
     require(isinstance(purpose, str) and purpose.isprintable() and purpose.strip()
-            and len(purpose) <= 240 and spec["approval"] in ("deployment", "spend"),
-            "Expected a short purpose and deployment or spend approval")
+            and len(purpose) <= 240 and spec["approval"] in GATES,
+            "Expected a short purpose and local, deployment or spend approval")
     limits = spec["limits"]
     fields(limits, "seconds", "units", "max_cost_cents")
-    require(number(limits["seconds"]) <= 3600 and number(limits["units"]) <= 1024
-            and number(limits["max_cost_cents"]) <= 1000000, "Invalid resource limits")
+    cost = limits["max_cost_cents"]
+    require(type(cost) is int and (cost == 0 if spec["approval"] == "local" else 0 < cost <= 1000000),
+            "Local operations require a zero ceiling, other gates require a positive ceiling")
+    require(number(limits["seconds"]) <= 3600 and number(limits["units"]) <= 1024, "Invalid resource limits")
     checks = spec["checks"]
     require(type(checks) is list and 1 <= len(checks) <= 16
             and all(isinstance(c, str) and re.fullmatch(NAME, c) for c in checks)
