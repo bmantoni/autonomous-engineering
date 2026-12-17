@@ -1,0 +1,69 @@
+"""Trusted publisher for one independent job result. Never execute caller files."""
+import os
+from pathlib import Path
+import tempfile
+
+from .autonomy_pool import usage
+from .controller import identity, number, require
+from .implementation import Review, targets
+from .independent import rebuild, receipt, validate
+from .intake import GitHub
+from .planning_context import read_blob
+from .publication import commit_record, reservation
+from .scoped_worker import _json, digest, reviewed_plan
+
+
+def load_policy(api, revision, request):
+    require(api("/git/ref/heads/main")["object"]["sha"] == revision, "Project policy revision moved")
+    tree = api(f"/git/trees/{revision}?recursive=1")
+    entry = next((e for e in tree["tree"] if e["path"] == ".engineering/verification.json"), None)
+    require(tree["truncated"] is False and entry and entry["mode"] == "100644"
+            and entry["type"] == "blob" and entry["size"] <= 32000, "Missing trusted policy")
+    policy = _json(read_blob(api, entry).decode())
+    validate(policy, request)
+    return policy
+
+
+def publish(api, env, request, raw, handoff, report):
+    """REPORT must come directly from needs.verify, never a caller input or artifact."""
+    row = request["scope"]
+    repo, issue = identity(env["GITHUB_REPOSITORY"], row["issue"])
+    require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_REF"] == "refs/heads/main"
+            and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower() == repo.split("/")[0]
+            and env["GITHUB_RUN_ATTEMPT"] == "1" and row["attempt"] == 1
+            and number(row["run"]) == int(env["GITHUB_RUN_ID"]) and row["purpose"] == "execution"
+            and row["milestone"] == 1, "Unexpected publication run")
+    head = row["head"]
+    state, items = reviewed_plan(api, Review(repo, issue, row["proposal"]), head, row["pr"])
+    decision = state["plan_review"]
+    require(row["comment"] == decision["comment"] and row["through"] == decision["through"]
+            and request["requirements"] == state["requirements"] and request["milestone"] == items[0]
+            and "edit" in items[0]["capabilities"], "Review changed")
+    rows = reservation(api, repo, request)
+    policy = load_policy(api, env["GITHUB_SHA"], request)
+    originals = {}
+    require(request["targets"] == targets(api, head, items[0]["scope"], originals=originals),
+            "Edit authority changed")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, data in originals.items():
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        files, blocked = rebuild(root, policy, request, raw, handoff)
+    statuses = [check["status"] for check in report["checks"]]
+    trusted = receipt(policy, request, handoff, files, blocked, statuses)
+    require(digest(report) == digest(trusted), "Result does not match candidate")
+    record = dict(report=trusted, scope=row, ledger=request["ledger"], policy_revision=env["GITHUB_SHA"],
+                  usage=usage(rows, row["expires"], row["limit"]))
+    return commit_record(api, state, record, files if trusted["outcome"] == "PASSED" else {})
+
+
+if __name__ == "__main__":
+    env = os.environ
+    result = publish(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), env, _json(env["REQUEST"]),
+                     env["ANSWER"], _json(env["HANDOFF"]), _json(env["REPORT"]))
+    print(result["outcome"], result["path"], result["commit"])
+    require(result["outcome"] == "PASSED", "Verification stopped. Inspect the failure receipt.")
+    with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+        print("head=" + result["commit"], file=stream)

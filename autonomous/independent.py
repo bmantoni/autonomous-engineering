@@ -1,0 +1,149 @@
+"""Independent checks on the reviewed task tree. No model or publication credentials."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import threading
+import uuid
+
+from .controller import fields, require, text
+from .implementation import candidate, output
+from .planning_context import SECRET, safe_path
+from .scoped_worker import _json, digest
+from .worker import IMAGE
+
+PRIVATE = re.compile(r"(^|/)(\.env($|\.)|\.aws/|\.ssh/|\.netrc$|\.npmrc$|id_(rsa|ed25519)$)"
+                     r"|\.(pem|p12|pfx|key)$", re.I)
+
+
+def validate(policy, request):
+    """The project owner defines exact writable paths and independent checks on main."""
+    fields(policy, "editable", "checks")
+    paths, checks = policy["editable"], policy["checks"]
+    require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) and not PRIVATE.search(p) for p in paths)
+            and len(set(paths)) == len(paths) and set(request["targets"]) <= set(paths),
+            "Scope exceeds project policy")
+    require("test" in request["milestone"]["capabilities"], "Independent tests require approval")
+    require(type(checks) is list and 1 <= len(checks) <= 4 and not SECRET.search(json.dumps(policy)),
+            "Invalid verification policy")
+    names = set()
+    for check in checks:
+        fields(check, "name", "python", "stdout")
+        name = check["name"]
+        require(re.fullmatch("[A-Za-z0-9_-]{1,60}", name) and name not in names
+                and len(text(check["python"]).encode()) <= 8192 and "\0" not in check["python"]
+                and len(text(check["stdout"]).encode()) <= 4096, "Invalid trusted check")
+        names.add(name)
+
+
+def materialize(source, head, project):
+    """Copy only tracked regular blobs. Abort on filters, links or checkout drift."""
+    def git(*args):
+        return subprocess.check_output(["git", "-C", source, *args])
+
+    require(re.fullmatch("[a-f0-9]{40}", head) and git("rev-parse", "HEAD").decode().strip() == head,
+            "Unexpected task checkout")
+    project.mkdir()
+    for row in filter(None, git("ls-tree", "-rz", head).split(b"\0")):
+        meta, raw = row.split(b"\t", 1)
+        mode, kind, sha = meta.split()
+        name = raw.decode()
+        src = source / name
+        require(kind == b"blob" and mode in (b"100644", b"100755")
+                and not name.startswith("/") and "\\" not in name
+                and not any(p.casefold() in (".", "..", ".git") for p in name.split("/"))
+                and src.is_file() and src.resolve() == source.resolve() / name,
+                "Unsupported task tree entry")
+        require(not PRIVATE.search(name), "Sensitive file in task tree")
+        data = src.read_bytes()
+        require(not SECRET.search(data.decode("utf-8", errors="replace")), "Possible credential in task tree")
+        require(hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() == sha.decode(),
+                "Task checkout bytes differ from Git")
+        dest = project / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as stream:
+            stream.write(data)
+        dest.chmod(0o755 if mode == b"100755" else 0o644)
+
+
+def isolated(project, check):
+    """Compare bounded bytes outside the container. Never log program output."""
+    name = "ae-verify-" + uuid.uuid4().hex
+    cmd = ["docker", "run", "--name", name, "--pull=never", "--rm", "--network=none",
+           "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+           "--user=65534:65534", "--memory=256m", "--cpus=1", "--pids-limit=32",
+           "--log-driver=none", "--mount", f"type=bind,src={project.resolve()},dst=/work,readonly",
+           "--workdir=/work", IMAGE, "python", "-I", "-B", "-c",
+           "import sys\nsys.path.insert(0, '/work')\n" + check["python"]]
+    with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as proc:
+        timer = threading.Timer(60, proc.kill)
+        timer.start()
+        try:
+            raw = proc.stdout.read(4097)
+            if len(raw) > 4096:
+                proc.kill()
+            code = proc.wait()
+        finally:
+            timer.cancel()
+            timer.join()
+        if code < 0:
+            subprocess.run(["docker", "rm", "-f", name], timeout=10, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            return "excess-output" if len(raw) > 4096 else "timeout"
+        if code in (125, 126, 127):
+            return "unavailable"
+        if code != 0:
+            return "nonzero-exit"
+        return "passed" if raw == check["stdout"].encode() else "mismatch"
+
+
+def rebuild(project, policy, request, raw, handoff):
+    validate(policy, request)
+    response, files, diff = candidate(project, request, raw)
+    require(handoff["status"] == "UNVERIFIED" and digest(request) == handoff["request_sha256"]
+            and handoff["scope"] == request["scope"] and handoff["ledger"] == request["ledger"]
+            and handoff["paths"] == sorted(files) and handoff["diff"] == diff
+            and handoff["summary"] == response["summary"], "Worker handoff changed")
+    blocked = bool(response["blockers"] or handoff["blockers"] or not files)
+    return files, blocked
+
+
+def receipt(policy, request, handoff, files, blocked, statuses):
+    require(len(statuses) == len(policy["checks"]) and all(
+        s in ("passed", "mismatch", "nonzero-exit", "excess-output", "timeout", "unavailable")
+        for s in statuses), "Invalid check results")
+    outcome = "PASSED"
+    if "timeout" in statuses or "unavailable" in statuses:
+        outcome = "CHECK_ERROR"
+    elif blocked or any(s != "passed" for s in statuses):
+        outcome = "FAILED"
+    return dict(outcome=outcome, request=digest(request), policy=digest(policy), handoff=digest(handoff),
+                files={p: hashlib.sha256(v.encode()).hexdigest() for p, v in files.items()},
+                blocked=blocked, image=IMAGE, checks=[dict(name=c["name"], status=s)
+                                                     for c, s in zip(policy["checks"], statuses)])
+
+
+def verify(project, policy, request, raw, handoff, runner=isolated):
+    files, blocked = rebuild(project, policy, request, raw, handoff)
+    for name, content in files.items():
+        target = project / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content.encode())
+    statuses = []
+    for check in policy["checks"]:
+        try:
+            statuses.append(runner(project, check))
+        except (OSError, subprocess.SubprocessError):
+            statuses.append("unavailable")
+    return receipt(policy, request, handoff, files, blocked, statuses)
+
+
+if __name__ == "__main__":
+    request = _json(os.environ["REQUEST"])
+    project = Path("../candidate")
+    materialize(Path("../source"), request["scope"]["head"], project)
+    output("report", verify(project, _json(os.environ["POLICY"]), request, os.environ["ANSWER"],
+                            _json(os.environ["HANDOFF"])))

@@ -195,8 +195,15 @@ def main(mode, env):
         return
     if mode == "claim":
         repo = env["GITHUB_REPOSITORY"]
-        request = claim(GitHub(repo, env["GH_TOKEN"]), env, env["HEAD_SHA"], env["PROPOSAL"],
-                        int(env["PR"]), int(env["ISSUE"]), env["CHECK"])
+        api = GitHub(repo, env["GH_TOKEN"])
+
+        def preflight(request):
+            if env.get("PUBLISH") == "true":
+                from .verified_publication import load_policy
+                output("policy", load_policy(api, env["GITHUB_SHA"], request))
+
+        request = claim(api, env, env["HEAD_SHA"], env["PROPOSAL"],
+                        int(env["PR"]), int(env["ISSUE"]), env["CHECK"], preflight=preflight)
         output("request", request)
         return
     require(mode in ("workspace", "handoff"), "Unknown operation")
