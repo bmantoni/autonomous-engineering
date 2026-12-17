@@ -1,4 +1,4 @@
-"""Record a proposal decision. No model, checkout of caller code or execution."""
+"""Authenticate an owner decision and emit a bounded schedule without running caller code."""
 import json
 import os
 import re

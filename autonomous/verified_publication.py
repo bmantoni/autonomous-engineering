@@ -20,6 +20,11 @@ def load_policy(api, revision, request):
     require(tree["truncated"] is False and entry and entry["mode"] == "100644"
             and entry["type"] == "blob" and entry["size"] <= 32000, "Missing trusted policy")
     policy = _json(read_blob(api, entry).decode())
+    if set(policy) == {"milestones"}:
+        index = number(request.get("number", 1)) - 1
+        stages = policy["milestones"]
+        require(type(stages) is list and index < len(stages) <= 16, "Missing milestone policy")
+        policy = stages[index]
     validate(policy, request)
     return policy
 
@@ -28,21 +33,30 @@ def publish(api, env, request, raw, handoff, report):
     """REPORT must come directly from needs.verify, never a caller input or artifact."""
     row = request["scope"]
     repo, issue = identity(env["GITHUB_REPOSITORY"], row["issue"])
-    require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_REF"] == "refs/heads/main"
+    require(env["GITHUB_REF"] == "refs/heads/main"
             and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower() == repo.split("/")[0]
             and env["GITHUB_RUN_ATTEMPT"] == "1" and row["attempt"] == 1
-            and number(row["run"]) == int(env["GITHUB_RUN_ID"]) and row["purpose"] == "execution"
-            and row["milestone"] == 1, "Unexpected publication run")
-    head = row["head"]
-    state, items = reviewed_plan(api, Review(repo, issue, row["proposal"]), head, row["pr"])
+            and number(row["run"]) == int(env["GITHUB_RUN_ID"]) and row["purpose"] == "execution",
+            "Unexpected publication run")
+    head, n = row["head"], number(row["milestone"])
+    review = Review(repo, issue, row["proposal"])
+    if env["GITHUB_EVENT_NAME"] == "issue_comment":
+        from .progression import authorize_run, recover, select
+        state, items, accepted = recover(api, review, head, row["pr"], env["GITHUB_SHA"])
+        authorize_run(api, env, state, head)
+        require(n == select(state, items) == row["stage"] == request["number"]
+                and request["accepted"] == accepted, "Wrong milestone")
+    else:
+        require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and n == 1, "Unexpected manual run")
+        state, items = reviewed_plan(api, review, head, row["pr"])
     decision = state["plan_review"]
     require(row["comment"] == decision["comment"] and row["through"] == decision["through"]
-            and request["requirements"] == state["requirements"] and request["milestone"] == items[0]
-            and "edit" in items[0]["capabilities"], "Review changed")
+            and request["requirements"] == state["requirements"] and request["milestone"] == items[n-1]
+            and "edit" in items[n-1]["capabilities"], "Review changed")
     rows = reservation(api, repo, request)
     policy = load_policy(api, env["GITHUB_SHA"], request)
     originals = {}
-    require(request["targets"] == targets(api, head, items[0]["scope"], originals=originals),
+    require(request["targets"] == targets(api, head, items[n-1]["scope"], originals=originals),
             "Edit authority changed")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

@@ -81,6 +81,7 @@ def _check(rows):
             require(number(r["milestone"]) <= number(r["through"]) <= 16
                     and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
             key += (r["milestone"],)
+            require(key not in keys, "Already reserved. Inspect the existing attempt before recovery.")
             # A fresh run can continue a contiguous prefix under the same approval.
             # Authentication of the actual checkpoints precedes the reservation.
             if "stage" in r:

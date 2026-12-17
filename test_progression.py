@@ -1,0 +1,146 @@
+"""Simulate independent fresh worker and publication jobs against durable Git state."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from autonomous import implementation, independent, plan_review, progression, verified_publication
+import test_handoffs
+from test_execution_pool import NOW, END
+from test_planner import item
+
+
+class Progression(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.event = Path(self.tmp.name) / "event.json"
+        self.chain = test_handoffs.Chain()
+        self.chain.initialize((item(1), item(2)))
+        self.f = self.chain.fixture
+        self.task = self.chain.task
+        self.env = dict(self.chain.env, GITHUB_EVENT_NAME="issue_comment", GITHUB_RUN_ID="202",
+                        GITHUB_EVENT_PATH=str(self.event), ANCHOR=self.task.head, PUBLISH="true")
+        self.event.write_text(json.dumps(self.f.event))
+        self.blobs = {}
+        self.policy = dict(milestones=[
+            dict(editable=["main.py"], checks=[dict(name=f"check-{n}", python="print(1)", stdout="1\n")])
+            for n in (1, 2)])
+
+    def api(self, path, method="GET", **data):
+        if path == "/git/ref/heads/main":
+            return dict(object=dict(sha=self.env["GITHUB_SHA"]))
+        if path == "/issues/comments/701":
+            return self.resume_comment
+        if path.startswith("/git/trees/"):
+            head = path.split("/")[-1].split("?")[0]
+            files = ({".engineering/verification.json": json.dumps(self.policy)}
+                     if head == self.env["GITHUB_SHA"] else self.task.trees[self.task.commits[head]])
+            tree = []
+            for name, content in files.items():
+                raw = content.encode()
+                sha = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+                self.blobs[sha] = raw
+                tree.append(dict(path=name, type="blob", mode="100644", size=len(raw), sha=sha))
+            return dict(truncated=False, tree=tree)
+        if path.startswith("/git/blobs/"):
+            raw = self.blobs[path.split("/")[-1]]
+            return dict(encoding="base64", content=base64.b64encode(raw).decode(), size=len(raw))
+        return self.chain.api(path, method, **data)
+
+    def claim(self):
+        def preflight(request):
+            self.check = verified_publication.load_policy(self.api, self.env["GITHUB_SHA"], request)
+        return implementation.claim(self.api, self.env, self.env["ANCHOR"], self.f.head,
+                                    18, 11, "none", lambda: NOW, preflight=preflight)
+
+    def step(self, status="passed"):
+        request = self.claim()
+        n = request["number"]
+        self.assertEqual(self.check["checks"][0]["name"], f"check-{n}")
+        before = self.chain.files().get("main.py", "")
+        raw = json.dumps(dict(summary="Proposed change", blockers=[],
+                              edits=[dict(path="main.py", before=before, after=f"value = {n}\n")]))
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            if before:
+                (project / "main.py").write_text(before, newline="\n")
+            hand = implementation.handoff(project, request, raw)
+            report = independent.verify(project, self.check, request, raw, hand, lambda *_: status)
+        verified_publication.publish(self.api, self.env, request, raw, hand, report)
+        return request
+
+    def resume(self):
+        self.env.update(GITHUB_RUN_ID="203", ANCHOR=self.task.head)
+        self.resume_comment = dict(self.f.comment, id=701, body=f"/resume-plan {self.task.head}")
+        event = dict(self.f.event, comment=self.resume_comment)
+        self.event.write_text(json.dumps(event))
+        with tempfile.TemporaryDirectory() as tmp:
+            head, state = plan_review.process(self.api, Path(tmp), self.env, event, self.f.now)
+        self.assertEqual(head, self.task.head)
+        return state
+
+    def test_approval_to_review_ready(self):
+        first, second = self.step(), self.step()
+        self.assertEqual(first["remaining"], ["Step 2"])
+        self.assertEqual(second["accepted"][0]["checks"], ["check-1"])
+        self.assertEqual(second["accepted"][0]["files"], ["main.py"])
+        self.assertEqual(self.chain.files()["main.py"], "value = 2\n")
+        self.assertIsNone(self.claim())
+        self.assertEqual([(r["stage"], r["run"]) for r in self.chain.ledger.records()], [(1, 202), (2, 202)])
+        self.assertIn("READY_FOR_REVIEW", next(v for k, v in self.chain.files().items() if k.endswith("progress.md")))
+
+    def test_lost_publication_ack_resumes_at_second_worker(self):
+        self.chain.lost = True
+        with self.assertRaises(TimeoutError):
+            self.step()
+        self.chain.lost = False
+        self.resume()
+        self.assertEqual(self.step()["number"], 2)
+        self.assertEqual([r["run"] for r in self.chain.ledger.records()], [202, 203])
+
+    def test_lost_model_response_never_retries(self):
+        self.claim()
+        self.resume()
+        with self.assertRaisesRegex(ValueError, "Already reserved"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 1)
+
+    def test_cancellation_revocation_or_tampering(self):
+        self.step()
+        self.f.api.issue["labels"] = []
+        with self.assertRaisesRegex(ValueError, "label removed"):
+            self.claim()
+        self.f.api.issue["labels"] = [{"name": "autonomous"}]
+        self.chain.files()["main.py"] = "unexpected"
+        with self.assertRaisesRegex(ValueError, "Accepted file changed"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 1)
+
+    def test_failed_verification_stops(self):
+        self.step("mismatch")
+        with self.assertRaises(ValueError):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 1)
+
+    def test_budget_and_missing_policy(self):
+        self.env["AUTONOMY_BUDGET"] = f"1:{END}"
+        self.step()
+        with self.assertRaisesRegex(ValueError, "exhausted"):
+            self.claim()
+        self.policy["milestones"].pop()
+        with self.assertRaisesRegex(ValueError, "Missing milestone policy"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 1)
+
+    def test_prefix_and_dependency_gate(self):
+        self.step()
+        state = self.resume()
+        state["plan_review"]["through"] = 1
+        self.assertIsNone(progression.select(state, self.f.plan))
+        state["plan_review"]["through"] = 2
+        state["milestones"][0]["status"] = "PLANNED"
+        with self.assertRaisesRegex(ValueError, "prerequisite"):
+            progression.select(state, self.f.plan)

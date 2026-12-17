@@ -60,24 +60,39 @@ def targets(api, head, paths, *, originals=None):
 
 
 def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, preflight=None):
-    """Authenticate the signed review and derive all edit authority from milestone one."""
+    """Reauthenticate the current task head before reserving exactly one attempt."""
     repo, issue = identity(env["GITHUB_REPOSITORY"], issue)
-    require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and check in ("none", "python-unittest"),
-            "Expected manual dispatch with a known check")
     require(re.fullmatch("[a-f0-9]{40}", proposal), "Invalid proposal revision")
     policy = Review(repo, issue, proposal)
-    state, items = reviewed_plan(api, policy, head, number(pr))
-    item = items[0]
+    context = {}
+    if env["GITHUB_EVENT_NAME"] == "issue_comment":
+        from .progression import authorize_run, recover, select
+        require(env.get("PUBLISH") == "true" and check == "none", "Expected verified execution")
+        head = api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"]
+        state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"])
+        authorize_run(api, env, state, head)
+        n = select(state, items)
+        if n is None:
+            return None
+        env = dict(env, ENGINEERING_STAGE=str(n))
+        context = dict(number=n, accepted=accepted,
+                       remaining=[i["title"] for i in items[n:state["plan_review"]["through"]]])
+    else:
+        require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and check in ("none", "python-unittest"),
+                "Expected manual dispatch with a known check")
+        state, items = reviewed_plan(api, policy, head, number(pr))
+        n = 1
+    item = items[n-1]
     caps = set(item.get("capabilities", []))
     require("edit" in caps and caps <= {"inspect", "edit", "test"}
             and (check == "none" or "test" in caps), "Missing approved capabilities")
     request = dict(requirements=state["requirements"], milestone=item, check=check,
-                   targets=targets(api, head, item["scope"]))
+                   targets=targets(api, head, item["scope"]), **context)
     require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
             "Unsafe or oversized request")
     if preflight:
         preflight(request)
-    receipt = reserve(api, env, state, head, 1, clock())
+    receipt = reserve(api, env, state, head, n, clock())
     live(api, state, head)
     require(clock() + 480 <= receipt["reservation"]["expires"], "Insufficient time for worker")
     return dict(request, scope=receipt["reservation"], ledger=receipt["ledger"])
@@ -204,7 +219,10 @@ def main(mode, env):
 
         request = claim(api, env, env["HEAD_SHA"], env["PROPOSAL"],
                         int(env["PR"]), int(env["ISSUE"]), env["CHECK"], preflight=preflight)
-        output("request", request)
+        if request is not None:
+            output("request", request)
+            with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+                print("head=" + request["scope"]["head"], file=stream)
         return
     require(mode in ("workspace", "handoff"), "Unknown operation")
     request = _json(env["REQUEST"])
