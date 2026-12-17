@@ -20,7 +20,7 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 
 Both prior callers must match the recorded version before an upgrade. Unknown files block adoption at managed paths. The installer writes the record last and attempts to restore prior content after a write failure. This is a working-tree operation on a trusted checkout with one writer. Review the diff in a single project PR. The CLI has no GitHub permissions and never reads the adopting repository's secrets or budget. Only the two workflow files and the generated record are managed.
 
-[Issue #65](https://github.com/bmantoni/autonomous-engineering/issues/65) tracks the broader lifecycle. The standard review caller can continue through approved edit milestones using project-specific checks. Consultation, external actions and merge approval remain separate.
+[Issue #65](https://github.com/bmantoni/autonomous-engineering/issues/65) tracks the broader lifecycle. The standard review caller can continue through approved edit milestones using project-specific checks. The owner can discuss plans and guide execution directly on the draft. External actions and merge approval remain separate.
 
 ## Cross-repository intake
 
@@ -36,6 +36,18 @@ The two example callers pin matching planning and review workflow revisions. The
 
 The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives contents read permission for checkout without persisted credentials. The Codex step uses the read-only profile and drops sudo. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. The planner stops until an owner decides.
 
+### Owner replies on standard task drafts
+
+[Increment 6](https://github.com/bmantoni/autonomous-engineering/issues/71) connects [owner comments](../autonomous/collaboration.py) to the standard review caller. The trusted controller checks the event against the live PR, issue, current checkpoint, owner identity and unchanged comment. Replies must be new top-level comments of at most 1,000 characters. Only personally owned repositories on main are supported. An unrelated PR is ignored. The controller scans at most 1,000 thread comments and refuses ambiguous history.
+
+The plan publisher marks its question with the proposal SHA. An ordinary approval must be the sole owner response to the current bot prompt. The controller recognizes complete phrases and numbered prefixes, then binds the decision to the exact owner text and proposal. The worker checks that decision again before reserving budget and before updating the draft branch. A newer owner reply invalidates a pending worker decision. Edited replies cannot supply authority.
+
+The bot asks up to three open questions at once. A numbered answer such as `2. PNG` records the answer text, comment ID and digest in the task checkpoint. Other questions remain open. Neither a numbered answer nor a model interpretation authorizes a worker. A later edit to a recorded answer stops the conversation for inspection. Keep confidential data out of every reply.
+
+An ambiguous reply may use one steering slot with no checkout. Only pause, clarification, revision requests and open question IDs are valid results. Before approval, a requested change or the final planning answer can reserve a separate replanning slot. The [proposal writer](../autonomous/reproposal.py) validates the revised milestones and file citations, records a new proposal and asks for fresh approval. Neither model job can dispatch workers. If the run fails after reservation, inspect the task, replies and ledger before taking further action.
+
+Once approved, the controller preserves accepted files and records pauses and replies alongside verification receipts. A change to approved scope blocks work for a fresh plan. Automatic replanning currently covers only unapproved proposals. A clear resume can continue within the original approval. It cannot cross a separate gate, reinstate a cancelled task or replace an uncertain paid attempt. A pause can prevent publication but cannot refund an in-flight call.
+
 ### Automatic milestone continuation
 
 [Increment 5](https://github.com/bmantoni/autonomous-engineering/issues/70) treats a new owner approval as authority to commit verified changes to the draft through the approved milestone. Existing review checkpoints retain their original meaning. The new controller marks fresh approvals with `automatic`. Only those approvals are eligible for this route.
@@ -47,7 +59,7 @@ The [review workflow](../.github/workflows/reusable-plan-review.yml) schedules a
 3. Reserve one execution slot against that exact head. Pass the agent the current checkout, earlier accepted paths, check names and receipt digests, plus remaining approved titles. Recheck the trigger and verified prefix before publication. A successful checkpoint supplies the base of the next worker.
 4. Stop when the approved prefix ends, the draft is ready, authorization disappears, a job fails or the budget runs out. Removing the label stops future authorization checks. Cancel the Actions run to stop queued work. Already reserved calls remain consumed.
 
-For recovery, inspect the task branch and ledger first. A new owner comment `/resume-plan CURRENT_DRAFT_SHA` starts a fresh run without extending approval. It must match the live head and the original approval must still be valid. An accepted commit survives a lost response. An unacknowledged paid attempt without a verified result blocks another debit. A failed verification requires investigation. A change of main revision after a verified milestone also stops this version. Do not reset the branch or reuse an old review-only approval.
+For recovery, inspect the task branch and ledger first. A clear owner reply such as “Yes, continue” starts a fresh run without extending approval. The optional `/resume-plan CURRENT_DRAFT_SHA` form must match the live head. The original approval must still be valid. An accepted commit survives a lost response. An unacknowledged paid attempt without a verified result blocks another debit. A failed verification requires investigation. A change of main revision after a verified milestone also stops this version. Do not reset the branch or reuse an old review-only approval.
 
 ### Multi-file implementation worker
 

@@ -44,7 +44,7 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@221f3fed96f0517f296efef53bb688448eb4a052
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@0aa06e6cd7258cec9471945695bae6e833fcc458
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:

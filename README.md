@@ -4,7 +4,7 @@ Track an engineering issue across processes, give reviewers a readable progress 
 
 ## From issue to review
 
-[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. The [standard integration](REUSABLE.md) supports intake, optional budgeted planning and owner review. Approving the plan authorizes verified commits to the draft PR within the approved milestones, project policy and shared budget. External operations, merges and natural-language steering remain separate. Existing execution trials need separate configuration.
+[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. The [standard integration](REUSABLE.md) supports intake, optional budgeted planning and owner review. Approving the plan authorizes verified commits to the draft PR within the approved milestones, project policy and shared budget. The owner can approve, pause, resume or request changes in ordinary PR comments. External operations and merges still require separate approval. Existing execution trials need separate configuration.
 
 ```mermaid
 flowchart TD
@@ -134,23 +134,33 @@ The standard installer includes the [review caller](examples/plan-review.yml) as
 reusable workflow and checkout action. The controller repository must be readable with
 the caller token. This version supports personal repositories owned by the reviewer.
 
-Read the proposal on the open task draft. Copy its full 40-character commit SHA from
-the proposal link and confirm it is still the head of the draft. Leave one new top-level
-PR comment using one of these forms, replacing SHA with that commit.
+Read the proposal and reply with a new top-level comment on the draft PR. The owner can use ordinary language. AE checks the live comment within 15 minutes and ignores edited replies for authorization.
+
+| Example owner reply | What AE does |
+| --- | --- |
+| “Looks good, go ahead!” | Approves the whole current plan if every milestone has the ordinary review gate. |
+| “Let's do the first three milestones.” | Approves milestones 1–3, subject to the same gate. |
+| “Actually, let's pause here.” | Pauses work. A running paid attempt may already have consumed a slot. |
+| “Yes, continue.” | Resumes eligible work within the existing approval. |
+| “1. Use PNG.” | Records an answer to question 1 if it is open. Other questions stay open. |
+| “I like it, but let's keep the resolution configurable.” | Requests a revision. A new proposal requires a fresh decision. |
+| “Stop.” | Cancels the task. |
+
+**Approval can start paid work immediately.** Approving through 3 can spend up to three execution slots. The issue must stay open, unchanged and labeled `autonomous`. Each automatic milestone needs edit and test capabilities and must fit `.engineering/verification.json`. No reply authorizes a deployment or merge.
+
+Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering the last planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. The controller never treats a model classification as permission to approve or resume.
+
+### Optional precise commands
+
+Use the proposal commit for approval or revision and the current draft head for recovery. Replace SHA with the full commit ID.
 
 ```text
 /approve-plan SHA through 3
 /revise-plan SHA Clarify how the offline preview will be checked.
+/resume-plan SHA
 ```
 
-Approval covers milestones one through the specified number, inclusive. Each must have
-the review category. Revision requests accept a single line up to 1,000 characters.
-Keep the issue open, unchanged and labeled `autonomous`. The workflow checks the live
-comment within 15 minutes. Edited comments and reruns are ineligible.
-
-**Approving through 3 can spend up to three implementation slots.** You do not need to dispatch workers or authorize individual commits. Each milestone must include edit and test capabilities and fit the project's `.engineering/verification.json`. A revision request pauses work. Neither command authorizes deployment or merging.
-
-If an approved run stops between milestones, inspect the draft and [ledger](BUDGET.md#audit-and-revocation). To continue, post `/resume-plan SHA` using the **current draft head**. This keeps the original scope. A paid attempt without a verified checkpoint stays reserved and cannot automatically run again. Old review-only approvals stay paused after an upgrade. See [continuation and recovery](docs/project-context.md#automatic-milestone-continuation).
+If a run stops, inspect the draft and [ledger](BUDGET.md#audit-and-revocation) before continuing. A paid attempt without a verified checkpoint stays reserved. Old review-only approvals stay paused after an upgrade. See [owner replies](docs/project-context.md#owner-replies-on-standard-task-drafts) and [continuation and recovery](docs/project-context.md#automatic-milestone-continuation).
 
 The [execution guide](EXECUTION.md) describes how workers reserve slots from
 the same allowance as planning, steering and replanning. The [scoped worker](EXECUTION.md#scoped-worker)

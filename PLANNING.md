@@ -21,7 +21,7 @@ The controller checks the issue, live label when applicable, linked draft and si
 
 Before calling Codex, a fast-forward reservation commit records the run. A separate job with only contents read permission checks out the caller revision without persisting credentials. The publisher accepts at most 16 ordered milestones with unique titles, one criterion each, distinct earlier dependencies, verification, risk and a review category. Every criterion must be covered. These checks enforce structure. The owner must evaluate feasibility, accuracy and safety.
 
-Read `proposal.json` and `progress.md` on the task branch. Both are committed with the waiting checkpoint. Record feedback on the draft. The [owner approval command](README.md#record-a-plan-decision) authorizes automatic verified draft commits within the requested prefix and shared allowance. A rejected result blocks the task. An interrupted reservation, changed request, expired grant or moved branch may require manual investigation. Inspect the head and usage before taking any further action. Never rewind the branch to retry.
+Read `proposal.json` and `progress.md` on the task branch. Both are committed with the waiting checkpoint. Record feedback on the draft. A [clear owner approval](README.md#record-a-plan-decision) authorizes automatic verified draft commits within the requested prefix and shared allowance. A rejected result blocks the task. An interrupted reservation, changed request, expired grant or moved branch may require manual investigation. Inspect the head and usage before taking any further action. Never rewind the branch to retry.
 
 ## Repository-aware planning
 
