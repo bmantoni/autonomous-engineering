@@ -23,6 +23,10 @@ Before calling Codex, a fast-forward reservation commit records the run. A separ
 
 Read `proposal.json` and `progress.md` on the task branch. Both are committed with the waiting checkpoint. Record feedback on the draft. No reply launches execution in this version. A rejected result blocks the task. An interrupted reservation, changed request, expired grant or moved branch may require manual investigation. Inspect the head and usage before taking any further action. Never rewind the branch to retry.
 
+## Repository-aware planning
+
+[Increment 2](https://github.com/bmantoni/autonomous-engineering/issues/67) uses the signed intake base as the only source of repository context. The trusted controller selects bounded excerpts before reserving a planning slot. The model receives data without repository access. The publisher checks citations, proposed scope, owner questions and requested capabilities. Review still stops before execution.
+
 ## Comparison protocol
 
 Use the preserved visualizer request with equivalent acceptance criteria on a fresh issue. Keep the baseline branch and conversation out of the prompt. Freeze the generated proposal before comparing it to the six-milestone baseline. Assess coverage, ordering, independently measurable checks, risk and approval boundaries, and likely handoff costs. Do not infer execution speed or cost from a proposal. A plan alone cannot verify a GPU render.
