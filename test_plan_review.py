@@ -47,7 +47,7 @@ class Review(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 result = plan(api, Path(tmp), env, mode, 1700000000)
                 if mode == "claim":
-                    env.update(CLAIM=result["claim"], ANSWER=answer(*self.plan))
+                    env.update(CLAIM=result["claim"], SOURCES=result["sources"], ANSWER=answer(*self.plan))
         env["GITHUB_EVENT_NAME"] = "issue_comment"
         head = self.head = "a" * 40
         api.commits[head] = api.commits[api.head]
@@ -128,6 +128,12 @@ class Review(unittest.TestCase):
         path = next(k for k in self.files if k.endswith("proposal.json"))
         self.files[path] = answer(item(1), item(2))
         self.rejected()
+
+    def test_changed_scope_or_evidence_is_not_the_reviewed_checkpoint(self):
+        path = next(k for k in self.files if k.endswith("proposal.json"))
+        for change in (dict(scope=["other.py"]), dict(evidence=["main.py"]), dict(capabilities=["test"])):
+            self.files[path] = answer(dict(self.plan[0], **change), self.plan[1])
+            self.rejected()
 
     def test_scope(self):
         for tail in ("0", "2", "3", "1 and deploy", "1\n"):

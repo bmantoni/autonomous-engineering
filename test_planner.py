@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -12,7 +13,8 @@ from test_intake import Remote
 
 def item(i):
     return dict(title=f"Step {i}", criterion=i, depends_on=list(range(1, i)),
-                verification="Run unit tests", risk="Changed input", approval="review")
+                verification="Run unit tests", risk="Changed input", approval="review",
+                scope=["main.py"], evidence=["README.md"], capabilities=["edit", "test"], questions=[])
 
 
 def answer(*items):
@@ -41,10 +43,17 @@ class Service(Remote):
             return {}
         if path.startswith("/commits/"):
             return self.history[path.split("/")[-1]]
-        if path == "/contents?ref=base":
-            return [{"name": "README.md"}, {"name": ".autonomous"}, {"name": "main.py"}]
-        if path == "/contents/README.md?ref=base":
-            return dict(type="file", size=5, encoding="base64", content="SGVsbG8=")
+        if path == "/git/trees/base?recursive=1":
+            self.blobs = {}
+            tree = []
+            for name, data in {"README.md": b"Hello", "main.py": b"pass"}.items():
+                sha = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+                self.blobs[sha] = data
+                tree.append(dict(type="blob", mode="100644", path=name, size=len(data), sha=sha))
+            return dict(tree=tree, truncated=False)
+        if path.startswith("/git/blobs/"):
+            data = self.blobs[path.split("/")[-1]]
+            return dict(size=len(data), encoding="base64", content=base64.b64encode(data).decode())
         result = super().__call__(path, method, **data)
         if path == "/git/trees":
             # GitHub preserves unmodified entries when the writer supplies base_tree.
@@ -98,6 +107,13 @@ class Planner(unittest.TestCase):
         self.assertEqual(args["permission-profile"], ":read-only")
         schema = json.loads(args["output-schema"])
         self.assertEqual(set(schema["properties"]["milestones"]["items"]["required"]), set(item(1)))
+        self.assertEqual(jobs["claim"]["outputs"]["sources"], "${{ steps.reserve.outputs.sources }}")
+        self.assertEqual(jobs["publish"]["steps"][-1]["env"]["SOURCES"], "${{ needs.claim.outputs.sources }}")
+        review = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
+        pins = [job["steps"][0]["with"]["ref"] for job in
+                (jobs["claim"], jobs["publish"], review["jobs"]["review"])]
+        self.assertEqual(len(set(pins)), 1)
+        self.assertRegex(pins[0], "^[a-f0-9]{40}$")
 
     def setUp(self):
         self.api = Service()
@@ -118,8 +134,9 @@ class Planner(unittest.TestCase):
     def test_handoff(self):
         claim = self.call()
         context = json.loads(claim["payload"])
-        self.assertEqual(context["entries"], ["README.md", "main.py"])
-        self.assertEqual(context["readme"], "Hello")
+        self.assertEqual({e["path"]: e["text"] for e in context["excerpts"]},
+                         {"README.md": "Hello", "main.py": "pass"})
+        self.env["SOURCES"] = claim["sources"]
         self.call("finish", CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
         files = self.api.trees[self.api.commits[self.api.head]]
         self.assertEqual(len(files), 3)
@@ -127,6 +144,14 @@ class Planner(unittest.TestCase):
         self.assertEqual(len(self.api.comments), 1)
         with self.assertRaises(ValueError):
             self.call()
+
+    def test_unseen_citation_blocks_publication(self):
+        claim = self.call()
+        with self.assertRaises(ValueError):
+            self.call("finish", CLAIM=claim["claim"], SOURCES=claim["sources"],
+                      ANSWER=answer(dict(item(1), evidence=["private.py"]), item(2)))
+        files = self.api.trees[self.api.commits[self.api.head]]
+        self.assertFalse(any(path.endswith("proposal.json") for path in files))
 
     def test_interrupt_and_wrong_run(self):
         claim = self.call()["claim"]
