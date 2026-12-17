@@ -72,8 +72,16 @@ def process(api, root, env, event, now):
             and pull["base"]["ref"] == "main" and pull["state"] == "open" and pull["draft"]
             and not pull.get("locked"), "Expected an open task draft")
     issue = int(match[1])
-    task, s, items = checkpoint(api, root, repo, issue, pr, head)
-    review = decision(original["body"], head, items)
+    resume = original["body"] == f"/resume-plan {head}"
+    if resume:
+        from .handoffs import _load
+        task, _, doc = _load(api, root, repo, issue, head)
+        s = doc["state"]
+        require(s.get("automatic") and s.get("plan_review") and s["plan_review"]["through"] and
+                s["activity"] in ("plan_review", "verify"), "No approved work to resume")
+    else:
+        task, s, items = checkpoint(api, root, repo, issue, pr, head)
+        review = decision(original["body"], head, items)
     live = api(f"/issues/{issue}")
     authorize(repo, owner, "issues", issue, live)
     require(live["title"] + "\n\n" + live["body"] == s["requirements"]
@@ -88,22 +96,33 @@ def process(api, root, env, event, now):
             comment["created_at"] == original["created_at"] == original["updated_at"]
             and created >= datetime.fromisoformat(s["updated"])
             and 0 <= (now - created).total_seconds() <= 900, "Ineligible review comment")
+    if resume:
+        return head, s
     task.apply(s["revision"], "plan_review", comment=cid, **review,
+               **({"automatic": True} if review["through"] else {}),
                next_action="Review the requested changes." if review["changes"] else
-                           "Await separate execution authorization. No worker started.")
+                           "Proceed within the approved scope, verification policy and shared budget.")
     latest = api(f"/pulls/{pr}")
     require(latest["draft"] and latest["state"] == "open" and not latest.get("locked")
             and latest["head"]["sha"] == head and latest["head"]["ref"] == branch
             and latest["head"]["repo"]["full_name"].lower() == repo and latest["base"]["ref"] == "main"
             and api(f"/git/ref/heads/{branch}")["object"]["sha"] == head,
             "Draft changed during review")
-    return publish(api, task, root, head, branch, False)
+    return publish(api, task, root, head, branch, False), task.load()
 
 
 if __name__ == "__main__":
     env = os.environ
     with tempfile.TemporaryDirectory() as tmp:
-        sha = process(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env,
-                      json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes()), datetime.now(timezone.utc))
+        event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
+        sha, state = process(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env,
+                             event, datetime.now(timezone.utc))
+        review = state["plan_review"]
+        remaining = (review["through"] or 0) - len(state.get("handoffs", []))
+        with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            for key, value in dict(issue=state["issue"], pr=state["pr"], anchor=sha,
+                                   proposal=review["head"], slots=json.dumps(list(range(1, remaining+1)))).items():
+                print(f"{key}={value}", file=output)
         with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(f"Recorded plan review at {sha}. Execution remains paused.\n")
+            summary.write(f"Reviewed checkpoint {sha}. {remaining} approved milestones remaining. "
+                          "Workers require project checks and available budget.\n")

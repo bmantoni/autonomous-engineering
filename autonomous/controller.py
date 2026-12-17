@@ -54,7 +54,7 @@ def _handoff(s, action, d):
     require(s["activity"] in ("plan_review", "verify", "steer_resume") and s["active"] is None
             and index == len(history) + 1 and index <= number(s["plan_review"]["through"])
             and all(h["outcome"] == "PASSED" and
-                    (h["run"] == run and "stage" in h if staged else h["run"] != run)
+                    ("stage" in h if staged else h["run"] != run)
                     for h in history)
             and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
             and re.fullmatch("[a-f0-9]{64}", text(d["receipt"])), "Invalid handoff")
@@ -102,6 +102,10 @@ def transition(s, action, d):
             return
         require(action == "cancel", "Reviewed plans remain paused pending a trusted handoff")
     if action == "plan_review":
+        if "automatic" in d:
+            d = d.copy()
+            require(d.pop("automatic") is True and d.get("through"), "Expected an approval")
+            s["automatic"] = True
         fields(d, "comment", "head", "through", "changes")
         require(status == "WAITING_FOR_INPUT" and s["suspended"] == "PLANNING"
                 and s["activity"] == "ask" and s["pr"] and s["milestones"]
@@ -115,7 +119,8 @@ def transition(s, action, d):
             require(number(d["through"]) <= len(s["milestones"]) and d["changes"] is None,
                     "Invalid review scope")
             decision = f"Approved milestones 1–{d['through']} at {d['head']}"
-            pending = "Execution policy and separate authorization required."
+            pending = ("Approved for verified draft commits within policy and budget." if s.get("automatic")
+                       else "Execution policy and separate authorization required.")
         s["decisions"].append(dict(comment=d["comment"], question=s["pending"], decision=decision))
         s["processed"].append(d["comment"])
         s.update(plan_review=dict(d), pending=pending)

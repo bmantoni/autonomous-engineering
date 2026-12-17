@@ -61,7 +61,7 @@ def _legacy(api, repo):
 
 def _check(rows):
     keys, runs, limits, counts = set(), set(), {}, {}
-    chains = {}
+    chains, prefixes = {}, {}
     for r in rows:
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
@@ -81,14 +81,17 @@ def _check(rows):
             require(number(r["milestone"]) <= number(r["through"]) <= 16
                     and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
             key += (r["milestone"],)
-            # A hosted chain has one dispatch ID but a separate job per approved stage.
+            # A fresh run can continue a contiguous prefix under the same approval.
+            # Authentication of the actual checkpoints precedes the reservation.
             if "stage" in r:
                 names.append("stage")
                 stage = number(r["stage"])
                 scope = (issue, r["pr"], r["proposal"], r["comment"], r["through"])
                 require(stage == r["milestone"] and (kind, run) not in runs
-                        and chains.get(run, (scope, 0)) == (scope, stage-1),
+                        and prefixes.get(scope, 0) == stage-1
+                        and chains.get(run, (scope, stage-1)) == (scope, stage-1),
                         "Invalid chain stage")
+                prefixes[scope] = stage
                 chains[run] = (scope, stage)
                 attempt += (stage,)
             else:
