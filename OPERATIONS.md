@@ -22,13 +22,30 @@ Suppose `build-and-deploy.yml` builds every PR and deploys on merge. Decide whic
 3. Reuse the scripts behind your workflow from `.engineering/execute.py`, or adapt the example workflow to call your existing automation. Preserve the approved revision, limits and duplicate protection. If you start another workflow, wait for its result and verify the actual output. A successful dispatch only confirms submission.
 4. Decide which trigger owns deployment. If AE approval should be mandatory, remove or gate the old automatic deployment path before enabling the new one. Registering an operation leaves existing triggers unchanged. Otherwise merging the task could deploy it before approval or deploy it twice.
 
-For a **local packaging job**, the build runner can create the archive without calling a hosting service. Save it somewhere the separate verification job can read it, such as a workflow artifact. Have the verifier retrieve that exact archive, inspect its contents and compute its checksum. The example uses GitHub-hosted runners. Registration alone cannot run commands on a developer's laptop.
+## Choosing an approval category
+
+| `approval` | Use it for | `max_cost_cents` | Workflow access |
+| --- | --- | --- | --- |
+| `local` | Build, package or generate a report on the runner | Exactly `0` | No provider token or deployment environment |
+| `spend` | A separately budgeted service job | Positive ceiling | Protected project environment and provider token |
+| `deployment` | Change a running environment or publish a release | Positive ceiling | Protected project environment and provider token |
+
+All three require an owner preview and manual approval. A local package is a file for review. Publishing it to a registry is a separate decision. The zero ceiling authorizes no provider spending. Normal GitHub runner and artifact storage charges may still apply. The runner has network access, so review the build scripts and dependencies. The catalog cannot prevent arbitrary project code from contacting a service.
+
+## Try a local package
+
+The [working example](examples/local-package) builds a ZIP with the reviewed README and source revision. It needs Python 3.11 or newer, a `README.md` on main and no provider account. Here, local means on the GitHub Actions runner. It does not start a process on the owner's laptop.
+
+1. On a project branch, copy [the workflow](examples/project-operation.yml) to `.github/workflows/project-operation.yml`. Copy [operations.json](examples/local-package/operations.json), [execute.py](examples/local-package/execute.py) and [verify.py](examples/local-package/verify.py) into `.engineering/`. If files already exist, integrate the example by operation name and preserve existing handlers.
+2. Allow the pinned checkout, upload-artifact and download-artifact actions in your repository. Skip the provider environment and token for local-only projects. Run the [setup check](#agent-assisted-setup) and review the diff before merging.
+3. Follow [preview and authorization](#preview-and-authorize) with operation `package-docs` and parameters `{}`. The task must be ready for review or waiting at this exact local milestone. The owner reviews the zero ceiling, time limit and checks before approving.
+4. On success, download the workflow artifact named `operation-RUN_ID`. Its `result.bin` is a ZIP in this example. Compare the SHA-256 of that file to the verified receipt. The template requests seven days of artifact retention. Treat artifacts as visible to repository readers and omit confidential output.
+
+To use your own build, write a single ordinary file to the path in `AE_RESULT`. Bundle multiple outputs in an archive. The independent job downloads the artifact from the same run, hashes it and gives its own copy to the verifier through `AE_RESULT`. The verifier must inspect the contents and report that file's SHA-256. An absent file, failed check or hash mismatch prevents a verified receipt. A report file also works for a build that has no release artifact.
 
 ## What registration enables today
 
 The owner reviews the proposed operation in the plan. To run it, the owner first merges the task record and reviewed project files onto `main`, then previews and approves the exact request in GitHub Actions. A plan approval or PR reply cannot start it. AE records one attempt per issue and operation name, so use ordinary CI for repeated checks during development.
-
-The current [workflow template](examples/project-operation.yml) assumes a service credential and supports only `deployment` and `spend` approval gates with positive resource and cost ceilings. For a release treated as a deployment, a credential-free runner can omit the `PROVIDER_TOKEN` mapping and its nonempty check. The ceiling is a maximum and does not imply a charge. A strict zero-cost policy or a distinct packaging gate is not currently supported. Keep such jobs in existing automation when neither gate fits.
 
 ## Agent-assisted setup
 
@@ -48,7 +65,7 @@ The command validates the catalog and checks that all three project files exist.
 
 ## Install in the adopting repository
 
-Keep the two standard callers unchanged. Review [the optional example](examples/project-operation.yml) and copy it to `.github/workflows/project-operation.yml`. Its exact path is checked. The project maintains this workflow and updates its AE pin explicitly. Use a protected main-only `project-operation` environment. If the task calls a service, give it a least-privilege `PROVIDER_TOKEN`. Protect main and the operation refs against deletion, force pushes and unauthorized changes. Retain the controller commits when merging AE upgrades.
+Keep the two standard callers unchanged. Review [the optional example](examples/project-operation.yml) and copy it to `.github/workflows/project-operation.yml`. Its exact path is checked. The project maintains this workflow and updates its AE pin explicitly. For `spend` and `deployment` only, use a protected main-only `project-operation` environment with a least-privilege `PROVIDER_TOKEN`. Protect main and the operation refs against deletion, force pushes and unauthorized changes. Retain the controller commits when merging AE upgrades.
 
 Add `.engineering/operations.json` on main. For example, a project could allow a small export with a 25-cent ceiling.
 
@@ -68,18 +85,18 @@ Add `.engineering/operations.json` on main. For example, a project could allow a
 }
 ```
 
-The catalog is optional. Keep it under 32,000 bytes with 1–32 named operations. Use lowercase names starting with a letter, followed by letters, digits or hyphens, up to 40 characters. Describe when to use each operation in a single-line `purpose` of up to 240 characters. Set `approval` to `spend` or `deployment`. Both require a separate manual owner dispatch. List 1–16 distinct check names. The planner reads this contract when proposing or revising work.
+The catalog is optional. Keep it under 32,000 bytes with 1–32 named operations. Use lowercase names starting with a letter, followed by letters, digits or hyphens, up to 40 characters. Describe when to use each operation in a single-line `purpose` of up to 240 characters. Choose `local`, `spend` or `deployment` using the [approval table](#choosing-an-approval-category). List 1–16 distinct check names. The planner reads this contract when proposing or revising work.
 
 Every named input is required. Values can be bounded nonnegative integers, exact choices or booleans. Use immutable public IDs or content hashes for inputs like assets. Keep secrets, URLs with tokens, raw commands and sensitive data out of the policy, inputs and receipts. AE accepts up to 16 inputs, 16 checks, 3,600 seconds, 1,024 units and 1,000,000 cents. Choose much smaller project limits where appropriate.
 
 Supply two reviewed project scripts. Both read the JSON environment variable `WORK` containing `order`, `approval`, `run`, `claim` and `path`.
 
-1. `.engineering/execute.py` runs the approved task and receives any required service credential. Select a fixed adapter by `order.operation`. Use `order.inputs` with `order.revision` and the exact `order.limits`. Refuse to start if the approval expired or the job cannot stay within the time, unit and cost ceilings. Run once, wait for completion and store the output under the approval digest and run ID. Exit nonzero on failure or uncertainty. For remote jobs, use the digest as the service idempotency key and enforce limits at the service. A runner timeout cannot stop independent remote work.
-2. `.engineering/verify.py` runs on a fresh runner without the execution credential. Locate the actual result independently by approval and run, check its provenance and every declared condition, and hash the verified bytes. Give this job separate read-only access if needed. Append a single line to `GITHUB_OUTPUT` with `evidence=` followed by compact JSON containing `approval` (digest), `run` (integer), `sha256` (64 lowercase hex digits) and `checks` (exact map of check names to booleans). Only all-true checks qualify. The project verifier is trusted to perform real checks. AE validates the report and binding.
+1. `.engineering/execute.py` runs the approved task and receives any required service credential. Select a fixed adapter by `order.operation`. Use `order.inputs` with `order.revision` and the exact `order.limits`. Refuse to start if the approval expired or the job cannot stay within the time, unit and cost ceilings. Run once and wait for completion. For local operations write to `AE_RESULT`. For service jobs store the output under the approval digest and run ID. Exit nonzero on failure or uncertainty. For remote jobs, use the digest as the service idempotency key and enforce limits at the service. A runner timeout cannot stop independent remote work.
+2. `.engineering/verify.py` runs on a fresh runner without the execution credential. Read `AE_RESULT` for a local job or find the service result by approval and run, check its provenance and every declared condition, and hash the verified bytes. Give this job separate read-only access if needed. Append a single line to `GITHUB_OUTPUT` with `evidence=` followed by compact JSON containing `approval` (digest), `run` (integer), `sha256` (64 lowercase hex digits) and `checks` (exact map of check names to booleans). Only all-true checks qualify. The project verifier is trusted to perform real checks. AE validates the report and binding.
 
 ## Preview and authorize
 
-1. Review and merge the task checkpoint onto main with explicit merge approval. Keep the original owner-authored issue unchanged, open and labeled `autonomous`. The task must be ready for review or waiting at the next deployment or spend milestone after verified prerequisites. A draft alone cannot supply executable project code.
+1. Review and merge the task checkpoint onto main with explicit merge approval. Keep the original owner-authored issue unchanged, open and labeled `autonomous`. The task must be ready for review or waiting at the next named project operation milestone after verified prerequisites. A draft alone cannot supply executable project code.
 2. As owner, dispatch **Project operation** on main. Enter the issue number, operation (for example `export`), parameters (for example `{"count":2,"format":"csv","fast":false}`), a Unix expiry within 24 hours and `preview`. Inspect the order printed by the claim job. Preview makes no claim and releases no provider credential.
 3. To authorize that one request, dispatch again with the same inputs and replace `preview` with its 64-character approval digest. Any revision, task, operation, input, limit, check or expiry change requires a new preview. The digest identifies the order. GitHub authenticates the owner. Replies and plan approval cannot substitute for this dispatch.
 4. Follow the receipt link in the run summary. AE creates `operations/issue-N/NAME` from the reviewed revision with a task-side `operations/NAME.json` receipt. The task snapshot and main stay unchanged. A confirmed claim allows the project job to start after another eligibility check. The record job can finish after approval expiry.

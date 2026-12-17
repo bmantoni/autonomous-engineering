@@ -10,6 +10,8 @@ Give the agent a trusted AE checkout and your project checkout. Use the followin
 
 > Read REUSABLE.md, the project instructions and current workflow configuration. On a project branch, check whether AE is already installed. Prepare an install or upgrade of both standard callers from the reviewed AE commit. Preserve existing project policies and report any drift before overwriting changes. Run the installer check and show me the diff and remaining GitHub settings. Identify verification needs. If the project wants AE to coordinate a separately approved task such as packaging a release or deploying it, follow the optional OPERATIONS.md setup guide and propose project-specific limits for my review. Keep credentials out of the repository and stop before merging, dispatching or spending.
 
+For a project that needs only a build or package, start with the [local ZIP example](OPERATIONS.md#try-a-local-package). It skips provider setup and uses two additional pinned GitHub artifact actions.
+
 The [operation setup guide](OPERATIONS.md#agent-assisted-setup) includes a read-only check for the project-owned files. The standard installer manages only the two callers and installation record. Review the optional operation workflow pin when upgrading.
 
 ## Install on a review branch

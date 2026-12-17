@@ -13,4 +13,4 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@1b8877eda5f524d1401b66a76941354b79103ac0
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@41cf04df8f38e4e22df098aa3665f87ef0bc204c

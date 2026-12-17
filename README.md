@@ -58,6 +58,8 @@ Set up [project verification](docs/project-context.md#independent-verification-a
 - **Deploy a specific revision** — register the deployment if you want AE to coordinate that decision. If your existing workflow already deploys on merge and you want to keep that behavior, leave it alone.
 - **Package a release** — a throwaway test build can stay in CI. Producing a retained release archive for approval and verification can be an operation, even when all the work happens on one runner.
 
+For a [runner-only build or release package](OPERATIONS.md#try-a-local-package), choose `local` with a zero provider spending ceiling. The owner approves the task and a separate job verifies the artifact. No deployment access or provider credential is needed. Normal GitHub usage charges may apply.
+
 Registration is optional. AE reads the operations you declare in `.engineering/operations.json`. It cannot register an existing GitHub Actions workflow by filename alone. See [how to reuse existing automation](OPERATIONS.md#reusing-an-existing-workflow) and [agent-assisted setup](OPERATIONS.md#agent-assisted-setup).
 
 ## Install in another repository

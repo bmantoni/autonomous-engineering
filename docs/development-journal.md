@@ -1,5 +1,11 @@
 # Development journal
 
+## December 17, 2026 · Building a package without deploying it
+
+A build can produce a release candidate that deserves owner approval even when it uses no paid service. We added a local operation category with zero provider spend. The build and verifier run separately. A retained package is an output for review. Publishing it remains a separate decision.
+
+In a disposable project the example built a ZIP from the reviewed README and revision. The verifier read a copy in a separate directory, checked both entries and reported the archive hash. An altered source file failed verification. The example passed the setup check without a provider account. The full local suite passed 282 tests with six skips plus eight separate spike cases. Hosted artifact transfer and retention remain untested. GitHub runner and storage usage can still carry charges.
+
 ## December 17, 2026 · Discovering project operations
 
 The owner asked how AE could plan verification for a project without learning its domain. We put the operation's purpose, input contract, limits, gate and checks together in the adopting project. Both planners receive the declarations. The publisher checks references against the pinned revision. Naming an operation in a plan leaves execution behind the separate owner dispatch.

@@ -47,7 +47,7 @@ The planner uses each purpose, input schema, resource ceilings and independent c
 | scope | Up to six proposed relative paths, required for edits. Workflow paths require deployment or clarification review. |
 | evidence | One to four distinct eligible paths from the pinned tree when evidence is available. |
 | questions | One to three owner questions for a clarification milestone. Empty for other categories. |
-| capabilities | One or more of inspect, edit, test, spend, deployment and destructive. External requests require a matching separate gate. |
+| capabilities | One or more of inspect, edit, test, local, spend, deployment and destructive. Use local only for a named, separately approved runner task with zero provider spending. Keep routine checks under test. |
 
 Without evidence, only inspection and clarification with empty scope are accepted. The publisher independently fetches the intake tree and verifies each cited blob by path, size, Git hash and content filters. An incomplete tree blocks validation. The owner must check whether the evidence supports the conclusions and project guidance was followed. The plan records scope and capabilities for discussion. Neither grants permission to change files, spend money or invoke an operation.
 
