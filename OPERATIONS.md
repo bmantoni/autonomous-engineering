@@ -1,16 +1,42 @@
-# Project-owned operations
+# When to register a project operation
 
-[Increment 7](https://github.com/bmantoni/autonomous-engineering/issues/72) adds an optional project workflow for external work. A reviewed revision on main contains the operation policy, workflow, and task checkpoint. The project owns the provider, credentials, resource enforcement and independent verification. AE coordinates authorization and records a separate receipt under the task directory on an operation branch.
+A **project operation** is a named task that AE can propose in a plan, pause for the owner's approval and track through independent verification. Examples include deploying a release, producing a signed package or running a costly integration test. Where the work runs is secondary.
 
-An owner previews the exact request and explicitly approves its digest by manual dispatch. A new durable ref claims the operation before the project receives a work order. If confirmation is lost, stop and inspect the ref and provider. No automatic retry, merge or charge against AUTONOMY_BUDGET follows.
+**Would you want AE to ask “Should I run this for this exact revision with these inputs?” and then show evidence of the result?** If so, register the task. If your existing automation already runs at the right time and you only need its usual results, keep it as it is. Projects can use AE without registering any operations.
+
+| What you want | Where it belongs |
+| --- | --- |
+| Compile and run tests on every pull request | Existing CI |
+| Require a supported offline check before AE commits a change | [Project verification policy](docs/project-context.md#independent-verification-and-publication) |
+| Build a temporary package to check that it compiles | CI or a supported verification check |
+| Produce and retain a release archive for a specific revision, then independently check its contents and checksum | A project operation if you want AE to coordinate the release |
+| Keep automatic deployment on merge | Existing deployment workflow |
+| Choose when to deploy a reviewed revision and record which version actually went live | A project operation |
+
+## Reusing an existing workflow
+
+Suppose `build-and-deploy.yml` builds every PR and deploys on merge. Decide which part you want AE to coordinate.
+
+1. Keep the routine build and test steps in CI. If deployment should require a separate decision, register a name such as `deploy-staging`. If packaging and deployment need different decisions, give them separate operations.
+2. Describe each operation in `.engineering/operations.json`. The planner reads its purpose, inputs, limits and checks. **Adding a workflow filename alone does not connect it to AE.** The project supplies the code that runs the task and verifies the result.
+3. Reuse the scripts behind your workflow from `.engineering/execute.py`, or adapt the example workflow to call your existing automation. Preserve the approved revision, limits and duplicate protection. If you start another workflow, wait for its result and verify the actual output. A successful dispatch only confirms submission.
+4. Decide which trigger owns deployment. If AE approval should be mandatory, remove or gate the old automatic deployment path before enabling the new one. Registering an operation leaves existing triggers unchanged. Otherwise merging the task could deploy it before approval or deploy it twice.
+
+For a **local packaging job**, the build runner can create the archive without calling a hosting service. Save it somewhere the separate verification job can read it, such as a workflow artifact. Have the verifier retrieve that exact archive, inspect its contents and compute its checksum. The example uses GitHub-hosted runners. Registration alone cannot run commands on a developer's laptop.
+
+## What registration enables today
+
+The owner reviews the proposed operation in the plan. To run it, the owner first merges the task record and reviewed project files onto `main`, then previews and approves the exact request in GitHub Actions. A plan approval or PR reply cannot start it. AE records one attempt per issue and operation name, so use ordinary CI for repeated checks during development.
+
+The current [workflow template](examples/project-operation.yml) assumes a service credential and supports only `deployment` and `spend` approval gates with positive resource and cost ceilings. For a release treated as a deployment, a credential-free runner can omit the `PROVIDER_TOKEN` mapping and its nonempty check. The ceiling is a maximum and does not imply a charge. A strict zero-cost policy or a distinct packaging gate is not currently supported. Keep such jobs in existing automation when neither gate fits.
 
 ## Agent-assisted setup
 
-Start with [the standard installation](REUSABLE.md). If all checks run locally without external access, use [verification policy](docs/project-context.md#independent-verification-and-publication) and omit the operation catalog. For external work, give your coding agent the following request with both checkouts available.
+Start with [the standard installation](REUSABLE.md). Once you have identified a task that needs separate approval, give your coding agent the following request with both checkouts available.
 
-> Read the project's AGENTS.md and AE's OPERATIONS.md. Inspect existing workflows, scripts, tests and verification policy. Identify which checks need outside resources. Propose a table with each operation's purpose, typed inputs, approval gate, resource ceilings, independent evidence and failure handling. Ask me for missing spending limits and approval decisions. Never request secret values.
+> Read the project's AGENTS.md and AE's OPERATIONS.md. Inspect existing workflows, scripts, tests and verification policy. Separate routine CI, required AE checks and operations that need individual approval. Identify scripts we can reuse and existing triggers that might duplicate work. Propose a table with each operation's purpose, typed inputs, approval gate, resource ceilings, independent evidence and failure handling. Ask me for missing spending limits and approval decisions. Never request secret values.
 >
-> On a project branch, reuse existing project functions where possible. Prepare the optional workflow, catalog and two adapters described below. Leave the standard AE callers untouched. Add offline tests using a fake provider for successful verification, invalid inputs, duplicate delivery, timeouts, partial failures and mismatched evidence. Run the read-only setup check and show me the diff, results, required environment settings and any unverified assumptions. Stop before enabling secrets, dispatching jobs, merging or spending money.
+> On a project branch, reuse existing project functions where possible. Prepare the optional workflow, catalog and two adapters described below. Leave the standard AE callers untouched. Add offline tests using a local fixture or simulated service for successful verification, invalid inputs, duplicate delivery, timeouts, partial failures and mismatched evidence. Run the read-only setup check and show me the diff, results, required environment settings and any unverified assumptions. Stop before enabling secrets, dispatching jobs, merging or spending money.
 
 From the trusted AE checkout, run this command with the adopting checkout as the argument.
 
@@ -22,7 +48,7 @@ The command validates the catalog and checks that all three project files exist.
 
 ## Install in the adopting repository
 
-Keep the two standard callers unchanged. Review [the optional example](examples/project-operation.yml) and copy it to `.github/workflows/project-operation.yml`. Its exact path is checked. The project maintains this workflow and updates its AE pin explicitly. Use a protected main-only `project-operation` environment with a least-privilege `PROVIDER_TOKEN`. Protect main and the operation refs against deletion, force pushes and unauthorized changes. Retain the controller commits when merging AE upgrades.
+Keep the two standard callers unchanged. Review [the optional example](examples/project-operation.yml) and copy it to `.github/workflows/project-operation.yml`. Its exact path is checked. The project maintains this workflow and updates its AE pin explicitly. Use a protected main-only `project-operation` environment. If the task calls a service, give it a least-privilege `PROVIDER_TOKEN`. Protect main and the operation refs against deletion, force pushes and unauthorized changes. Retain the controller commits when merging AE upgrades.
 
 Add `.engineering/operations.json` on main. For example, a project could allow a small export with a 25-cent ceiling.
 
@@ -48,7 +74,7 @@ Every named input is required. Values can be bounded nonnegative integers, exact
 
 Supply two reviewed project scripts. Both read the JSON environment variable `WORK` containing `order`, `approval`, `run`, `claim` and `path`.
 
-1. `.engineering/execute.py` receives the provider token. Select a fixed adapter by `order.operation`. Use `order.inputs` with `order.revision` and the exact `order.limits`. Refuse to submit if the approval expired or the remote job cannot stay within the time, unit and cost ceilings. Use the approval digest as the provider idempotency key. Submit once, wait for completion and store output under that key and run ID. Exit nonzero on failure or uncertainty. The local timeout cannot stop independent remote work. Configure provider-side limits before enabling the adapter.
+1. `.engineering/execute.py` runs the approved task and receives any required service credential. Select a fixed adapter by `order.operation`. Use `order.inputs` with `order.revision` and the exact `order.limits`. Refuse to start if the approval expired or the job cannot stay within the time, unit and cost ceilings. Run once, wait for completion and store the output under the approval digest and run ID. Exit nonzero on failure or uncertainty. For remote jobs, use the digest as the service idempotency key and enforce limits at the service. A runner timeout cannot stop independent remote work.
 2. `.engineering/verify.py` runs on a fresh runner without the execution credential. Locate the actual result independently by approval and run, check its provenance and every declared condition, and hash the verified bytes. Give this job separate read-only access if needed. Append a single line to `GITHUB_OUTPUT` with `evidence=` followed by compact JSON containing `approval` (digest), `run` (integer), `sha256` (64 lowercase hex digits) and `checks` (exact map of check names to booleans). Only all-true checks qualify. The project verifier is trusted to perform real checks. AE validates the report and binding.
 
 ## Preview and authorize
@@ -62,8 +88,8 @@ Supply two reviewed project scripts. Both read the JSON environment variable `WO
 
 | Receipt | Meaning | Action |
 | --- | --- | --- |
-| DISPATCHED | A claim exists. The provider may have done nothing, some work or all of it. | Inspect the run, provider and outputs by digest. |
+| DISPATCHED | A claim exists. The task may have started or even finished. | Inspect the run, outputs and any remote activity by digest. |
 | FAILED | Execution, verification or evidence validation failed. | Reconcile partial effects and costs before considering any new work. |
 | VERIFIED | The independent report matched the order and passed. | Inspect the evidence and result before deciding what to do next. |
 
-One claim is allowed per issue and operation name, even after a new approval, revision or failed run. Keep the ref. Never delete it to retry. If the runner lost a response, check for the ref even when the summary link is missing. A fresh attempt requires separate owner review and a new task after reconciliation. No automatic continuation, merge or rollback occurs. This protects against duplicate dispatch while the claim exists. Provider idempotency and retention of the ref remain essential.
+One claim is allowed per issue and operation name, even after a new approval, revision or failed run. Keep the ref. Never delete it to retry. If the runner lost a response, check for the ref even when the summary link is missing. A fresh attempt requires separate owner review and a new task after reconciliation. No automatic continuation, merge or rollback occurs. This protects against duplicate dispatch while the claim exists. Keep the ref and ensure that duplicate requests cannot repeat side effects.

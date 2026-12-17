@@ -4,7 +4,7 @@ Track an engineering issue across processes, give reviewers a readable progress 
 
 ## From issue to review
 
-[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. The [standard integration](REUSABLE.md) supports intake, optional budgeted planning and owner review. Approving the plan authorizes verified commits to the draft PR within the approved milestones, project policy and shared budget. The owner can approve, pause, resume or request changes in ordinary PR comments. External operations and merges still require separate approval. Existing execution trials need separate configuration.
+[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. The [standard integration](REUSABLE.md) supports intake, optional budgeted planning and owner review. Approving the plan authorizes verified commits to the draft PR within the approved milestones, project policy and shared budget. The owner can approve, pause, resume or request changes in ordinary PR comments. Project operations and merges still require separate approval. Existing execution trials need separate configuration.
 
 ```mermaid
 flowchart TD
@@ -21,7 +21,7 @@ flowchart TD
     I -->|More work| F
     I -->|Question| J[Owner responds on PR]
     J --> F
-    I -->|External operation| K[Owner authorizes a project operation]
+    I -->|Project operation| K[Owner authorizes a project operation]
     K --> L[Execute and verify]
     L --> I
     I -->|Complete| M[Final review and owner-approved merge]
@@ -42,7 +42,7 @@ The table describes the target lifecycle above. Project guidance in `AGENTS.md` 
 | Verify behavior | Specify measurable outcomes | Run bounded checks and report failures | Independently verify the candidate | Agent reports alone cannot establish success |
 | Handle uncertainty | Raise design questions | Report blockers and partial work | Pause and authenticate owner replies | No implicit expansion of scope or budget |
 | Hand off progress | Explain dependencies | Return a diff and check results | Record verified progress for the next worker | Reject stale or conflicting checkpoints |
-| Deploy or merge | Flag external operations | Describe any required follow-up | Gate publication and external actions | Explicit owner authorization |
+| Deploy or merge | Identify project operations | Describe any required follow-up | Check publication and operation approvals | Explicit owner authorization |
 
 ### From approval to verified commits
 
@@ -50,9 +50,15 @@ After [plan approval](#record-a-plan-decision), each eligible milestone gets a f
 
 Set up [project verification](docs/project-context.md#independent-verification-and-publication) and the [shared budget](BUDGET.md) before approving. The current worker handles ordinary edit-and-test milestones in plan order. It stops at the approved boundary, a blocker, a missing prerequisite or a separate approval gate. Completing the plan leaves the draft for owner review.
 
-### Project-owned external operations
+### When should I register a project operation?
 
-For a project-defined external job, the optional [project operation workflow](OPERATIONS.md) lets the owner preview and authorize one exact request on main. The project defines typed inputs, limits, provider access and independent checks. AE records a claim and evidence under the task on a separate branch. Infrastructure spending remains separate from `AUTONOMY_BUDGET`. The project supplies the provider and verification scripts. Both planning and replanning discover declared operations and propose separate milestones for them. Start with the [agent-assisted setup guide and offline check](OPERATIONS.md#agent-assisted-setup).
+**Register a task when you want AE to propose it, wait for your separate approval and record a verified result.** The deciding factor is the outcome you want AE to manage. The work can run on a build runner or use a separate service.
+
+- **Build and test every PR** — keep your existing CI. Use [project verification](docs/project-context.md#independent-verification-and-publication) for checks AE must pass before committing changes.
+- **Deploy a specific revision** — register the deployment if you want AE to coordinate that decision. If your existing workflow already deploys on merge and you want to keep that behavior, leave it alone.
+- **Package a release** — a throwaway test build can stay in CI. Producing a retained release archive for approval and verification can be an operation, even when all the work happens on one runner.
+
+Registration is optional. AE reads the operations you declare in `.engineering/operations.json`. It cannot register an existing GitHub Actions workflow by filename alone. See [how to reuse existing automation](OPERATIONS.md#reusing-an-existing-workflow) and [agent-assisted setup](OPERATIONS.md#agent-assisted-setup).
 
 ## Install in another repository
 
@@ -154,7 +160,7 @@ Read the proposal and reply with a new top-level comment on the draft PR. The ow
 
 **Approval can start paid work immediately.** Approving through 3 can spend up to three execution slots. The issue must stay open, unchanged and labeled `autonomous`. Each automatic milestone needs edit and test capabilities and must fit `.engineering/verification.json`. No reply authorizes a deployment or merge.
 
-Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering the last planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. For example, “I think we're good to start, although I'm a little concerned about performance” can be interpreted as approval. Interpretation can misread intent. The controller checks the owner, original issue, label, exact proposal, milestone boundary and available budget. Each worker reserves its own slot. A resume keeps the original boundary. External operations and merges require separate explicit authorization.
+Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering the last planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. For example, “I think we're good to start, although I'm a little concerned about performance” can be interpreted as approval. Interpretation can misread intent. The controller checks the owner, original issue, label, exact proposal, milestone boundary and available budget. Each worker reserves its own slot. A resume keeps the original boundary. Project operations and merges require separate explicit authorization.
 
 ### Optional precise commands
 
