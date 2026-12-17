@@ -10,7 +10,8 @@ jobs:
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       github.run_attempt == 1 &&
       (startsWith(github.event.comment.body, '/approve-plan ') ||
-       startsWith(github.event.comment.body, '/revise-plan '))
+       startsWith(github.event.comment.body, '/revise-plan ') ||
+       startsWith(github.event.comment.body, '/resume-plan '))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -20,13 +21,43 @@ jobs:
       contents: write
       issues: read
       pull-requests: read
+    outputs:
+      issue: ${{ steps.decision.outputs.issue }}
+      pr: ${{ steps.decision.outputs.pr }}
+      proposal: ${{ steps.decision.outputs.proposal }}
+      anchor: ${{ steps.decision.outputs.anchor }}
+      slots: ${{ steps.decision.outputs.slots }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 116361eb531943fd6cbc8cf044a3baea4e665005
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           persist-credentials: false
-      - name: Validate the live proposal and record the decision
+      - id: decision
+        name: Validate the live proposal and record the decision
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -B -m autonomous.plan_review
+  execute:
+    needs: review
+    if: >-
+      github.run_attempt == 1 && vars.AUTONOMY_BUDGET != '' &&
+      needs.review.outputs.slots != '' && needs.review.outputs.slots != '[]'
+    name: Approved worker ${{ matrix.slot }}
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        slot: ${{ fromJSON(needs.review.outputs.slots) }}
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+    uses: ./.github/workflows/reusable-implementation.yml
+    with:
+      issue: ${{ needs.review.outputs.issue }}
+      pr: ${{ needs.review.outputs.pr }}
+      proposal: ${{ needs.review.outputs.proposal }}
+      head: ${{ needs.review.outputs.anchor }}
+      check: none
+      publish: true

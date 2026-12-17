@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 116361eb531943fd6cbc8cf044a3baea4e665005
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           persist-credentials: false
       - id: reserve
         run: python -B -m autonomous.planner claim
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 116361eb531943fd6cbc8cf044a3baea4e665005
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -127,7 +127,9 @@ jobs:
             List up to 6 proposed repository-relative file paths in scope. Use plain paths without
             wildcards, hidden directories or traversal. Editing requires scope. Workflow changes
             under .github/workflows require deployment approval. Do not infer access from scope.
-            List distinct capabilities. Use inspect, edit or test for ordinary review work.
+            List distinct capabilities. For an implementation milestone include edit and test
+            together when both are needed. Only such milestones can run automatically after
+            approval. Use inspect alone for investigation. Never add capabilities just to run.
             For spend, deployment or destructive capabilities choose a matching approval gate.
             Record unresolved decisions as 1 to 3 questions of at most 200 characters each with
             clarify approval. Otherwise return an empty questions array. Without usable evidence,
@@ -151,7 +153,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 116361eb531943fd6cbc8cf044a3baea4e665005
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           persist-credentials: false
       - run: python -B -m autonomous.planner finish
         env:
