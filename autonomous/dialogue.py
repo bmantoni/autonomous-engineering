@@ -49,6 +49,7 @@ def message(head, items, state):
         return lines[0] + "\nVerification failed. Please inspect the receipt in the task progress report. No retry will run."
     if state["status"] == "BLOCKED" or state.get("plan_review", {}).get("changes"):
         return lines[0] + "\nWork is blocked. Review the checkpoint. Changed scope requires a new proposal and approval."
+    lines.append("Execution is paused.")
     answers = state.get("answers", {})
     pending = [(i, q) for i, q in enumerate(questions(items), 1) if str(i) not in answers]
     if answers:
