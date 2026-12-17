@@ -99,6 +99,11 @@ def live(api, state, head):
 
 
 def reviewed(api, policy, head, pr, *, current=None):
+    state, _ = reviewed_plan(api, policy, head, pr, current=current)
+    return state
+
+
+def reviewed_plan(api, policy, head, pr, *, current=None):
     """Authenticate the original paused review. Later handoffs need a verified continuation."""
     repo, issue = policy.repository, policy.issue
     require(re.fullmatch("[0-9a-f]{40}", head) and
@@ -122,7 +127,7 @@ def reviewed(api, policy, head, pr, *, current=None):
                 == {"milestones": items}, "Inconsistent review")
         decision(f"/approve-plan {policy.proposal} through {review['through']}", policy.proposal, items)
         live(api, state, current if current is not None else head)
-        return state
+        return state, items
 
 
 def prepare(api, env, policy, head, pr, clock):

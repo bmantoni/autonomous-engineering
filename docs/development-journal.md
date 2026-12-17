@@ -173,3 +173,11 @@ The renderer miss exposed a more general problem with the first #67 design. A fi
 Starting at the project root gives Codex root guidance. Nested guidance needs an explicit search when a plan reaches into a subdirectory. We also found that filtering all hidden paths removed the visualizer's engineering policy. The workspace now includes eligible .engineering and .github files and excludes project Codex configuration.
 
 The offline rehearsal at 735e721 prepared 75 files for the seven criteria in issue #69. We independently verified four sample citations covering AGENTS.md, policy, renderer and timing tests. That establishes what the agent could inspect. Whether it follows the right references and applies the guardrails remains a live evaluation question.
+
+## Separating implementation from publication
+
+[Increment 3](https://github.com/bmantoni/autonomous-engineering/issues/68) raised a practical question. How can an implementation agent work across files without giving its shell permission to change everything it can inspect? We gave it the same read-only project view as the planner and asked for ordered, exact replacements. The controller reconstructs a candidate from the reviewed blobs on a separate runner. An ambiguous match stops the change. This lets the agent propose source and tests together and keeps write authority out of the model job.
+
+A local fixture carried a signed-review simulation through budget reservation and a two-file diff. Git accepted the diff against the clean base. The test harness passed the change, failed the original code and rejected an empty suite. We also simulated a timeout and a lost response after reservation. A second run could not take another slot. Even a passing worker check leaves the proposal unverified because the agent can write the tests it runs.
+
+The full local suite passed 213 tests with five skips, plus eight spike cases. Docker and symlink checks were unavailable. No hosted workflow, paid model call or live project change was attempted. The next increment needs to independently verify the candidate before publishing it.

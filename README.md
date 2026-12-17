@@ -44,6 +44,12 @@ The table describes the target lifecycle above. The standard workflows currently
 | Hand off progress | Explain dependencies | Return a diff and check results | Record verified progress for the next worker | Reject stale or conflicting checkpoints |
 | Deploy or merge | Flag external operations | Describe any required follow-up | Gate publication and external actions | Explicit owner authorization |
 
+### Implementation worker preview
+
+[Increment 3](https://github.com/bmantoni/autonomous-engineering/issues/68) adds a [reusable worker](.github/workflows/reusable-implementation.yml) for the first approved edit milestone. Codex inspects a read-only project and returns exact edits for existing or new files. The controller builds a proposed diff and can run Python unit tests in a disposable offline container. The result is an **unverified handoff**. The worker cannot publish changes or advance the task.
+
+The standard installer does not invoke this preview. Connecting it consumes an execution reservation and requires a separate owner dispatch. See the [worker contract and limits](docs/project-context.md#multi-file-implementation-worker) before considering a trial.
+
 ## Install in another repository
 
 From a reviewed AE checkout, run the following against a topic branch in your project. See [installation, upgrade and rollback](REUSABLE.md) for permissions and compatibility.

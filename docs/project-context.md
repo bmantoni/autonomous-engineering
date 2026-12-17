@@ -1,6 +1,6 @@
 # Project context
 
-This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9). The [README](../README.md) covers use, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence. Updated December 14, 2026.
+This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9). The [README](../README.md) covers use, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence. Updated December 17, 2026.
 
 ## Why GitHub holds the state
 
@@ -30,11 +30,22 @@ Both prior callers must match the recorded version before an upgrade. Unknown fi
 
 Increment 2 (#67) gives Codex the issue and criteria plus a read-only project rooted at the verified caller SHA. The [workspace builder](../autonomous/planning_context.py) copies eligible Git blobs without ranking them. No history, project Codex settings or untracked files are included. Codex decides which code, tests, documentation and scoped AGENTS guidance matter. The publisher independently looks up cited paths in the intake tree and verifies blob identity and eligibility. New model answers must declare scope, evidence, questions and capabilities. The controller verifies those fields independently, checks serialized size before the first planning event and renders the details into the milestone titles. Plan review reconstructs the same titles and checks the live issue, proposal head and signed ancestry. Legacy plans remain reviewable.
 
-The two example callers pin matching planning and review workflow revisions. Their controller checkouts also match. Upgrade the pair together after reviewing the [data boundary](../PLANNING.md#repository-aware-planning). Proposed scope is advisory. A future general worker needs its own trusted authorization and verification policy.
+The two example callers pin matching planning and review workflow revisions. Their controller checkouts also match. Upgrade the pair together after reviewing the [data boundary](../PLANNING.md#repository-aware-planning). A proposed scope alone grants no access. The implementation preview checks the signed approval and requires a separate dispatch.
 
 ## Planning after intake
 
-The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives contents read permission for checkout without persisted credentials. The Codex step uses the read-only profile and drops sudo. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. Owner review is a hard stop. No general worker consumes the result yet.
+The [optional planner](../PLANNING.md) reserves one attempt with a signed branch commit. Its model job receives contents read permission for checkout without persisted credentials. The Codex step uses the read-only profile and drops sudo. A separate publisher checks the exact claim and live issue before recording the proposal through existing plan and ask events. Owner review is a hard stop. The standard callers still stop here.
+
+### Multi-file implementation worker
+
+[Increment 3](https://github.com/bmantoni/autonomous-engineering/issues/68) adds an opt-in [reusable workflow](../.github/workflows/reusable-implementation.yml). The existing fixed-policy trials continue separately. No standard caller dispatches the new worker.
+
+A reviewed caller must run on main from an owner workflow dispatch with `mode` set to `execute`. Supply string inputs `issue`, `pr`, `proposal` (approved proposal SHA), `head` (signed review checkpoint SHA) and `check` (`none` or `python-unittest`). Pin the workflow by full commit SHA. Use the planning environment and shared allowance. Pass only the named model secret. The caller must permit contents write for the reservation job, plus issue and PR read access.
+
+1. **Claim.** The [controller](../autonomous/implementation.py) replays the signed decision and checks the draft, live issue and unedited owner approval. Only the first milestone with review approval and edit capability can run. Tests additionally require the test capability. The controller checks up to six exact targets against the Git tree, including existing file hashes and parent types. It reserves once in the shared ledger and checks the draft again. An interruption consumes the slot. Inspect the ledger before considering recovery. Reruns cannot launch another worker.
+2. **Propose.** The eight-minute model job has contents read permission without persisted checkout credentials. It prepares the [same filtered text workspace](../PLANNING.md#repository-aware-planning) at the task head. Codex inspects files, consults scoped guidance and returns at most 24 ordered replacements in 48,000 UTF-8 bytes. The controller requires each anchor to match exactly once. An empty anchor creates a new file. No file deletion, rename, executable edit, hidden target or workflow change is supported.
+3. **Check.** A separate job rebuilds the project at the same head, validates edits and computes a unified diff. Edited files are limited to 128 KiB each and the diff to 64,000 bytes. For Python checks, the runner pulls the pinned image and runs unittest discovery under `tests/` without installing project dependencies. The non-root container has no network, a read-only project and filesystem, one CPU, 256 MiB, 32 processes and a 60-second timeout. Only exit status is retained. An empty or wholly skipped suite fails.
+4. **Return.** The caller receives a single JSON `handoff` with the request digest, reservation and ledger identifiers, paths, diff, summary, check outcomes and blockers. Treat all content as untrusted. Invalid edits or missing job output stop delivery. A failing check can return a blocked diff. Nothing is committed to the task branch. Independent verification and publication belong to #69. Later milestones require #70.
 
 ### Cross-issue reservations
 
