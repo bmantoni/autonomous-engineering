@@ -90,7 +90,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         require(state.get("automatic"), "A fresh plan approval is required")
         state, items, _ = recover(api, Review(repo, issue, review["head"]), head, pr, env["GITHUB_SHA"])
     else:
-        if state["activity"] not in ("ask", "dialogue"):
+        if state["activity"] not in ("ask", "dialogue", "reproposal"):
             return {}
         task, state, items = plan_review.checkpoint(api, root, repo, issue, pr, head)
     comments, replies = thread(api, state, comment)
@@ -99,7 +99,11 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     if body.startswith("/resume-plan "):
         require(review and body == f"/resume-plan {head}", "Wrong resume head")
         choice = "resume"
-    formal = body.startswith(("/approve-plan ", "/revise-plan "))
+    if body.startswith("/revise-plan "):
+        require(not review, "Cannot replace an approved plan")
+        plan_review.decision(body, head, items)
+        choice = "revise"
+    formal = body.startswith("/approve-plan ")
     if formal or choice == "approve":
         require(not review and ticket is None, "No pending proposal")
         if formal:
@@ -159,6 +163,15 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     sha = publish(api, task, root, head, branch, False)
     if choice == "resume":
         return schedule(sha, updated)
+    if not review and (choice == "revise" or (choice == "answer" and set(indices) == set(pending)
+                       and len(updated["answers"]) == len(dialogue.questions(items)))):
+        if env.get("AUTONOMY_BUDGET") and qid:
+            from .reproposal import prepare
+            try:
+                return dict(revision=prepare(api, env, sha, updated, items, comment, qid, now))
+            except ValueError:
+                # The response is already durable. Never retry an uncertain reservation.
+                pass
     api(f"/issues/{pr}/comments", "POST", body=dialogue.message(sha, items, updated))
     return {}
 

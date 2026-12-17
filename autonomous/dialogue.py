@@ -62,6 +62,11 @@ def message(head, items, state):
         lines.append("The approved milestones are complete. What should change before a new plan is reviewed?")
     elif state.get("plan_review"):
         lines.append("Work is paused. Should I continue within the existing approval, request changes or stop?")
+    elif any(i["approval"] != "review" for i in items):
+        limit = next(n for n, i in enumerate(items) if i["approval"] != "review")
+        lines.append(f"Milestone {limit+1} requires separate approval. "
+                     + (f"Should I implement the first {limit} milestones within budget?" if limit
+                        else "What should change before implementation?"))
     else:
         lines.append("Should I implement the plan? Reply **Looks good, go ahead** or specify the first few milestones. "
                      "Approval can use the shared budget and commit verified changes to this draft.")
@@ -72,7 +77,7 @@ def transition(state, data):
     fields(data, "parent", "comment", "digest", "intent", "answers", "reply")
     choice = data["intent"]
     cid = number(data["comment"])
-    require(state["activity"] in ("ask", "plan_review", "verify", "dialogue")
+    require(state["activity"] in ("ask", "plan_review", "verify", "dialogue", "reproposal")
             and state["status"] in ("WAITING_FOR_INPUT", "IMPLEMENTING")
             and cid > max(state["processed"], default=0)
             and re.fullmatch("[a-f0-9]{40}", data["parent"])

@@ -32,7 +32,7 @@ def checkpoint(api, root, repo, issue, pr, head):
     items = validate(read_file(api, path + "/proposal.json", head, 24000), len(s["criteria"]))
     current = head
     history = list(doc["events"])
-    while history and history[-1]["action"] == "dialogue":
+    while history and history[-1]["action"] in ("dialogue", "reproposal"):
         entry = history.pop()["data"]
         require(signed(api, head, f"Checkpoint dialogue for issue #{issue}") == entry["parent"],
                 "Unexpected discussion parent")
@@ -41,7 +41,8 @@ def checkpoint(api, root, repo, issue, pr, head):
                             history[-1]["data"].get("reason", ""))
     require(question and s["pr"] == pr and s["branch"] == f"task/issue-{issue}"
             and [e["action"] for e in history] ==
-            ["create", "attach_pr"] + ["plan"] * len(items) + ["ask"]
+            ["create", "attach_pr"] + ["plan"] * (len(history)-3) + ["ask"]
+            and len(s["milestones"]) == len(items)
             and all(m["title"] == milestone_title(i) and m["criterion"] == i["criterion"]
                     for m, i in zip(s["milestones"], items))
             and markdown(s) == read_file(api, path + "/progress.md", current, 200000),

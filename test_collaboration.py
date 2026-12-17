@@ -154,6 +154,37 @@ class Discussion(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_event(ticket=request["ticket"], answer='{"intent":"answer","answers":[2]}')
 
+    def test_replanned_scope_requires_fresh_approval(self):
+        from autonomous import reproposal
+        self.start((dict(item(1), approval="clarify", questions=["Which size?"]), item(2)))
+        self.env["AUTONOMY_BUDGET"] = "3:" + str(int(self.f.now.timestamp()) + 3600)
+        revision = self.reply("1. Small")["revision"]
+        self.assertEqual(revision["scope"]["purpose"], "replanning")
+        items = [dict(item(n), evidence=["input.json"]) for n in (1, 2)]
+        self.flow.chain.files()["input.json"] = "{}"
+        with tempfile.TemporaryDirectory() as tmp:
+            new = reproposal.finish(self.api, self.env, Path(tmp), self.event, self.f.now,
+                                                revision, json.dumps(dict(milestones=items)))
+        self.assertNotIn("plan_review", self.state())
+        self.assertEqual(self.state()["status"], "WAITING_FOR_INPUT")
+        self.assertEqual(self.reply("Looks good, go ahead")["proposal"], new)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+
+    def test_interpretation_then_revision_uses_two_slots_and_no_execution(self):
+        self.env["AUTONOMY_BUDGET"] = "2:" + str(int(self.f.now.timestamp()) + 3600)
+        request = self.reply("Maybe handle loading separately?")
+        result = self.run_event(ticket=request["ticket"], answer='{"intent":"revise","answers":[]}')
+        self.assertEqual(set(result), {"revision"})
+        self.assertEqual([r["purpose"] for r in self.flow.chain.ledger.records()], ["steering", "replanning"])
+        self.assertEqual(self.state()["status"], "BLOCKED")
+
+    def test_exhausted_revision_keeps_feedback_blocked(self):
+        self.env["AUTONOMY_BUDGET"] = "1:" + str(int(self.f.now.timestamp()) + 3600)
+        request = self.reply("Maybe handle loading separately?")
+        self.assertFalse(self.run_event(ticket=request["ticket"], answer='{"intent":"revise","answers":[]}'))
+        self.assertEqual(self.state()["status"], "BLOCKED")
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+
     def test_newer_comment_blocks_old_worker(self):
         self.reply("Looks good, go ahead")
         self.comments.append(dict(self.f.comment, id=701, body="Wait!"))

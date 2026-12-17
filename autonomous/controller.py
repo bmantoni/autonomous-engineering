@@ -94,6 +94,22 @@ def transition(s, action, d):
         s["usage"] = stats
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
+    if action == "reproposal":
+        fields(d, "parent", "run", "milestones")
+        require("plan_review" not in s and s["activity"] == "dialogue" and
+                s["dialogue"][-1]["intent"] in ("answer", "revise") and number(d["run"])
+                and re.fullmatch("[a-f0-9]{40}", d["parent"]) and 1 <= len(d["milestones"]) <= 16,
+                "Revision requires an unapproved proposal")
+        milestones = []
+        for m in d["milestones"]:
+            fields(m, "title", "criterion")
+            milestones.append(dict(title=text(m["title"]), criterion=number(m["criterion"]),
+                                   status="PLANNED", evidence=[]))
+        require({m["criterion"] for m in milestones} == set(range(1, len(s["criteria"]) + 1)),
+                "Revised plan does not cover the request")
+        s.update(milestones=milestones, status="WAITING_FOR_INPUT", suspended="PLANNING",
+                 pending="Review the revised proposal. Fresh approval required.", answers={})
+        return
     if action == "dialogue":
         from .dialogue import transition as discuss
         discuss(s, d)
@@ -118,7 +134,7 @@ def transition(s, action, d):
             s["automatic"] = True
         fields(d, "comment", "head", "through", "changes")
         require(status == "WAITING_FOR_INPUT" and s["suspended"] == "PLANNING"
-                and s["activity"] in ("ask", "dialogue") and s["pr"] and s["milestones"]
+                and s["activity"] in ("ask", "dialogue", "reproposal") and s["pr"] and s["milestones"]
                 and "budget" not in s and number(d["comment"]) not in s["processed"]
                 and re.fullmatch("[0-9a-f]{40}", text(d["head"])), "Invalid plan review")
         if d["through"] is None:
