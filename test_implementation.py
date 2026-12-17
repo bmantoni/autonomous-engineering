@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import yaml
 from unittest.mock import Mock, patch
 
 from autonomous import implementation as worker
@@ -14,6 +16,38 @@ from test_execution_pool import NOW, END
 from test_planner import item
 import test_plan_review
 import test_scoped_worker
+
+
+class Workflow(unittest.TestCase):
+    def test_manual_single_attempt_and_privilege_separation(self):
+        flow = yaml.safe_load(Path(".github/workflows/reusable-implementation.yml").read_text())
+        self.assertEqual(list(flow[True]), ["workflow_call"])
+        self.assertEqual(flow["permissions"], {})
+        jobs = flow["jobs"]
+        gate, claim, model, check = [jobs[k] for k in ("credential", "claim", "model", "check")]
+        self.assertIn("github.event.inputs.mode == 'execute'", gate["if"])
+        self.assertIn("github.triggering_actor == github.repository_owner", gate["if"])
+        self.assertEqual(claim["needs"], "credential")
+        self.assertEqual(model["needs"], "claim")
+        self.assertEqual(check["needs"], ["claim", "model"])
+        self.assertNotIn("OPENAI_API_KEY", str([claim, check]))
+        self.assertNotIn("GH_TOKEN", str([model, check]))
+        self.assertEqual(claim["permissions"]["contents"], "write")
+        for job in jobs.values():
+            self.assertIn("github.run_attempt == 1", job["if"])
+        for job in (model, check):
+            self.assertEqual(job["permissions"], {"contents": "read"})
+            self.assertEqual(job["steps"][0], claim["steps"][0])
+            self.assertEqual(job["steps"][1]["with"]["ref"], "${{ inputs.head }}")
+            for step in job["steps"][:2]:
+                self.assertFalse(step["with"]["persist-credentials"])
+        args = model["steps"][-1]["with"]
+        self.assertEqual(args["permission-profile"], ":read-only")
+        self.assertEqual(args["safety-strategy"], "drop-sudo")
+        self.assertIn("AGENTS.md", args["prompt"])
+        self.assertEqual(set(json.loads(args["output-schema"])["required"]), {"edits", "summary", "blockers"})
+        self.assertNotIn("environment", check)
+        self.assertNotIn("publish", jobs)
 
 
 class Implementation(unittest.TestCase):
@@ -57,6 +91,12 @@ class Implementation(unittest.TestCase):
         self.assertIn("--- /dev/null\n+++ b/tests/test_value.py", result["diff"])
         self.assertEqual(result["checks"][0]["status"], "passed")
         self.assertEqual((self.project / "tests/test_value.py").read_text(), self.edits[1]["after"])
+
+    def test_generated_diff_applies_to_clean_base(self):
+        result = worker.handoff(self.project, self.claim("none"), self.answer())
+        subprocess.run(["git", "apply", "--check", "-"], cwd=self.project, check=True,
+                       input=result["diff"].encode(), capture_output=True)
+        self.assertEqual((self.project / "main.py").read_bytes(), self.source)
 
     def test_invalid_proposal_never_reaches_check(self):
         request = self.claim()
