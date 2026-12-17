@@ -1,5 +1,7 @@
 # Adopt Autonomous Engineering
 
+Only the repository owner can enroll work. The owner must author the issue, trigger intake and post steering replies. AE rejects third-party issues even on manual dispatch. Third-party comments cannot reserve calls. These checks govern AE jobs. GitHub still controls who may open issues, assign labels or comment.
+
 Start with a personally owned GitHub.com repository whose default branch is `main`. Install both [Engineering intake](examples/engineering.yml) and [Review engineering plans](examples/plan-review.yml) from a trusted AE checkout. They support intake, optional planning and automatic verified draft commits after plan approval. Deployments remain separate.
 
 ## Install on a review branch

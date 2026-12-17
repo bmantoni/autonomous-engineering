@@ -6,10 +6,11 @@ permissions: {}
 jobs:
   review:
     if: >-
-      github.event.issue.pull_request && github.actor == github.repository_owner &&
+      github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner &&
+      github.event.sender.login == github.repository_owner && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner && github.run_attempt == 1
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@0aa06e6cd7258cec9471945695bae6e833fcc458
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@64edf5d23af41ceabe12d15ffbe4c069f3d4d13a

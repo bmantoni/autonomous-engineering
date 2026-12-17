@@ -134,6 +134,8 @@ The standard installer includes the [review caller](examples/plan-review.yml) as
 reusable workflow and checkout action. The controller repository must be readable with
 the caller token. This version supports personal repositories owned by the reviewer.
 
+**Owner-only access on public repositories.** The repository owner must open the issue, apply the `autonomous` label for automatic intake and post the replies that steer the task. Labeling a visitor's issue does not enroll it. To act on a public report, open your own issue with the requirements you reviewed. The standard workflows support personally owned repositories. Collaborators have no delegated authority.
+
 Read the proposal and reply with a new top-level comment on the draft PR. The owner can use ordinary language. AE checks the live comment within 15 minutes and ignores edited replies for authorization.
 
 | Example owner reply | What AE does |
@@ -148,7 +150,7 @@ Read the proposal and reply with a new top-level comment on the draft PR. The ow
 
 **Approval can start paid work immediately.** Approving through 3 can spend up to three execution slots. The issue must stay open, unchanged and labeled `autonomous`. Each automatic milestone needs edit and test capabilities and must fit `.engineering/verification.json`. No reply authorizes a deployment or merge.
 
-Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering the last planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. The controller never treats a model classification as permission to approve or resume.
+Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering the last planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. For example, “I think we're good to start, although I'm a little concerned about performance” can be interpreted as approval. Interpretation can misread intent. The controller checks the owner, original issue, label, exact proposal, milestone boundary and available budget. Each worker reserves its own slot. A resume keeps the original boundary. External operations and merges require separate explicit authorization.
 
 ### Optional precise commands
 
