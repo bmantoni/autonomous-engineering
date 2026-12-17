@@ -199,3 +199,13 @@ The local suite passed 225 tests with six skips, plus eight spike cases. Fixed l
 Two simulated interruptions made the recovery rule concrete. When GitHub accepted the first commit and its acknowledgement was lost, a fresh run recovered that commit and started milestone two. When only the budget reservation survived, the next run refused a second debit. A signed receipt proves progress. A reservation alone means the attempt may already have cost money.
 
 Two workers updated the same file in sequence and reached final review with two execution reservations. Tests also covered changed evidence, a missing prerequisite, revoked authorization, exhausted budget and failed verification. The local suite passed 235 tests with six Docker or symlink skips, plus eight separate spike cases. A disposable project upgraded and rolled back the standard pair from ad08f33. All worker jobs pinned the tested controller. This exercised workflow files and simulated GitHub state locally. No hosted run or paid invocation occurred.
+
+## Owner replies as part of the checkpoint history
+
+[Increment 6](https://github.com/bmantoni/autonomous-engineering/issues/71) started with the owner's question about typing a Git SHA to approve work. A bot prompt can identify the proposal revision. An unambiguous reply to that prompt can therefore carry the same approval as the precise command. The controller records the original reply digest and rechecks the live owner comment and draft before publication. A newer owner reply can interrupt an earlier worker even while the reply handler is still running.
+
+The interesting boundary is who can start work. Only deterministic controls can approve or resume. A model may identify answered questions, ask for clarification, pause or request a revision. Answer text and comment references survive across runs. A new proposal always needs a new decision. Once work is approved, a scope change blocks the task and preserves prior commits.
+
+The offline simulation approved a plan in plain language, finished one milestone, paused on a later comment and continued with a fresh worker. Separate cases preserved partial answers, withheld authority from injected instructions and blocked a second debit after duplicate delivery. A complex reply used a steering slot and a replanning slot. With only one slot, the revision request remained recorded and blocked.
+
+The local suite passed 251 tests with six Docker or symlink skips, plus eight separate spike cases. A disposable project upgraded and rolled back both standard callers from 394233d. The pinned controller and workflow versions matched. No hosted jobs or paid model calls ran. Live comment delivery, model interpretation quality and hosted job permissions remain to be tested.
