@@ -33,10 +33,16 @@ def checkpoint(api, root, repo, issue, pr, head):
     doc = task.inspect()
     s = doc["state"]
     items = validate(read_file(api, path + "/proposal.json", head, 24000), len(s["criteria"]))
+    history = list(doc["events"])
+    while history and history[-1]["action"] == "dialogue":
+        entry = history.pop()["data"]
+        require(signed(api, head, f"Checkpoint dialogue for issue #{issue}") == entry["parent"],
+                "Unexpected discussion parent")
+        head = entry["parent"]
     question = re.fullmatch(r"Review proposed plan from run ([1-9][0-9]*)\. What should change\?",
-                            s["pending"] or "")
+                            history[-1]["data"].get("reason", ""))
     require(question and s["pr"] == pr and s["branch"] == f"task/issue-{issue}"
-            and [e["action"] for e in doc["events"]] ==
+            and [e["action"] for e in history] ==
             ["create", "attach_pr"] + ["plan"] * len(items) + ["ask"]
             and all(m["title"] == milestone_title(i) and m["criterion"] == i["criterion"]
                     for m, i in zip(s["milestones"], items))
@@ -51,7 +57,7 @@ def checkpoint(api, root, repo, issue, pr, head):
     return task, s, items
 
 
-def process(api, root, env, event, now):
+def envelope(api, env, event, now):
     pr = number(event["issue"]["number"])
     repo, _ = identity(env["GITHUB_REPOSITORY"], pr)
     owner = repo.split("/")[0]
@@ -72,20 +78,8 @@ def process(api, root, env, event, now):
             and pull["base"]["ref"] == "main" and pull["state"] == "open" and pull["draft"]
             and not pull.get("locked"), "Expected an open task draft")
     issue = int(match[1])
-    resume = original["body"] == f"/resume-plan {head}"
-    if resume:
-        from .handoffs import _load
-        task, _, doc = _load(api, root, repo, issue, head)
-        s = doc["state"]
-        require(s.get("automatic") and s.get("plan_review") and s["plan_review"]["through"] and
-                s["activity"] in ("plan_review", "verify"), "No approved work to resume")
-    else:
-        task, s, items = checkpoint(api, root, repo, issue, pr, head)
-        review = decision(original["body"], head, items)
     live = api(f"/issues/{issue}")
     authorize(repo, owner, "issues", issue, live)
-    require(live["title"] + "\n\n" + live["body"] == s["requirements"]
-            and criteria(live["body"]) == s["criteria"], "Issue changed")
     comment = api(f"/issues/comments/{cid}")
     created = datetime.fromisoformat(comment["created_at"])
     require(comment["id"] == cid and comment["author_association"] == "OWNER"
@@ -94,11 +88,40 @@ def process(api, root, env, event, now):
             and comment["issue_url"].lower() == f"https://api.github.com/repos/{repo}/issues/{pr}"
             and comment["body"] == original["body"] and comment["updated_at"] ==
             comment["created_at"] == original["created_at"] == original["updated_at"]
-            and created >= datetime.fromisoformat(s["updated"])
             and 0 <= (now - created).total_seconds() <= 900, "Ineligible review comment")
-    if resume:
+    return repo, issue, pr, head, branch, live, comment
+
+
+def unchanged(s, live, comment):
+    require(live["title"] + "\n\n" + live["body"] == s["requirements"]
+            and criteria(live["body"]) == s["criteria"]
+            and datetime.fromisoformat(comment["created_at"]) >= datetime.fromisoformat(s["updated"]),
+            "Stale issue or reply")
+
+
+def process(api, root, env, event, now, *, through=None):
+    repo, issue, pr, head, branch, live, comment = envelope(api, env, event, now)
+    cid = comment["id"]
+    if comment["body"] == f"/resume-plan {head}":
+        from .handoffs import _load
+        task, _, doc = _load(api, root, repo, issue, head)
+        s = doc["state"]
+        unchanged(s, live, comment)
+        require(s.get("automatic") and s.get("plan_review") and s["plan_review"]["through"] and
+                s["activity"] in ("plan_review", "verify"), "No approved work to resume")
         return head, s
-    task.apply(s["revision"], "plan_review", comment=cid, **review,
+    task, s, items = checkpoint(api, root, repo, issue, pr, head)
+    unchanged(s, live, comment)
+    body = comment["body"]
+    extra = {}
+    if through is not None:
+        from .dialogue import control
+        from .scoped_worker import digest
+        require(control(body, len(items), False) == ("approve", through), "Ambiguous approval")
+        extra["approval_digest"] = digest(body)
+        body = f"/approve-plan {head} through {through}"
+    review = decision(body, head, items)
+    task.apply(s["revision"], "plan_review", comment=cid, **review, **extra,
                **({"automatic": True} if review["through"] else {}),
                next_action="Review the requested changes." if review["changes"] else
                            "Proceed within the approved scope, verification policy and shared budget.")

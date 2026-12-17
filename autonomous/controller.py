@@ -51,7 +51,7 @@ def _handoff(s, action, d):
     run = number(d["run"])
     history = s.setdefault("handoffs", [])
     items = s["milestones"]
-    require(s["activity"] in ("plan_review", "verify", "steer_resume") and s["active"] is None
+    require(s["activity"] in ("plan_review", "verify", "steer_resume", "dialogue") and s["active"] is None
             and index == len(history) + 1 and index <= number(s["plan_review"]["through"])
             and all(h["outcome"] == "PASSED" and
                     ("stage" in h if staged else h["run"] != run)
@@ -92,6 +92,10 @@ def transition(s, action, d):
         s["usage"] = stats
     status = s["status"]
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
+    if action == "dialogue":
+        from .dialogue import transition as discuss
+        discuss(s, d)
+        return
     if "plan_review" in s:
         if action.startswith("steer_"):
             from .owner_feedback import transition as steer
@@ -102,13 +106,17 @@ def transition(s, action, d):
             return
         require(action == "cancel", "Reviewed plans remain paused pending a trusted handoff")
     if action == "plan_review":
+        if "approval_digest" in d:
+            d = d.copy()
+            s["approval_digest"] = d.pop("approval_digest")
+            require(re.fullmatch("[a-f0-9]{64}", s["approval_digest"]), "Invalid approval digest")
         if "automatic" in d:
             d = d.copy()
             require(d.pop("automatic") is True and d.get("through"), "Expected an approval")
             s["automatic"] = True
         fields(d, "comment", "head", "through", "changes")
         require(status == "WAITING_FOR_INPUT" and s["suspended"] == "PLANNING"
-                and s["activity"] == "ask" and s["pr"] and s["milestones"]
+                and s["activity"] in ("ask", "dialogue") and s["pr"] and s["milestones"]
                 and "budget" not in s and number(d["comment"]) not in s["processed"]
                 and re.fullmatch("[0-9a-f]{40}", text(d["head"])), "Invalid plan review")
         if d["through"] is None:

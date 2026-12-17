@@ -71,6 +71,8 @@ def publish(api, task, root, parent, branch, create, *, proposal=None):
     updated = api("/git/trees", "POST", base_tree=tree, tree=entries)
     state = task.load()
     phase = "planning" if state["revision"] > 2 else "intake"
+    if state["activity"] == "dialogue":
+        phase = "dialogue"
     if state["activity"] == "plan_review":
         phase = "plan review"
     commit = api("/git/commits", "POST", tree=updated["sha"], parents=[parent],
