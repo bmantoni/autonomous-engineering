@@ -1,6 +1,6 @@
 # Adopt Autonomous Engineering
 
-Start with a personally owned GitHub.com repository whose default branch is `main`. Install both [Engineering intake](examples/engineering.yml) and [Review engineering plans](examples/plan-review.yml) from a trusted AE checkout. They support intake, optional planning and a recorded review decision. Neither caller starts implementation workers or deploys infrastructure.
+Start with a personally owned GitHub.com repository whose default branch is `main`. Install both [Engineering intake](examples/engineering.yml) and [Review engineering plans](examples/plan-review.yml) from a trusted AE checkout. They support intake, optional planning and automatic verified draft commits after plan approval. Deployments remain separate.
 
 ## Install on a review branch
 
@@ -31,11 +31,12 @@ Use `--revision` with any command to select the examples from a specific reviewe
 1. Allow the pinned reusable workflows and their actions in the adopter's Actions policy. Enable GitHub Actions to create pull requests. No model key or budget is needed for intake.
 2. For a free acceptance check, leave planning approval unchecked and manually dispatch **Engineering intake** twice against the same open issue with [unchecked acceptance criteria](INTAKE.md). Expect one task branch, draft PR and progress comment. Do not change the issue between attempts.
 3. The owner can also apply the `autonomous` label. With a configured repository `AUTONOMY_BUDGET`, this can spend a planning slot. Review [planning](PLANNING.md) and [budget settings](BUDGET.md) before enabling it. Use the protected main-only `engineering-planner` environment and the documented named secret. Keep credentials out of the configuration file.
-4. For an authorized proposal follow [plan review](README.md#record-a-plan-decision). Both review commands pause. The existing project-specific [worker trials](EXECUTION.md) need their own configuration and authorization.
+4. Before approving work, review [the verification policy](docs/project-context.md#independent-verification-and-publication) and commit `.engineering/verification.json` on main. Allow `bmantoni/autonomous-engineering/.github/workflows/reusable-implementation.yml` at the same revision as the review workflow. The installer leaves project policies untouched.
+5. Follow [plan review](README.md#record-a-plan-decision). Approval can immediately consume execution slots for eligible milestones. Revision requests pause. The existing project-specific [worker trials](EXECUTION.md) need their own configuration and authorization.
 
 ## Trust and permissions
 
-The intake and planning jobs can read issues, write contents and update PRs. Review can read issues and PRs and write the checkpoint. Inspect the individual job permissions, reusable workflow pins, embedded controller checkouts and named secret handoff in each upgrade. Never inherit all secrets. Keep local policies outside the managed pair. Check the GitHub allowlist before switching pins.
+The intake and planning jobs can read issues, write contents and update PRs. Review can read issues and PRs, write the checkpoint and call the implementation workflow. Only trusted reservation and publication jobs in that workflow have contents write access. The model job uses the protected planning environment. Inspect the individual job permissions, reusable workflow pins, embedded controller checkouts and named secret handoff in each upgrade. Never inherit all secrets. Keep local policies outside the managed pair. Check the GitHub allowlist before switching pins.
 
 ## Recovery and upgrades
 

@@ -4,7 +4,7 @@ Track an engineering issue across processes, give reviewers a readable progress 
 
 ## From issue to review
 
-[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. Today the [standard integration](REUSABLE.md) supports intake, optional budgeted planning and review. Approval records the decision and pauses. The worker and external operation steps below describe the goal for general adoption. Existing execution trials need separate configuration.
+[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. The [standard integration](REUSABLE.md) supports intake, optional budgeted planning and owner review. Approving the plan authorizes verified commits to the draft PR within the approved milestones, project policy and shared budget. External operations, merges and natural-language steering remain separate. Existing execution trials need separate configuration.
 
 ```mermaid
 flowchart TD
@@ -30,7 +30,7 @@ flowchart TD
 
 ## Who does what
 
-The table describes the target lifecycle above. The standard workflows currently pause after plan review. Project guidance in `AGENTS.md` helps both agents make decisions. A mandatory restriction needs an independent check in the controller or the execution environment.
+The table describes the target lifecycle above. Project guidance in `AGENTS.md` helps both agents make decisions. A mandatory restriction needs an independent check in the controller or the execution environment.
 
 | Responsibility | Codex Planning Agent | Codex Implementation Agent | AE Controller | Guardrails |
 | --- | --- | --- | --- | --- |
@@ -44,13 +44,11 @@ The table describes the target lifecycle above. The standard workflows currently
 | Hand off progress | Explain dependencies | Return a diff and check results | Record verified progress for the next worker | Reject stale or conflicting checkpoints |
 | Deploy or merge | Flag external operations | Describe any required follow-up | Gate publication and external actions | Explicit owner authorization |
 
-### Implementation worker preview
+### From approval to verified commits
 
-[Increment 3](https://github.com/bmantoni/autonomous-engineering/issues/68) adds a [reusable worker](.github/workflows/reusable-implementation.yml) for the first approved edit milestone. Codex inspects a read-only project and returns exact edits for existing or new files. The controller builds a proposed diff and can run Python unit tests in a disposable offline container. The result is an **unverified handoff**. The worker cannot publish changes or advance the task.
+After [plan approval](#record-a-plan-decision), each eligible milestone gets a fresh implementation agent. It reads the current draft files, accepted evidence and remaining scope, then proposes exact edits. A separate verifier runs project checks. The controller commits passing changes and progress to the draft before the next agent starts.
 
-[Increment 4](https://github.com/bmantoni/autonomous-engineering/issues/69) adds optional [independent verification and publication](docs/project-context.md#independent-verification-and-publication). With owner opt-in, a separate job rebuilds the candidate and runs project-defined checks. The publisher rechecks the approval and task head before committing verified files, evidence and progress together. A failing check records a blocked checkpoint and sanitized evidence without the proposed code.
-
-The standard installer does not invoke this preview. Connecting it consumes an execution reservation and requires a separate owner dispatch. See the [worker contract and limits](docs/project-context.md#multi-file-implementation-worker) before considering a trial.
+Set up [project verification](docs/project-context.md#independent-verification-and-publication) and the [shared budget](BUDGET.md) before approving. The current worker handles ordinary edit-and-test milestones in plan order. It stops at the approved boundary, a blocker, a missing prerequisite or a separate approval gate. Completing the plan leaves the draft for owner review.
 
 ## Install in another repository
 
@@ -150,14 +148,13 @@ the review category. Revision requests accept a single line up to 1,000 characte
 Keep the issue open, unchanged and labeled `autonomous`. The workflow checks the live
 comment within 15 minutes. Edited comments and reruns are ineligible.
 
-Read the Decisions section of the updated progress report. Both choices leave the task
-paused. Neither starts a worker, spends a planning slot or revises the plan automatically.
-One decision is recorded per fresh proposal. If a run fails, inspect the branch before
-posting another comment. Never reset the branch to reuse an approval.
+**Approving through 3 can spend up to three implementation slots.** You do not need to dispatch workers or authorize individual commits. Each milestone must include edit and test capabilities and fit the project's `.engineering/verification.json`. A revision request pauses work. Neither command authorizes deployment or merging.
+
+If an approved run stops between milestones, inspect the draft and [ledger](BUDGET.md#audit-and-revocation). To continue, post `/resume-plan SHA` using the **current draft head**. This keeps the original scope. A paid attempt without a verified checkpoint stays reserved and cannot automatically run again. Old review-only approvals stay paused after an upgrade. See [continuation and recovery](docs/project-context.md#automatic-milestone-continuation).
 
 The [execution guide](EXECUTION.md) describes how workers reserve slots from
 the same allowance as planning, steering and replanning. The [scoped worker](EXECUTION.md#scoped-worker)
-can be exercised locally with a simulated adapter. Hosted workers require an explicit caller.
+can be exercised locally with a simulated adapter. The standard review workflow invokes the multi-file worker automatically.
 Run `python -B -m unittest test_verification` to exercise the [independent
 verifier and task writer](EXECUTION.md#independent-verification). Docker and the
 preloaded pinned image are required for the isolated integration test.

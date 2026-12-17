@@ -18,7 +18,7 @@ python -c "import time; print(f'30:{int(time.time())+7*86400}')"
 
 A complex reply that needs interpretation and a revised plan uses two slots. A clear revision request skips interpretation. If the first call consumes the last slot, the recorded revision request remains blocked. A revised proposal cannot alter the verified prefix or replace the approved plan. Review it before selecting any new work.
 
-The example workflows currently connect hosted planning and review. The worker, steering and revision adapters are tested offline pending caller integration. Once connected, those calls draw from the **same** allowance. The variable never authorizes deployment, model transfer, GPU time or merging. A single invocation can include multiple provider requests. Keep an external spending limit.
+The standard review workflow starts eligible workers after plan approval. Approving through milestone 3 costs no slot for the decision itself and can reserve up to three execution slots. Each fresh worker reserves separately. Resuming a completed prefix skips its accepted milestones. A reservation with no accepted result prevents an automatic retry. The variable never authorizes deployment, model transfer, GPU time or merging. A single invocation can include multiple provider requests. Keep an external spending limit.
 
 ## Migration
 
