@@ -153,3 +153,9 @@ keeps an empty permission set.
 ### Planning reply corrections
 
 Issue #60 exposed a writer bug in the live trial. The interpreter returned four answers with a revision request. The writer discarded them. Keep intent separate from answers and preserve the original event when correcting history.
+
+## Adopting the same workflows twice
+
+The visualizer already had the two upstream callers. Running the new installation check against its checkout proposed only .engineering/ae.json. The workflows on disk used Windows line endings, so the comparison normalizes CRLF before hashing. The installer leaves matching files alone.
+
+A disposable Git repository installed the examples at 64fda88, upgraded to fb7552e, matched both files on the visualizer's merged main branch, then rolled back to 64fda88. These are three local operations. No hosted workflows or paid planning jobs ran. Updating an adopter remains a reviewed PR. This tests the adoption boundary before we give the planner more repository context in #67.

@@ -14,6 +14,14 @@ This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/aut
 4. **Continuation.** `autonomous/continuation.py` selects the next step of a fixed two-step plan. Each invocation starts from a checked branch head. A persisted claim precedes model work. Verified work is skipped and an uncertain claim stops execution. The second check exercises both helpers together.
 5. **Steering.** `autonomous/steering.py` checks the live PR comment, identity, freshness and checkpoint before accepting input. `autonomous/budget.py` tracks grants and reservations. A bounded classifier interprets the reply. Trusted code selects among fixed outcomes and renders the review file. The worker, continuation and steering trials use separate issues. An arbitrary intake does not flow through all three.
 
+## Standard installation and upgrades
+
+[Issue #66](https://github.com/bmantoni/autonomous-engineering/issues/66) introduces [autonomous.adopt](../autonomous/adopt.py). It reads the two example blobs from the trusted local AE Git history. The target's .engineering/ae.json records the adopted revision and normalized file hashes. Its source revision identifies the example pair, while the SHA in each uses directive identifies the reusable controller component. Unrelated framework commits do not require an adopter PR.
+
+Both prior callers must match the recorded version before an upgrade. Unknown files block adoption at managed paths. The installer writes the record last and attempts to restore prior content after a write failure. This is a working-tree operation on a trusted checkout with one writer. Review the diff in a single project PR. The CLI has no GitHub permissions and never reads the adopting repository's secrets or budget. Only the two workflow files and the generated record are managed.
+
+[Issue #65](https://github.com/bmantoni/autonomous-engineering/issues/65) tracks the broader lifecycle. The standard pair stops at plan review. Project-specific policy, execution, consultation, external actions and merge approval remain separate.
+
 ## Cross-repository intake
 
 [The caller](../examples/engineering.yml) pins a reusable workflow that checks out the caller as data and runs a separately pinned controller. The token belongs to the caller. Repository identity, issue number and progress links follow that caller. Owner label events, manual dispatch and isolated smoke pushes share the same intake logic. See [permissions and recovery](../REUSABLE.md).
