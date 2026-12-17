@@ -127,6 +127,9 @@ class Planner(unittest.TestCase):
         for model_args in (revision, args):
             self.assertIn(".engineering/operations.json", model_args["prompt"])
             self.assertIn("Never run operations", model_args["prompt"])
+            props = json.loads(model_args["output-schema"])["properties"]["milestones"]["items"]["properties"]
+            self.assertIn("local", props["approval"]["enum"])
+            self.assertIn("local", props["capabilities"]["items"]["enum"])
         pins = [job["steps"][0]["with"]["ref"] for job in
                 (jobs["claim"], jobs["publish"], review["jobs"]["review"])]
         self.assertEqual(len(set(pins)), 1)

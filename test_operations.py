@@ -1,4 +1,8 @@
 import base64
+import hashlib
+import os
+import subprocess
+import sys
 import json
 from pathlib import Path
 import tempfile
@@ -62,7 +66,7 @@ class Operations(unittest.TestCase):
             return self.issue
         if path.startswith("/contents/"):
             name, ref = path[10:].split("?ref=")
-            raw = (json.dumps(dict(export=self.spec)) if name == ".engineering/operations.json"
+            raw = (json.dumps({getattr(self, "operation", "export"):self.spec}) if name == ".engineering/operations.json"
                    else self.files[ref][name]).encode()
             return dict(type="file", size=len(raw), encoding="base64", content=base64.b64encode(raw).decode())
         if path.startswith("/git/ref/heads/"):
@@ -198,6 +202,35 @@ class Operations(unittest.TestCase):
         self.start()
         with self.assertRaisesRegex(ValueError, "Already claimed"):
             self.start()
+
+    def test_local_package_example(self):
+        example = Path("examples/local-package").resolve()
+        self.operation = "package-docs"
+        self.spec = json.loads((example/"operations.json").read_text())[self.operation]
+        self.args.update(operation=self.operation, parameters="{}")
+        self.dispatch()
+        self.env["OPERATION_MODE"] = "local"
+        ops.confirm(self.api, self.env, self.event, self.work, lambda: self.now)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build, verify = root/"build", root/"verify"
+            for checkout in (build, verify):
+                checkout.mkdir()
+                (checkout/"README.md").write_bytes(b"Release notes")
+            env = {k:v for k,v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATH", "TEMP", "TMP")}
+            env.update(WORK=json.dumps(self.work), AE_RESULT=str(build/"result.bin"))
+            subprocess.run([sys.executable, "-I", "-B", example/"execute.py"], cwd=build, env=env, check=True)
+            artifact = (build/"result.bin").read_bytes()
+            (verify/"result.bin").write_bytes(artifact)
+            env.update(AE_RESULT=str(verify/"result.bin"), GITHUB_OUTPUT=str(root/"output"))
+            command = [sys.executable, "-I", "-B", example/"verify.py"]
+            subprocess.run(command, cwd=verify, env=env, check=True)
+            self.env["ARTIFACT_SHA256"] = hashlib.sha256(artifact).hexdigest()
+            self.evidence = json.loads((root/"output").read_text().split("=", 1)[1])
+            self.finish()
+            (verify/"README.md").write_bytes(b"Different file")
+            bad = subprocess.run(command, cwd=verify, env=env, capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
 
     def test_local_work_order_and_artifact(self):
         self.local()

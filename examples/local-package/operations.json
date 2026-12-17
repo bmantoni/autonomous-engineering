@@ -1,0 +1,9 @@
+{
+  "package-docs": {
+    "purpose": "Build a ZIP of the reviewed README and its source revision for owner review.",
+    "approval": "local",
+    "inputs": {},
+    "limits": {"seconds": 60, "units": 1, "max_cost_cents": 0},
+    "checks": ["contents", "revision"]
+  }
+}
