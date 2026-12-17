@@ -91,7 +91,8 @@ def live(api, state, head):
             and comment["user"]["login"].lower() == owner and comment["user"]["type"] == "User"
             and comment["issue_url"].lower() == f"https://api.github.com/repos/{repo}/issues/{pr}"
             and comment["created_at"] == comment["updated_at"]
-            and comment["body"] == f"/approve-plan {review['head']} through {review['through']}",
+            and (digest(comment["body"]) == state["approval_digest"] if "approval_digest" in state else
+                 comment["body"] == f"/approve-plan {review['head']} through {review['through']}"),
             "Approval revoked or changed")
     if state["activity"] == "steer_resume":
         from .owner_replies import validate_resume

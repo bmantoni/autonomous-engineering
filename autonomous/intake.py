@@ -51,6 +51,9 @@ def criteria(body):
 def authorize(repo, actor, event, issue_id, issue):
     owner = repo.split("/")[0]
     require(actor == owner and event in ("workflow_dispatch", "issues"), "Unauthorized")
+    author = issue.get("user") or {}
+    require(author.get("type") == "User" and author.get("login", "").lower() == owner,
+            "Only owner-authored issues are eligible")
     require(issue["number"] == issue_id and "pull_request" not in issue
             and issue["html_url"].lower() == f"https://github.com/{repo}/issues/{issue_id}"
             and issue["state"] == "open" and not issue.get("locked"), "Ineligible issue")
@@ -71,6 +74,8 @@ def publish(api, task, root, parent, branch, create, *, proposal=None):
     updated = api("/git/trees", "POST", base_tree=tree, tree=entries)
     state = task.load()
     phase = "planning" if state["revision"] > 2 else "intake"
+    if state["activity"] in ("dialogue", "reproposal"):
+        phase = "dialogue"
     if state["activity"] == "plan_review":
         phase = "plan review"
     commit = api("/git/commits", "POST", tree=updated["sha"], parents=[parent],

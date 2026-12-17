@@ -20,12 +20,20 @@ def recover(api, policy, head, pr, revision):
     state = doc["state"]
     review = state.get("plan_review")
     require(state.get("automatic") and review and review["head"] == policy.proposal
-            and state["pr"] == pr and state["activity"] in ("plan_review", "verify"),
+            and state["pr"] == pr and state["activity"] in ("plan_review", "verify", "dialogue"),
             "No eligible approved checkpoint")
     events = doc["events"]
     cursor = head
     accepted, latest = [], {}
-    for event in reversed(state.get("handoffs", [])):
+    start = next(i+1 for i, e in enumerate(events) if e["action"] == "plan_review")
+    for entry in reversed(events[start:]):
+        event = entry["data"]
+        if entry["action"] == "dialogue":
+            require(signed(api, cursor, f"Checkpoint dialogue for issue #{issue}") == event["parent"],
+                    "Unexpected discussion parent")
+            cursor = event["parent"]
+            continue
+        require(entry["action"] == "verify", "Unsupported continuation")
         n, run = event["milestone"], event["run"]
         parent = signed(api, cursor, f"Verification PASSED for issue #{issue}, milestone {n}, run {run}")
         record = json.loads(read_file(api, f"{base}/verification/{n}-{run}.json", head, 32000))
@@ -46,7 +54,7 @@ def recover(api, policy, head, pr, revision):
                              checks=[c["name"] for c in report["checks"]], receipt=event["receipt"]))
         cursor = parent
     initial, items = reviewed_plan(api, policy, cursor, pr, current=head)
-    require(len(events) == initial["revision"] + len(accepted)
+    require(start == initial["revision"]
             and replay(events[:initial["revision"]]) == initial
             and json.loads(read_file(api, base + "/proposal.json", head, 24000)) == {"milestones": items},
             "History diverged from review")
@@ -62,7 +70,9 @@ def select(state, items):
     if state["status"] in ("CANCELLED", "BLOCKED", "READY_FOR_REVIEW") or n > state["plan_review"]["through"]:
         return None
     require(state["active"] is None and n <= len(items)
-            and ((n == 1 and state["activity"] == "plan_review" and state["status"] == "WAITING_FOR_INPUT")
+            and ((state["activity"] == "dialogue" and state["status"] == "IMPLEMENTING"
+                  and state["dialogue"][-1]["intent"] == "resume")
+                 or (n == 1 and state["activity"] == "plan_review" and state["status"] == "WAITING_FOR_INPUT")
                  or (n > 1 and state["activity"] == "verify" and state["status"] == "IMPLEMENTING")),
             "Unexpected milestone checkpoint")
     item = items[n-1]
@@ -96,5 +106,11 @@ def authorize_run(api, env, state, head):
         if step["run"] != int(env["GITHUB_RUN_ID"]):
             break
         anchor = step["parent"]
-    require(anchor == env["ANCHOR"] and (cid == review["comment"] or live["body"] == f"/resume-plan {anchor}"),
+    from .collaboration import thread
+    thread(api, state, live)
+    last = state.get("dialogue", [{}])[-1]
+    resumed = (last.get("intent") == "resume" and last["comment"] == cid
+               and last["digest"] == digest(live["body"]))
+    require(anchor == env["ANCHOR"] and (cid == review["comment"] or resumed
+                                       or live["body"] == f"/resume-plan {anchor}"),
             "Wrong approval or continuation anchor")

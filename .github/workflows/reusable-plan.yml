@@ -22,7 +22,8 @@ jobs:
       github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
       ((github.event_name == 'issues' && github.event.action == 'labeled' &&
-        github.event.label.name == 'autonomous' && inputs.issue == format('{0}', github.event.issue.number)) ||
+        github.event.label.name == 'autonomous' &&
+        github.event.issue.user.login == github.repository_owner && github.event.sender.login == github.repository_owner && inputs.issue == format('{0}', github.event.issue.number)) ||
        (github.event_name == 'workflow_dispatch' &&
         (github.event.inputs.approve == 'true' || github.event.inputs.check_only == 'true') &&
         github.event.inputs.issue == inputs.issue))
@@ -54,7 +55,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
+          ref: c3434364ac5ca67a813f131a1c3bcf2adb0498c3
           persist-credentials: false
       - id: reserve
         run: python -B -m autonomous.planner claim
@@ -81,7 +82,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
+          ref: c3434364ac5ca67a813f131a1c3bcf2adb0498c3
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -153,7 +154,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
+          ref: c3434364ac5ca67a813f131a1c3bcf2adb0498c3
           persist-credentials: false
       - run: python -B -m autonomous.planner finish
         env:

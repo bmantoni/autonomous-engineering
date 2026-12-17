@@ -11,7 +11,7 @@ def reserve(api, env, state, head, milestone, now):
     require(review and review["changes"] is None and state["repository"] == repo
             and state["branch"] == branch and state["active"] is None
             and number(milestone) <= number(review["through"]) <= len(state["milestones"])
-            and ((state["activity"] == "steer_resume" and state["status"] == "IMPLEMENTING")
+            and ((state["activity"] in ("steer_resume", "dialogue") and state["status"] == "IMPLEMENTING")
                  or (milestone == 1 and state["status"] == "WAITING_FOR_INPUT"
                   and state["activity"] == "plan_review")
                  or (milestone > 1 and state["status"] == "IMPLEMENTING"

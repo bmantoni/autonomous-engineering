@@ -84,7 +84,7 @@ def _write(api, state, check, request, handoff, report):
     return commit_record(api, state, record, files)
 
 
-def commit_record(api, state, record, files):
+def commit_record(api, state, record, files, *, guard=None):
     """Commit one receipt and checkpoint, including candidate files only on success."""
     row, report = record["scope"], record["report"]
     require(not files or report["outcome"] == "PASSED", "Cannot publish failed changes")
@@ -107,6 +107,8 @@ def commit_record(api, state, record, files):
     message = f"Verification {report['outcome']} for issue #{state['issue']}, milestone {row['milestone']}, run {run}"
     commit = api("/git/commits", "POST", tree=update["sha"], parents=[head], message=message)
     live(api, state, head)
+    if guard:
+        guard()
     require(api(f"/git/ref/heads/{branch}")["object"]["sha"] == head, "Task head moved")
     result = api(f"/git/refs/heads/{branch}", "PATCH", sha=commit["sha"], force=False)
     require(result["object"]["sha"] == commit["sha"], "Unconfirmed publication")

@@ -23,12 +23,14 @@ jobs:
     if: >-
       !inputs.check_only &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
-      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'autonomous')
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.label.name == 'autonomous' && github.event.issue.user.login == github.repository_owner &&
+        github.event.sender.login == github.repository_owner))
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@b02a096f7123a7989b75a9e530f35b4631e735f2
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@64edf5d23af41ceabe12d15ffbe4c069f3d4d13a
     with:
       issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}
   plan:
@@ -44,7 +46,7 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@221f3fed96f0517f296efef53bb688448eb4a052
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@64edf5d23af41ceabe12d15ffbe4c069f3d4d13a
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:

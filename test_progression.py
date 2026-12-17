@@ -32,6 +32,8 @@ class Progression(unittest.TestCase):
     def api(self, path, method="GET", **data):
         if path == "/git/ref/heads/main":
             return dict(object=dict(sha=self.env["GITHUB_SHA"]))
+        if path.startswith("/issues/18/comments?"):
+            return [self.f.comment] + ([self.resume_comment] if hasattr(self, "resume_comment") else [])
         if path == "/issues/comments/701":
             return self.resume_comment
         if path.startswith("/git/trees/"):
@@ -54,7 +56,7 @@ class Progression(unittest.TestCase):
         def preflight(request):
             self.check = verified_publication.load_policy(self.api, self.env["GITHUB_SHA"], request)
         return implementation.claim(self.api, self.env, self.env["ANCHOR"], self.f.head,
-                                    18, 11, "none", lambda: NOW, preflight=preflight)
+                                    18, 11, "none", lambda: getattr(self, "now", NOW), preflight=preflight)
 
     def step(self, status="passed"):
         request = self.claim()

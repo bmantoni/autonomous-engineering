@@ -1,0 +1,114 @@
+"""Closed owner controls, question rendering and replayable discussion state."""
+import re
+
+from .controller import fields, number, require
+from .owner_feedback import interpret
+
+
+WORDS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen".split()
+
+
+def control(body, count, approved):
+    """Recognize common unqualified controls without a model call."""
+    value = " ".join(body.lower().replace("’", "'").split()).rstrip(".!")
+    value = re.sub(r"^(?:ok(?:ay)?|yes)[, ]+", "", value)
+    value = re.sub(r"^please ", "", value)
+    if re.fullmatch(r"(?:actually[, ]+)?(?:let's )?(?:pause|wait|hold off)(?: here| for now)?", value):
+        return "pause", None
+    if not approved and value in ("do the first milestone", "let's do the first milestone", "approve the first milestone"):
+        return "approve", 1
+    if re.fullmatch(r"(?:looks good[, ]+)?(?:go ahead|proceed|continue|resume)(?: with (?:the |this )?(?:approved )?plan)?", value):
+        if approved:
+            return "resume", None
+        return ("clarify", None) if value.startswith(("resume", "continue")) else ("approve", count)
+    if not approved:
+        if value in ("approve", "approved", "i approve the plan", "approve the plan"):
+            return "approve", count
+        prefix = re.fullmatch(r"(?:let's do|do|approve|go ahead with) (?:the )?first ([a-z]+|[0-9]{1,2}) milestones?", value)
+        if prefix:
+            token = prefix[1]
+            n = WORDS.index(token) + 1 if token in WORDS else int(token) if token.isdigit() else 0
+            if 1 <= n <= count:
+                return "approve", n
+    if re.match(r"^(?:looks good|i like it|yes|go ahead)[, ]+but\b", value):
+        return "revise", None
+    intent = interpret(body)
+    return ("unknown" if intent == "clarify" or (intent == "resume" and not approved) else intent), None
+
+
+def questions(items):
+    return [q for item in items for q in item.get("questions", [])]
+
+
+def message(head, items, state):
+    """Never echo free-form replies or model-generated text as instructions."""
+    lines = [f"<!-- ae-review {head} -->"]
+    if state["status"] == "CANCELLED":
+        return lines[0] + "\nStopped at your request."
+    if state.get("activity") == "fail":
+        return lines[0] + "\nVerification failed. Please inspect the receipt in the task progress report. No retry will run."
+    if state["status"] == "BLOCKED" or state.get("plan_review", {}).get("changes"):
+        return lines[0] + "\nWork is blocked. Review the checkpoint. Changed scope requires a new proposal and approval."
+    lines.append("Execution is paused.")
+    answers = state.get("answers", {})
+    pending = [(i, q) for i, q in enumerate(questions(items), 1) if str(i) not in answers]
+    if answers:
+        lines.append("Recorded answers for questions " + ", ".join(answers) + ".")
+    if pending:
+        lines.append("What should we do about these decisions? You can answer one at a time.")
+        lines.extend(f"{i}. {q}" for i, q in pending[:3])
+    elif answers:
+        lines.append("Answers recorded. Prepare a revised proposal for fresh approval before changing scope.")
+    elif state.get("plan_review") and len(state.get("handoffs", [])) == state["plan_review"]["through"]:
+        lines.append("The approved milestones are complete. What should change before a new plan is reviewed?")
+    elif state.get("plan_review"):
+        lines.append("Work is paused. Should I continue within the existing approval, request changes or stop?")
+    elif any(i["approval"] != "review" for i in items):
+        limit = next(n for n, i in enumerate(items) if i["approval"] != "review")
+        lines.append(f"Milestone {limit+1} requires separate approval. "
+                     + (f"Should I implement the first {limit} milestones within budget?" if limit
+                        else "What should change before implementation?"))
+    else:
+        lines.append("Should I implement the plan? Reply **Looks good, go ahead** or specify the first few milestones. "
+                     "Approval can use the shared budget and commit verified changes to this draft.")
+    return "\n\n".join(lines)
+
+
+def transition(state, data):
+    fields(data, "parent", "comment", "digest", "intent", "answers", "reply")
+    choice = data["intent"]
+    cid = number(data["comment"])
+    require(state["activity"] in ("ask", "plan_review", "verify", "dialogue", "reproposal")
+            and state["status"] in ("WAITING_FOR_INPUT", "IMPLEMENTING")
+            and cid > max(state["processed"], default=0)
+            and re.fullmatch("[a-f0-9]{40}", data["parent"])
+            and re.fullmatch("[a-f0-9]{64}", data["digest"])
+            and choice in ("clarify", "answer", "pause", "resume", "stop", "revise"),
+            "Ineligible discussion")
+    answers = data["answers"]
+    require(type(answers) is list and len(answers) <= 3 and len(set(answers)) == len(answers)
+            and all(number(i) <= 48 for i in answers) and bool(answers) == (choice == "answer"),
+            "Invalid answer references")
+    if answers:
+        from .scoped_worker import digest
+        require(isinstance(data["reply"], str) and len(data["reply"]) <= 1000
+                and digest(data["reply"]) == data["digest"], "Missing answer text")
+    else:
+        require(data["reply"] is None, "Unexpected reply text")
+    for i in answers:
+        require(str(i) not in state.setdefault("answers", {}), "Conflicting answer")
+        state["answers"][str(i)] = cid
+    state.setdefault("dialogue", []).append(data)
+    state["processed"].append(cid)
+    state["decisions"].append(dict(comment=cid, question="Owner feedback",
+                                   decision=choice + (" " + str(answers) if answers else "")))
+    if choice == "resume":
+        require(state.get("automatic") and len(state.get("handoffs", [])) < state["plan_review"]["through"],
+                "No remaining approved work")
+        state.update(status="IMPLEMENTING", suspended=None, pending=None)
+    elif choice == "stop":
+        state.update(status="CANCELLED", pending=None, suspended=None, reason="Stopped by owner.")
+    elif choice == "revise":
+        state.update(status="BLOCKED", pending=f"Changes requested in comment {cid}. Fresh approval required.")
+    else:
+        state.update(status="WAITING_FOR_INPUT", pending="Waiting for owner guidance on the draft.")
