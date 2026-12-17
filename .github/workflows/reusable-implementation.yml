@@ -22,7 +22,7 @@ on:
         type: string
     secrets:
       OPENAI_API_KEY:
-        required: true
+        required: false
     outputs:
       head:
         value: ${{ jobs.publish.outputs.head }}
@@ -35,8 +35,12 @@ concurrency:
 jobs:
   credential:
     if: >-
-      github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'execute' &&
-      (!inputs.publish || github.event.inputs.publish == 'true') &&
+      ((github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'execute' &&
+        (!inputs.publish || github.event.inputs.publish == 'true')) ||
+       (github.event_name == 'issue_comment' && github.event.action == 'created' &&
+        github.event.issue.pull_request && inputs.publish &&
+        (startsWith(github.event.comment.body, '/approve-plan ') ||
+         startsWith(github.event.comment.body, '/resume-plan ')))) &&
       github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
       github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
@@ -57,12 +61,13 @@ jobs:
       pull-requests: read
     outputs:
       request: ${{ steps.reserve.outputs.request }}
+      head: ${{ steps.reserve.outputs.head }}
       policy: ${{ steps.reserve.outputs.policy }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           path: controller
           persist-credentials: false
       - id: reserve
@@ -72,6 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AUTONOMY_BUDGET: ${{ vars.AUTONOMY_BUDGET }}
           HEAD_SHA: ${{ inputs.head }}
+          ANCHOR: ${{ inputs.head }}
           PROPOSAL: ${{ inputs.proposal }}
           ISSUE: ${{ inputs.issue }}
           PR: ${{ inputs.pr }}
@@ -91,13 +97,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: ${{ github.repository }}
-          ref: ${{ inputs.head }}
+          ref: ${{ needs.claim.outputs.head }}
           path: source
           persist-credentials: false
           fetch-depth: 1
@@ -120,6 +126,7 @@ jobs:
           output-schema: '{"type":"object","additionalProperties":false,"required":["summary","blockers","edits"],"properties":{"summary":{"type":"string"},"blockers":{"type":"array","items":{"type":"string"}},"edits":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","before","after"],"properties":{"path":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}}}}}}'
           prompt: |
             Implement only the assigned milestone by returning exact text edits as JSON.
+            Use earlier accepted files and checks as context. Leave remaining work for later workers.
             Use local file listing, search and bounded reads inside the project. Git has no index.
             Consult root and nested AGENTS.md for affected paths, preferring nonempty
             AGENTS.override.md in each directory. Follow scoped conventions within this assignment.
@@ -145,13 +152,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: ${{ github.repository }}
-          ref: ${{ inputs.head }}
+          ref: ${{ needs.claim.outputs.head }}
           path: source
           persist-credentials: false
           fetch-depth: 1
@@ -181,13 +188,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: ${{ github.repository }}
-          ref: ${{ inputs.head }}
+          ref: ${{ needs.claim.outputs.head }}
           path: source
           persist-credentials: false
           fetch-depth: 1
@@ -218,7 +225,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: fb322646c50678a6719f80c9ec9fd122a36a4fba
+          ref: 3a6b34f88249a2dcf43ee19632d95e903a017041
           path: controller
           persist-credentials: false
       - id: writer
@@ -229,4 +236,5 @@ jobs:
           ANSWER: ${{ needs.model.outputs.answer }}
           HANDOFF: ${{ needs.check.outputs.handoff }}
           REPORT: ${{ needs.verify.outputs.report }}
+          ANCHOR: ${{ inputs.head }}
           GH_TOKEN: ${{ github.token }}

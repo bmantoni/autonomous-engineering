@@ -29,6 +29,15 @@ class Workflow(unittest.TestCase):
         self.assertEqual(review["run"], "python -B -m autonomous.plan_review")
         self.assertEqual(set(review["env"]), {"GH_TOKEN"})
         self.assertNotIn("secrets", str(workflow))
+        worker = workflow["jobs"]["execute"]
+        self.assertEqual(worker["uses"], "./.github/workflows/reusable-implementation.yml")
+        self.assertEqual(worker["strategy"]["max-parallel"], 1)
+        self.assertTrue(worker["strategy"]["fail-fast"])
+        self.assertEqual(worker["strategy"]["matrix"]["slot"], "${{ fromJSON(needs.review.outputs.slots) }}")
+        self.assertTrue(worker["with"]["publish"])
+        self.assertIn("vars.AUTONOMY_BUDGET", worker["if"])
+        self.assertIn("/resume-plan ", job["if"])
+        self.assertIn("needs.review.outputs.anchor", worker["with"]["head"])
 
 
 class Review(unittest.TestCase):

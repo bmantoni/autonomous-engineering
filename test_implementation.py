@@ -38,7 +38,7 @@ class Workflow(unittest.TestCase):
         for job in (model, check):
             self.assertEqual(job["permissions"], {"contents": "read"})
             self.assertEqual(job["steps"][0], claim["steps"][0])
-            self.assertEqual(job["steps"][1]["with"]["ref"], "${{ inputs.head }}")
+            self.assertEqual(job["steps"][1]["with"]["ref"], "${{ needs.claim.outputs.head }}")
             for step in job["steps"][:2]:
                 self.assertFalse(step["with"]["persist-credentials"])
         args = model["steps"][-1]["with"]

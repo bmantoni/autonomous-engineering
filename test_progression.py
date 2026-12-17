@@ -135,6 +135,34 @@ class Progression(unittest.TestCase):
             self.claim()
         self.assertEqual(len(self.chain.ledger.records()), 1)
 
+    def test_tampered_receipt_cannot_advance(self):
+        self.step()
+        files = self.chain.files()
+        receipt = next(k for k in files if k.endswith("/verification/1-202.json"))
+        files[receipt] = files[receipt].replace("check-1", "unchecked")
+        with self.assertRaisesRegex(ValueError, "Invalid milestone receipt"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 1)
+
+    def test_stale_anchor_and_edited_resume(self):
+        self.step()
+        self.env["GITHUB_RUN_ID"] = "203"
+        with self.assertRaisesRegex(ValueError, "anchor"):
+            self.claim()
+        self.resume()
+        self.resume_comment["body"] = "cancel"
+        with self.assertRaisesRegex(ValueError, "trigger"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 1)
+
+    def test_external_or_non_edit_work_cannot_start(self):
+        state = dict(status="WAITING_FOR_INPUT", activity="plan_review", active=None,
+                     plan_review=dict(through=1))
+        for change in (dict(approval="deployment"), dict(capabilities=["inspect"]),
+                       dict(capabilities=["edit", "test", "spend"])):
+            with self.assertRaisesRegex(ValueError, "prerequisite"):
+                progression.select(state, [dict(item(1), **change)])
+
     def test_prefix_and_dependency_gate(self):
         self.step()
         state = self.resume()
