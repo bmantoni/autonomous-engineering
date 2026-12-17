@@ -204,9 +204,13 @@ def process(api, root, env, mode, now):
                    next_action="Inspect run and usage. No automatic retry.")
     sha = publish(api, task, root, head, branch, False, proposal=proposal)
     url = f"https://github.com/{repo}/blob/{sha}/{task.directory.relative_to(root).as_posix()}"
-    body = (f"Review the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json). "
-            "What should change before implementation? Execution is paused." if proposal else
-            "Planning blocked. Inspect the run before considering another call.")
+    if proposal:
+        from .dialogue import message
+        items = json.loads(proposal.read_bytes())["milestones"]
+        body = (message(sha, items, task.load()) +
+                f"\n\nReview the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json).")
+    else:
+        body = "Planning blocked. Inspect the run before considering another call."
     api(f"/issues/{pid}/comments", "POST", body=body + "\n\n" + summary(stats) + f" [Run](https://github.com/{repo}/actions/runs/{run})")
     require(proposal, "No acceptable proposal")
     return {}

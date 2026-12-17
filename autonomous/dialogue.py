@@ -15,8 +15,12 @@ def control(body, count, approved):
     value = re.sub(r"^please ", "", value)
     if re.fullmatch(r"(?:actually[, ]+)?(?:let's )?(?:pause|wait|hold off)(?: here| for now)?", value):
         return "pause", None
+    if not approved and value in ("do the first milestone", "let's do the first milestone", "approve the first milestone"):
+        return "approve", 1
     if re.fullmatch(r"(?:looks good[, ]+)?(?:go ahead|proceed|continue|resume)(?: with (?:the |this )?(?:approved )?plan)?", value):
-        return ("resume", None) if approved else ("approve", count)
+        if approved:
+            return "resume", None
+        return ("clarify", None) if value.startswith(("resume", "continue")) else ("approve", count)
     if not approved:
         if value in ("approve", "approved", "i approve the plan", "approve the plan"):
             return "approve", count
@@ -41,6 +45,8 @@ def message(head, items, state):
     lines = [f"<!-- ae-review {head} -->"]
     if state["status"] == "CANCELLED":
         return lines[0] + "\nStopped at your request."
+    if state.get("activity") == "fail":
+        return lines[0] + "\nVerification failed. Please inspect the receipt in the task progress report. No retry will run."
     if state["status"] == "BLOCKED" or state.get("plan_review", {}).get("changes"):
         return lines[0] + "\nWork is blocked. Review the checkpoint. Changed scope requires a new proposal and approval."
     answers = state.get("answers", {})
@@ -52,6 +58,8 @@ def message(head, items, state):
         lines.extend(f"{i}. {q}" for i, q in pending[:3])
     elif answers:
         lines.append("Answers recorded. Prepare a revised proposal for fresh approval before changing scope.")
+    elif state.get("plan_review") and len(state.get("handoffs", [])) == state["plan_review"]["through"]:
+        lines.append("The approved milestones are complete. What should change before a new plan is reviewed?")
     elif state.get("plan_review"):
         lines.append("Work is paused. Should I continue within the existing approval, request changes or stop?")
     else:
@@ -61,7 +69,7 @@ def message(head, items, state):
 
 
 def transition(state, data):
-    fields(data, "parent", "comment", "digest", "intent", "answers")
+    fields(data, "parent", "comment", "digest", "intent", "answers", "reply")
     choice = data["intent"]
     cid = number(data["comment"])
     require(state["activity"] in ("ask", "plan_review", "verify", "dialogue")
@@ -75,6 +83,12 @@ def transition(state, data):
     require(type(answers) is list and len(answers) <= 3 and len(set(answers)) == len(answers)
             and all(number(i) <= 48 for i in answers) and bool(answers) == (choice == "answer"),
             "Invalid answer references")
+    if answers:
+        from .scoped_worker import digest
+        require(isinstance(data["reply"], str) and len(data["reply"]) <= 1000
+                and digest(data["reply"]) == data["digest"], "Missing answer text")
+    else:
+        require(data["reply"] is None, "Unexpected reply text")
     for i in answers:
         require(str(i) not in state.setdefault("answers", {}), "Conflicting answer")
         state["answers"][str(i)] = cid

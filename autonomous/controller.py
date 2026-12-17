@@ -47,6 +47,8 @@ def _handoff(s, action, d):
     if staged:
         require(number(d["stage"]) == d["milestone"] <= number(s["plan_review"]["through"]),
                 "Unexpected staged handoff")
+    if s["activity"] == "dialogue":
+        require(s["dialogue"][-1]["intent"] == "resume" and s["status"] == "IMPLEMENTING", "Paused")
     index = number(d["milestone"])
     run = number(d["run"])
     history = s.setdefault("handoffs", [])

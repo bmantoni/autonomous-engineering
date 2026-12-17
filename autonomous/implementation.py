@@ -92,6 +92,8 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
             "Unsafe or oversized request")
     if preflight:
         preflight(request)
+    if env["GITHUB_EVENT_NAME"] == "issue_comment":
+        authorize_run(api, env, state, head)
     receipt = reserve(api, env, state, head, n, clock())
     live(api, state, head)
     require(clock() + 480 <= receipt["reservation"]["expires"], "Insufficient time for worker")

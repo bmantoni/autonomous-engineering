@@ -32,6 +32,8 @@ class Progression(unittest.TestCase):
     def api(self, path, method="GET", **data):
         if path == "/git/ref/heads/main":
             return dict(object=dict(sha=self.env["GITHUB_SHA"]))
+        if path.startswith("/issues/18/comments?"):
+            return [self.f.comment] + ([self.resume_comment] if hasattr(self, "resume_comment") else [])
         if path == "/issues/comments/701":
             return self.resume_comment
         if path.startswith("/git/trees/"):

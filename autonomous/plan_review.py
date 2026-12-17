@@ -1,13 +1,10 @@
 """Authenticate an owner decision and emit a bounded schedule without running caller code."""
 import json
-import os
 import re
-import tempfile
-from datetime import datetime, timezone
-from pathlib import Path
+from datetime import datetime
 
 from .controller import identity, number, require
-from .intake import GitHub, authorize, criteria, publish
+from .intake import authorize, criteria, publish
 from .planner import milestone_title, read_file, signed, validate
 from .store import TaskStore, markdown
 
@@ -27,12 +24,13 @@ def decision(body, head, items):
 
 def checkpoint(api, root, repo, issue, pr, head):
     task = TaskStore(root, repo, issue)
-    task.directory.mkdir(parents=True)
+    task.directory.mkdir(parents=True, exist_ok=True)
     path = task.directory.relative_to(root).as_posix()
     task.path.write_bytes(read_file(api, path + "/state.json", head, 200000).encode())
     doc = task.inspect()
     s = doc["state"]
     items = validate(read_file(api, path + "/proposal.json", head, 24000), len(s["criteria"]))
+    current = head
     history = list(doc["events"])
     while history and history[-1]["action"] == "dialogue":
         entry = history.pop()["data"]
@@ -46,7 +44,7 @@ def checkpoint(api, root, repo, issue, pr, head):
             ["create", "attach_pr"] + ["plan"] * len(items) + ["ask"]
             and all(m["title"] == milestone_title(i) and m["criterion"] == i["criterion"]
                     for m, i in zip(s["milestones"], items))
-            and markdown(s) == read_file(api, path + "/progress.md", head, 200000),
+            and markdown(s) == read_file(api, path + "/progress.md", current, 200000),
             "Proposal and checkpoint must agree")
     claim = signed(api, head, f"Checkpoint planning for issue #{issue}")
     initial = signed(api, claim, f"Reserve one planning call for issue #{issue}, run {question[1]}")
@@ -132,20 +130,3 @@ def process(api, root, env, event, now, *, through=None):
             and api(f"/git/ref/heads/{branch}")["object"]["sha"] == head,
             "Draft changed during review")
     return publish(api, task, root, head, branch, False), task.load()
-
-
-if __name__ == "__main__":
-    env = os.environ
-    with tempfile.TemporaryDirectory() as tmp:
-        event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
-        sha, state = process(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env,
-                             event, datetime.now(timezone.utc))
-        review = state["plan_review"]
-        remaining = (review["through"] or 0) - len(state.get("handoffs", []))
-        with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            for key, value in dict(issue=state["issue"], pr=state["pr"], anchor=sha,
-                                   proposal=review["head"], slots=json.dumps(list(range(1, remaining+1)))).items():
-                print(f"{key}={value}", file=output)
-        with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-            summary.write(f"Reviewed checkpoint {sha}. {remaining} approved milestones remaining. "
-                          "Workers require project checks and available budget.\n")

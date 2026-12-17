@@ -40,10 +40,13 @@ def publish(api, env, request, raw, handoff, report):
             "Unexpected publication run")
     head, n = row["head"], number(row["milestone"])
     review = Review(repo, issue, row["proposal"])
+    guard = None
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         from .progression import authorize_run, recover, select
         state, items, accepted = recover(api, review, head, row["pr"], env["GITHUB_SHA"])
-        authorize_run(api, env, state, head)
+        def guard():
+            authorize_run(api, env, state, head)
+        guard()
         require(n == select(state, items) == row["stage"] == request["number"]
                 and request["accepted"] == accepted, "Wrong milestone")
     else:
@@ -70,7 +73,7 @@ def publish(api, env, request, raw, handoff, report):
     require(digest(report) == digest(trusted), "Result does not match candidate")
     record = dict(report=trusted, scope=row, ledger=request["ledger"], policy_revision=env["GITHUB_SHA"],
                   usage=usage(rows, row["expires"], row["limit"]))
-    return commit_record(api, state, record, files if trusted["outcome"] == "PASSED" else {})
+    return commit_record(api, state, record, files if trusted["outcome"] == "PASSED" else {}, guard=guard)
 
 
 if __name__ == "__main__":
