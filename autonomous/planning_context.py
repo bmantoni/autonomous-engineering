@@ -96,16 +96,20 @@ def read_blob(api, entry):
 def evidence(api, base):
     result = api(f"/git/trees/{base}?recursive=1")
     require(result["truncated"] is False, "Incomplete planning tree")
+    for entry in result["tree"]:
+        if entry["path"] == ".engineering/operations.json":
+            require(entry["mode"] in ("100644", "100755") and entry["type"] == "blob"
+                    and 0 < entry["size"] <= 32000, "Invalid project operation catalog")
     return {e["path"]: e for e in result["tree"] if e["mode"] in ("100644", "100755")
             and e["type"] == "blob" and evidence_path(e["path"]) and 0 < e["size"] <= MAX_BYTES}
 
 
-def snapshot(base, state):
+def snapshot(base, state, operations=None):
     request = state["requirements"]
     require(not SECRET.search(request) and not any(SECRET.search(c) for c in state["criteria"]),
             "Possible credential in planning request")
     payload = json.dumps(dict(repository=state["repository"], base=base, request=request,
-                              criteria=state["criteria"]))
+                              criteria=state["criteria"], operations=operations or {}))
     require(len(state["criteria"]) <= 16 and len(payload) <= LIMIT, "Request exceeds planning limits")
     return payload
 

@@ -11,6 +11,7 @@ import time
 from .controller import fields, identity, number, require
 from .intake import GitHub, authorize, criteria, publish
 from .store import TaskStore
+from .operation_catalog import PATH, NAME, discover
 from .planning_context import SECRET, evidence, evidence_path, read_blob, safe_path, snapshot
 from .autonomy_pool import allowance, reserve, summary, report_for
 
@@ -56,9 +57,10 @@ def details(item, sources):
         require(caps == {"inspect"} and not item["scope"], "No implementation scope without context")
 
 
-def validate(raw, count, *, sources=None):
+def validate(raw, count, *, sources=None, operations=None):
     require(0 < len(raw.encode()) <= 24000, "Invalid proposal size")
-    plan = json.loads(raw)
+    from .scoped_worker import _json
+    plan = _json(raw)
     fields(plan, "milestones")
     items = plan["milestones"]
     require(type(items) is list and count <= len(items) <= 16, "Invalid milestone count")
@@ -66,8 +68,10 @@ def validate(raw, count, *, sources=None):
     # Legacy proposals remain replayable. Fresh publication always supplies sources.
     extended = sources is not None or any(isinstance(i, dict) and set(i).intersection(DETAILS) for i in items)
     for index, item in enumerate(items, 1):
-        fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval",
-               *(DETAILS if extended else ()))
+        extra = DETAILS if extended else ()
+        if extended and isinstance(item, dict) and "operation" in item:
+            extra += ("operation",)
+        fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval", *extra)
         title = line(item["title"], 100).casefold()
         require(title not in titles, "Duplicate title")
         titles.add(title)
@@ -83,6 +87,18 @@ def validate(raw, count, *, sources=None):
                 "Unknown review category")
         if extended:
             details(item, sources)
+            operation = item.get("operation", "")
+            require(isinstance(operation, str), "Invalid operation")
+            if operations and item["approval"] in ("spend", "deployment") and not item["scope"]:
+                require(operation, "Name the declared external operation or ask for clarification")
+            if operation:
+                gate = item["approval"]
+                require(re.fullmatch(NAME, operation) and gate in ("deployment", "spend")
+                        and item["capabilities"] == [gate] and not item["scope"]
+                        and PATH in item["evidence"], "Operation requires a separate cited milestone")
+                if sources is not None:
+                    require(operations and operation in operations and operations[operation]["approval"] == gate,
+                            "Unknown operation or wrong gate")
     require(covered == set(range(1, count+1)), "Missing acceptance criterion")
     return items
 
@@ -93,6 +109,8 @@ def milestone_title(item):
              f"Risk: {item['risk']} Review: {item['approval']}")
     if "scope" in item:
         title += " " + " ".join(f"{key.title()}: {', '.join(item[key]) or 'none'}" for key in DETAILS)
+    if item.get("operation"):
+        title += " Operation: " + item["operation"]
     return title
 
 
@@ -101,7 +119,7 @@ def propose(task, raw, run, *, api, base, **snapshot):
     require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
     entries = evidence(api, base)
-    items = validate(raw, len(state["criteria"]), sources=set(entries))
+    items = validate(raw, len(state["criteria"]), sources=set(entries), operations=discover(api, entries))
     for path in sorted({p for item in items for p in item["evidence"]}):
         read_blob(api, entries[path])
     serialized = json.dumps({"milestones": items}, indent=2) + "\n"
@@ -183,7 +201,7 @@ def process(api, root, env, mode, now):
             and pr["head"]["ref"] == branch and pr["head"]["sha"] == head
             and pr["head"]["repo"]["full_name"].lower() == repo, "Unexpected draft")
     if mode == "claim":
-        payload = snapshot(base, state)
+        payload = snapshot(base, state, discover(api, evidence(api, base)))
         receipt = reserve(api, env, issue, head, "planning", now)
         deadline = receipt["reservation"]["expires"]
         if env.get("GITHUB_STEP_SUMMARY"):

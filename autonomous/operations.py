@@ -12,38 +12,11 @@ from .handoffs import _load
 from .implementation import output
 from .intake import GitHub, authorize
 from .planner import milestone_title, read_file, signed, validate
+from .operation_catalog import NAME, PATH, declaration, parse
 from .scoped_worker import _json, digest
 
-NAME = r"[a-z][a-z0-9-]{0,39}"
 HASH = r"[a-f0-9]{64}"
 WORKFLOW = ".github/workflows/project-operation.yml"
-
-
-def declaration(spec, values):
-    fields(spec, "inputs", "limits", "checks")
-    limits = spec["limits"]
-    fields(limits, "seconds", "units", "max_cost_cents")
-    require(number(limits["seconds"]) <= 3600 and number(limits["units"]) <= 1024
-            and number(limits["max_cost_cents"]) <= 1000000, "Invalid resource limits")
-    checks = spec["checks"]
-    require(type(checks) is list and 1 <= len(checks) <= 16
-            and all(re.fullmatch(NAME, c) for c in checks) and len(set(checks)) == len(checks),
-            "Expected independent checks")
-    rules = spec["inputs"]
-    require(type(rules) is dict and len(rules) <= 16, "Invalid input policy")
-    fields(values, *rules)
-    for name, rule in rules.items():
-        require(re.fullmatch(NAME, name), "Invalid input name")
-        value = values[name]
-        if rule == "boolean":
-            require(type(value) is bool, "Expected boolean")
-        elif type(rule) is list:
-            require(1 <= len(rule) <= 32 and all(re.fullmatch(r"[A-Za-z0-9_-]{1,128}", x) for x in rule)
-                    and value in rule, "Unknown choice")
-        else:
-            fields(rule, "min", "max")
-            require(all(type(x) is int for x in (rule["min"], rule["max"], value))
-                    and 0 <= rule["min"] <= value <= rule["max"] <= 2**31-1, "Outside input limits")
 
 
 def request(api, env, event, now):
@@ -62,7 +35,7 @@ def request(api, env, event, now):
             == event["sender"]["login"].lower() == owner and re.fullmatch("[a-f0-9]{40}", sha),
             "Expected an original owner dispatch on main")
     name = args["operation"]
-    policy = _json(read_file(api, ".engineering/operations.json", sha, 32000))
+    policy = parse(read_file(api, PATH, sha, 32000))
     require(type(policy) is dict and name in policy and len(args["parameters"].encode()) <= 4096,
             "Unknown operation or oversized inputs")
     spec, values = policy[name], _json(args["parameters"])
@@ -81,11 +54,12 @@ def request(api, env, event, now):
         done = len(state.get("handoffs", []))
         require(state["status"] == "WAITING_FOR_INPUT" and state["activity"] in ("ask", "verify")
                 and [m["title"] for m in state["milestones"]] == [milestone_title(i) for i in items]
-                and done < len(items) and items[done]["approval"] in ("deployment", "spend")
+                and done < len(items) and items[done].get("operation") == name
+                and items[done]["approval"] == spec["approval"]
                 and all(m["status"] == "VERIFIED" for m in state["milestones"][:done]),
                 "Task is not at an external operation boundary")
     order = dict(repository=repo, issue=issue, pr=state["pr"], task=doc["checksum"], revision=sha,
-                 operation=name, inputs=values, limits=spec["limits"], checks=spec["checks"],
+                 operation=name, purpose=spec["purpose"], gate=spec["approval"], inputs=values, limits=spec["limits"], checks=spec["checks"],
                  owner=owner, expires=expires)
     return order, base + "/operations/" + name + ".json"
 

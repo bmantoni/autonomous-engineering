@@ -123,7 +123,7 @@ class Discussion(unittest.TestCase):
         self.assertFalse(self.reply("1. Small"))
         self.assertIn("Which format?", self.comments[-1]["body"])
         self.assertNotIn("Which size?", self.comments[-1]["body"])
-        self.assertFalse(self.reply("2. PNG"))
+        self.assertFalse(self.reply("2. CSV"))
         self.assertEqual(self.state()["answers"], {"1": 700, "2": 702})
         self.assertNotIn("plan_review", self.state())
 
@@ -232,7 +232,7 @@ class Discussion(unittest.TestCase):
             self.run_event()
         self.assertFalse(self.run_event(ticket=request["ticket"], answer='{"through":0,"intent":"answer","answers":[1]}'))
         self.assertEqual(self.state()["answers"], {"1": 700})
-        request = self.reply("Probably PNG")
+        request = self.reply("Probably CSV")
         self.comments[-1]["body"] = "Edited"
         with self.assertRaises(ValueError):
             self.run_event(ticket=request["ticket"], answer='{"through":0,"intent":"answer","answers":[2]}')
@@ -241,7 +241,11 @@ class Discussion(unittest.TestCase):
         from autonomous import reproposal
         self.start((dict(item(1), approval="clarify", questions=["Which size?"]), item(2)))
         self.env["AUTONOMY_BUDGET"] = "3:" + str(int(self.f.now.timestamp()) + 3600)
+        spec = dict(purpose="Inspect remote status", approval="spend", inputs={},
+                    limits=dict(seconds=10, units=1, max_cost_cents=2), checks=["status"])
+        self.flow.chain.files()[".engineering/operations.json"] = json.dumps(dict(probe=spec))
         revision = self.reply("1. Small")["revision"]
+        self.assertEqual(revision["packet"]["operations"], {"probe":spec})
         self.assertEqual(revision["scope"]["purpose"], "replanning")
         items = [dict(item(n), evidence=["input.json"]) for n in (1, 2)]
         self.flow.chain.files()["input.json"] = "{}"

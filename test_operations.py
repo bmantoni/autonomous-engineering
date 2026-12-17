@@ -22,10 +22,10 @@ class Operations(unittest.TestCase):
                         GITHUB_REF="refs/heads/main", GITHUB_EVENT_NAME="workflow_dispatch",
                         GITHUB_RUN_ATTEMPT="1", EXECUTION="success", VERIFY="success")
         self.args = dict(issue="11", operation="export", expires=str(self.now+600),
-                         approval="preview", parameters='{"count":2,"format":"png","fast":false}')
+                         approval="preview", parameters='{"count":2,"format":"csv","fast":false}')
         self.event = dict(inputs=self.args, sender=dict(login="org", type="User"),
                           repository=dict(full_name="org/project", default_branch="main"))
-        self.spec = dict(inputs=dict(count=dict(min=1, max=5), format=["png", "jpg"], fast="boolean"),
+        self.spec = dict(purpose="Publish a data export", approval="deployment", inputs=dict(count=dict(min=1, max=5), format=["csv", "json"], fast="boolean"),
                          limits=dict(seconds=120, units=1, max_cost_cents=25), checks=["size", "format"])
         self.files = {self.sha: {}}
         self.refs = {"main": self.sha}
@@ -43,6 +43,8 @@ class Operations(unittest.TestCase):
                 task.apply(task.load()["revision"], action, next_action="Review", **data)
             apply("attach_pr", pr=18)
             entry = dict(item(1), approval=gate or "review")
+            if gate == "deployment":
+                entry.update(operation="export", capabilities=[gate], scope=[], evidence=[".engineering/operations.json"])
             apply("plan", title=ops.milestone_title(entry), criterion=1)
             if gate:
                 (task.directory/"proposal.json").write_text(answer(entry))
@@ -129,6 +131,49 @@ class Operations(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Already claimed"):
             self.start()
 
+    def test_catalog_and_setup_check(self):
+        from autonomous.operation_catalog import check, parse
+        import contextlib
+        import io
+        raw = json.dumps(dict(export=self.spec))
+        for value in ('{}', '{"export":{},"export":{}}', raw.replace("deployment", "review"),
+                      raw.replace("Publish a data export", "ghp_" + "a"*30),
+                      raw.replace('"max": 5', '"max": 0')):
+            with self.assertRaises(ValueError):
+                parse(value)
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as log:
+            root = Path(tmp)
+            (root/".engineering").mkdir()
+            (root/".engineering/operations.json").write_text(raw)
+            with self.assertRaisesRegex(ValueError, "Missing regular file"):
+                check(root)
+            (root/".github/workflows").mkdir(parents=True)
+            for path in (ops.WORKFLOW, ".engineering/execute.py", ".engineering/verify.py"):
+                (root/path).write_text("raise RuntimeError")
+            check(root)
+            self.assertIn("export deployment", log.getvalue())
+
+    def test_operation_reference_must_match_catalog(self):
+        from autonomous.operation_catalog import PATH
+        from autonomous.plan_review import decision
+        spec = dict(item(1), operation="export", approval="deployment", capabilities=["deployment"],
+                    scope=[], evidence=[PATH])
+        for change in (dict(operation="unknown"), dict(operation=""), dict(operation=None),
+                       dict(approval="spend", capabilities=["spend"]), dict(evidence=["README.md"]),
+                       dict(scope=["main.py"]), dict(capabilities=["deployment", "edit"]),
+                       dict(approval="review", capabilities=["inspect"])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                ops.validate(answer(dict(spec, **change)), 1, sources={PATH,"README.md"},
+                             operations={"export":self.spec})
+        with self.assertRaisesRegex(ValueError, "separate gate"):
+            decision(f"/approve-plan {self.sha} through 1", self.sha, [spec])
+
+    def test_wrong_operation_at_boundary(self):
+        self.task("deployment")
+        self.spec["approval"] = "spend"
+        with self.assertRaisesRegex(ValueError, "boundary"):
+            self.start()
+
     def test_boundary(self):
         self.task("review")
         with self.assertRaises(ValueError):
@@ -164,7 +209,7 @@ class Operations(unittest.TestCase):
         self.approve()
         with patch.dict(self.spec["limits"], seconds=60), self.assertRaises(ValueError):
             self.start()
-        for changes in (dict(parameters=self.args["parameters"].replace("png", "jpg")),
+        for changes in (dict(parameters=self.args["parameters"].replace("csv", "json")),
                         dict(operation="other"), dict(expires=str(self.now+700)), dict(approval="yes")):
             with patch.dict(self.args, changes), self.assertRaises(ValueError):
                 self.start()

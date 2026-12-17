@@ -130,9 +130,9 @@ class Review(unittest.TestCase):
         self.rejected()
 
     def test_revision_stays_paused(self):
-        self.comment["body"] = self.event["comment"]["body"] = f"/revise-plan {self.head} Check frame count"
+        self.comment["body"] = self.event["comment"]["body"] = f"/revise-plan {self.head} Check record count"
         s = self.run_review()
-        self.assertEqual(s["plan_review"]["changes"], "Check frame count")
+        self.assertEqual(s["plan_review"]["changes"], "Check record count")
         self.assertIsNone(s["plan_review"]["through"])
         self.assertEqual(s["status"], "WAITING_FOR_INPUT")
 

@@ -18,7 +18,7 @@ HARNESS = """
 import json, sys
 doc = json.load(sys.stdin)
 obj = json.loads(doc["candidate"]["content"])
-print(json.dumps({"count": len(obj.get("frames", [])), "keys": sorted(obj)}))
+print(json.dumps({"count": len(obj.get("records", [])), "keys": sorted(obj)}))
 """
 
 
@@ -37,7 +37,7 @@ class VerificationTests(unittest.TestCase):
         w.ledger.commits[sha] = w.ledger.commits[w.ledger.head]
         self.request["ledger"] = w.ledger.head = sha
         self.key = secrets.token_bytes(32)
-        self.check = Check(w.policy, "fixture", HARNESS, {"count": 4, "keys": ["frames"]})
+        self.check = Check(w.policy, "fixture", HARNESS, {"count": 4, "keys": ["records"]})
         self.hand = self.change(4)
         self.task = w.fixture.api
         self.task.writes.clear()
@@ -45,7 +45,7 @@ class VerificationTests(unittest.TestCase):
 
     def change(self, n):
         return candidate(self.request, json.dumps(dict(path="new.json", summary="Worker says passed",
-                                                       content=json.dumps({"frames": list(range(n))}))))
+                                                       content=json.dumps({"records": list(range(n))}))))
 
     def api(self, path, method="GET", **kwargs):
         if path == "/commits/" + self.worker.ledger.head:
@@ -87,7 +87,7 @@ class VerificationTests(unittest.TestCase):
         result = self.publish(self.verify())
         self.assertEqual(result["outcome"], "FAILED")
         self.assertEqual(list(self.files()), [result["path"]])
-        self.assertNotIn("frames", self.files()[result["path"]])
+        self.assertNotIn("records", self.files()[result["path"]])
 
     def test_report_only_publishes_trusted_facts(self):
         policy = replace(self.check.policy, output=None)
