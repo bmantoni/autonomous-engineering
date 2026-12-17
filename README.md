@@ -2,6 +2,32 @@
 
 Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The [reusable intake workflow](REUSABLE.md) opens a tracked draft in a second repository. Hosted coding remains limited to reviewed task policies.
 
+## From issue to review
+
+[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) describes the target lifecycle. Today the [standard integration](REUSABLE.md) supports intake, optional budgeted planning and review. Approval records the decision and pauses. The worker and external operation steps below describe the goal for general adoption. Existing execution trials need separate configuration.
+
+```mermaid
+flowchart TD
+    A[Create GitHub issue] --> B[Apply autonomous label]
+    B --> C[AE investigates repository]
+    C --> D[AE creates draft PR and milestone plan]
+    D --> E{Owner approves plan?}
+    E -->|Revise| C
+    E -->|Approve| F[Implementation worker]
+    F --> G[Independent verification]
+    G -->|Changes needed and authorized| F
+    G -->|Passed| H[Commit and checkpoint]
+    H --> I{Next action}
+    I -->|More work| F
+    I -->|Question| J[Owner responds on PR]
+    J --> F
+    I -->|External operation| K[Owner authorizes deployment or render]
+    K --> L[Execute and verify]
+    L --> I
+    I -->|Complete| M[Final review and owner-approved merge]
+    G -->|Blocked or budget exhausted| N[Pause for owner review]
+```
+
 ## Try a task locally
 
 From the root of a trusted checkout, run this example with Python 3.11 or newer. It uses the standard library, makes no network requests and removes its scratch files when it exits.
