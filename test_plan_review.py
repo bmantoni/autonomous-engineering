@@ -47,7 +47,7 @@ class Review(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 result = plan(api, Path(tmp), env, mode, 1700000000)
                 if mode == "claim":
-                    env.update(CLAIM=result["claim"], SOURCES=result["sources"], ANSWER=answer(*self.plan))
+                    env.update(CLAIM=result["claim"], ANSWER=answer(*self.plan))
         env["GITHUB_EVENT_NAME"] = "issue_comment"
         head = self.head = "a" * 40
         api.commits[head] = api.commits[api.head]

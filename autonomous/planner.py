@@ -11,7 +11,7 @@ import time
 from .controller import fields, identity, number, require
 from .intake import GitHub, authorize, criteria, publish
 from .store import TaskStore
-from .planning_context import SECRET, safe_path, snapshot
+from .planning_context import SECRET, evidence, evidence_path, read_blob, safe_path, snapshot
 from .autonomy_pool import allowance, reserve, summary, report_for
 
 
@@ -37,13 +37,11 @@ def details(item, sources):
     for path in item["scope"]:
         require(safe_path(path) or (len(path) <= 160 and re.fullmatch(r"\.github/workflows/[a-zA-Z0-9_-]+\.ya?ml", path)),
                 "Invalid proposed path")
-    require(all(safe_path(p) for p in item["evidence"]), "Unsafe evidence path")
+    require(all(evidence_path(p) for p in item["evidence"]), "Unsafe evidence path")
     if sources is not None:
         require(set(item["evidence"]) <= sources, "Unknown evidence")
-        if sources:
-            require(item["evidence"], "Missing evidence")
-        else:
-            require(item["approval"] == "clarify", "No usable repository context")
+        if not item["evidence"]:
+            require(item["approval"] == "clarify", "Missing evidence")
     for question in item["questions"]:
         line(question, 200)
     require(bool(item["questions"]) == (item["approval"] == "clarify"), "Question needs clarification gate")
@@ -54,7 +52,7 @@ def details(item, sources):
     require(not gated or item["approval"] in gated, "External operation requires separate approval")
     if any(path.startswith(".github/") for path in item["scope"]):
         require(item["approval"] in ("deployment", "clarify"), "Workflow changes need owner review")
-    if sources is not None and not sources:
+    if not item["evidence"]:
         require(caps == {"inspect"} and not item["scope"], "No implementation scope without context")
 
 
@@ -98,11 +96,14 @@ def milestone_title(item):
     return title
 
 
-def propose(task, raw, run, *, sources, **snapshot):
+def propose(task, raw, run, *, api, base, **snapshot):
     state = task.load()
     require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
-    items = validate(raw, len(state["criteria"]), sources=sources)
+    entries = evidence(api, base)
+    items = validate(raw, len(state["criteria"]), sources=set(entries))
+    for path in sorted({p for item in items for p in item["evidence"]}):
+        read_blob(api, entries[path])
     serialized = json.dumps({"milestones": items}, indent=2) + "\n"
     require(len(serialized) <= 24000, "Stored proposal too large")
     for item in items:
@@ -182,7 +183,7 @@ def process(api, root, env, mode, now):
             and pr["head"]["ref"] == branch and pr["head"]["sha"] == head
             and pr["head"]["repo"]["full_name"].lower() == repo, "Unexpected draft")
     if mode == "claim":
-        payload = snapshot(api, base, state)
+        payload = snapshot(base, state)
         receipt = reserve(api, env, issue, head, "planning", now)
         deadline = receipt["reservation"]["expires"]
         if env.get("GITHUB_STEP_SUMMARY"):
@@ -191,14 +192,11 @@ def process(api, root, env, mode, now):
         tree = api(f"/git/commits/{head}")["tree"]["sha"]
         claim = api("/git/commits", "POST", message=reservation, parents=[head], tree=tree)["sha"]
         api(f"/git/refs/heads/{branch}", "PATCH", sha=claim, force=False)
-        sources = [row["path"] for row in json.loads(payload)["excerpts"]]
-        return dict(claim=claim, payload=payload, deadline=deadline, sources=json.dumps(sources))
+        return dict(claim=claim, payload=payload, deadline=deadline)
     stats = report_for(api, repo, issue, run, initial)
     proposal = None
     try:
-        sources = json.loads(env.get("SOURCES", "null"))
-        require(type(sources) is list and all(safe_path(p) for p in sources), "Missing trusted source list")
-        propose(task, env.get("ANSWER", ""), run, sources=set(sources), usage=stats)
+        propose(task, env.get("ANSWER", ""), run, api=api, base=base, usage=stats)
         proposal = task.directory / "proposal.json"
     except (ValueError, RecursionError):
         require(task.load()["revision"] == 2, "Unexpected partial proposal")

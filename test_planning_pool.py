@@ -150,6 +150,6 @@ class PoolTests(unittest.TestCase):
         self.assertIsNotNone(task.pool.head)
         with self.assertRaises(ValueError):
             call()
-        call("finish", END+1, CLAIM=claim["claim"], SOURCES=claim["sources"], ANSWER=answer(item(1), item(2)))
+        call("finish", END+1, CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
         self.assertEqual(len(task.comments), 1)
         self.assertIn("Execution is paused", task.comments[0])

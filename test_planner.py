@@ -134,9 +134,8 @@ class Planner(unittest.TestCase):
     def test_handoff(self):
         claim = self.call()
         context = json.loads(claim["payload"])
-        self.assertEqual({e["path"]: e["text"] for e in context["excerpts"]},
-                         {"README.md": "Hello", "main.py": "pass"})
-        self.env["SOURCES"] = claim["sources"]
+        self.assertEqual(set(context), {"repository", "base", "request", "criteria"})
+        self.assertEqual(context["base"], "base")
         self.call("finish", CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
         files = self.api.trees[self.api.commits[self.api.head]]
         self.assertEqual(len(files), 3)
@@ -145,10 +144,26 @@ class Planner(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call()
 
+    def test_tampered_cited_blob_blocks_publication(self):
+        claim = self.call()
+        original = self.api
+
+        def corrupt(path, *args, **kwargs):
+            result = original(path, *args, **kwargs)
+            if path.startswith("/git/blobs/"):
+                result["content"] = base64.b64encode(b"other").decode()
+            return result
+
+        corrupt.issue = original.issue
+        self.api = corrupt
+        with self.assertRaises(ValueError):
+            self.call("finish", CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
+        self.assertIn("blocked", original.comments[-1])
+
     def test_unseen_citation_blocks_publication(self):
         claim = self.call()
         with self.assertRaises(ValueError):
-            self.call("finish", CLAIM=claim["claim"], SOURCES=claim["sources"],
+            self.call("finish", CLAIM=claim["claim"],
                       ANSWER=answer(dict(item(1), evidence=["private.py"]), item(2)))
         files = self.api.trees[self.api.commits[self.api.head]]
         self.assertFalse(any(path.endswith("proposal.json") for path in files))
