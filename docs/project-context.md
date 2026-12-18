@@ -224,3 +224,7 @@ Failed or competing runs require inspection.
 ### Planning reply corrections
 
 For a discarded first revision reply, an owner can review .engineering/answer-correction.json on main (head, run, comment and ordered answers), then dispatch restore alone. The receiver checks the draft, question, reply digest and reservation. It appends a correction without reopening interpretation or scheduling work.
+
+## Steering credential and answer recovery
+
+Both standard callers name the model secret. The review workflow checks its availability in a job without repository permissions before exposing a budget to the router. Direct controls remain available if the key is absent. The interpreter rechecks availability. A separate owner dispatch can reconcile a numbered clarification against the signed draft, original bot question, comment digest and latest owner reply. It appends an answer event with the same comment ID while keeping one processed ID. It cannot schedule workers. Both planning prompts explain controller-verified intake and conditional implementation support.

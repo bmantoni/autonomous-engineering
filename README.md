@@ -148,6 +148,12 @@ the caller token. This version supports personal repositories owned by the revie
 
 **Owner-only access on public repositories.** The repository owner must open the issue, apply the `autonomous` label for automatic intake and post the replies that steer the task. Labeling a visitor's issue does not enroll it. To act on a public report, open your own issue with the requirements you reviewed. The standard workflows support personally owned repositories. Collaborators have no delegated authority.
 
+Before the first reply, run **Review engineering plans** on main with **check** selected.
+This checks whether the protected environment supplies the key without reserving a call.
+You can answer several questions in one comment with one numbered answer per line.
+AE records matching numbers directly. A final set of answers can trigger budgeted replanning.
+For recovery after a failed interpretation, see [restore numbered answers](REUSABLE.md#restore-numbered-answers).
+
 Read the proposal and reply with a new top-level comment on the draft PR. The owner can use ordinary language. AE checks the live comment within 15 minutes and ignores edited replies for authorization.
 
 | Example owner reply | What AE does |
