@@ -213,6 +213,68 @@ class Discussion(unittest.TestCase):
         self.assertEqual(self.state()["status"], "CANCELLED")
         self.assertFalse(self.reply("Continue"))
 
+    def operation_boundary(self):
+        import base64
+        from unittest.mock import patch
+        from test_planner import Service
+        from autonomous.operation_catalog import PATH
+        service = Service()
+        self.catalog = dict(probe=dict(purpose="Check a public fixture.", approval="local", inputs={},
+                                       limits=dict(seconds=30, units=1, max_cost_cents=0), checks=["health"]))
+        original = json.dumps(self.catalog).encode()
+        service.extra = {PATH: original}
+        operation = dict(item(2), approval="local", capabilities=["local"], scope=[],
+                         evidence=[PATH], operation="probe")
+        with patch("test_plan_review.Service", return_value=service):
+            self.start((dict(item(1), operation=""), operation))
+        self.budget()
+        base = self.base
+        def remote(path, *args, **kwargs):
+            if path.startswith(f"/contents/{PATH}?ref="):
+                raw = json.dumps(self.catalog).encode() if path.endswith(self.env["GITHUB_SHA"]) else original
+                return dict(type="file", encoding="base64", size=len(raw),
+                            content=base64.b64encode(raw).decode())
+            return base(path, *args, **kwargs)
+        self.base = remote
+        self.reply("Approve the first milestone")
+        self.flow.step()
+
+    def test_operation_notification_and_scope_only_reply(self):
+        self.operation_boundary()
+        head = self.task.head
+        with tempfile.TemporaryDirectory() as tmp:
+            chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
+        body = self.comments[-1]["body"]
+        for value in ("milestone 2", "Check a public fixture", "30 seconds", "$0.00", "health",
+                      "Approve milestone 2", "separate merge", "GitHub Actions"):
+            self.assertIn(value, body)
+        self.assertFalse(self.reply("/next-step " + head))
+        self.assertEqual(self.comments[-1]["body"], "/next-step " + head)
+        self.assertFalse(self.reply("Approve milestone 2, but change it"))
+        self.assertFalse(self.reply("Approve milestone 2"))
+        self.assertIn("scope of milestone 2 only", self.comments[-1]["body"])
+        self.assertEqual(head, self.task.head)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+
+    def test_stop_at_operation_boundary(self):
+        self.operation_boundary()
+        self.assertFalse(self.reply("Stop"))
+        self.assertEqual(self.state()["status"], "CANCELLED")
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+
+    def test_refresh_operation_question(self):
+        self.operation_boundary()
+        with self.assertRaisesRegex(ValueError, "Wrong next-step"):
+            self.reply("/next-step " + "0"*40)
+        head = self.task.head
+        self.assertFalse(self.reply("/next-step " + head))
+        self.assertIn("Approve milestone 2", self.comments[-1]["body"])
+        self.catalog["probe"]["limits"]["seconds"] += 1
+        self.assertFalse(self.reply("Approve milestone 2"))
+        self.assertIn("must agree", self.comments[-1]["body"])
+        self.assertEqual(head, self.task.head)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+
     def test_question_after_approved_prefix(self):
         self.reply("Let's do the first milestone")
         self.env["AUTONOMY_BUDGET"] = "2:1700003600"

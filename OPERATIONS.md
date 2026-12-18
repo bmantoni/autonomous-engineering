@@ -110,3 +110,7 @@ Supply two reviewed project scripts. Both read the JSON environment variable `WO
 | VERIFIED | The independent report matched the order and passed. | Inspect the evidence and result before deciding what to do next. |
 
 One claim is allowed per issue and operation name, even after a new approval, revision or failed run. Keep the ref. Never delete it to retry. If the runner lost a response, check for the ref even when the summary link is missing. A fresh attempt requires separate owner review and a new task after reconciliation. No automatic continuation, merge or rollback occurs. This protects against duplicate dispatch while the claim exists. Keep the ref and ensure that duplicate requests cannot repeat side effects.
+
+### Reviewing the next operation on the draft
+
+When an approved sequence ends immediately before a registered operation, AE asks for scope approval on the task PR. The question comes from the matching draft and main catalog entries. Review the proposed limits before replying. The PR discussion is a record of intent only. Use the separate preview and dispatch process above for execution. A changed declaration needs review before AE can ask again.

@@ -6,7 +6,7 @@ import re
 import tempfile
 from datetime import datetime, timezone
 
-from . import dialogue, plan_review
+from . import dialogue, operation_question, plan_review
 from .autonomy_pool import reserve
 from .controller import MAX_REPLY, fields, number, require
 from .handoffs import _load
@@ -162,6 +162,28 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
             return {}
         task, state, items = plan_review.checkpoint(api, root, repo, issue, pr, head)
     comments, replies = thread(api, state, comment)
+    if body.startswith("/next-step") or (operation_question.boundary(state, items)
+                                         and dialogue.control(body, len(items), True)[0]
+                                         not in ("stop", "pause", "revise")):
+        refresh = body == f"/next-step {head}"
+        require(refresh or not body.startswith("/next-step"), "Wrong next-step head")
+        n = len(state.get("handoffs", [])) + 1
+        if not refresh and not re.fullmatch(
+                rf"(?:yes[, ]+)?(?:i )?approve milestone {n}[.!]?", body.strip(), re.I):
+            return {}
+        prompt = operation_question.question(api, env["GITHUB_SHA"], head, state, items)
+        prior = any(c["user"]["type"] == "Bot" and c["user"]["login"] == "github-actions[bot]"
+                    and c["id"] < cid and c["created_at"] == c["updated_at"]
+                    and c["body"] == prompt for c in comments)
+        if refresh and prior:
+            return {}
+        if not refresh and prior and f"**Approve milestone {n}**" in prompt:
+            prompt = (f"Your reply approves the scope of milestone {n} only. The draft is still open. "
+                      "The operation still requires a separate merge, preview and exact owner approval.")
+        thread(api, state, comment)
+        require(api(f"/git/ref/heads/{branch}")["object"]["sha"] == head, "Draft advanced")
+        api(f"/issues/{pr}/comments", "POST", body=prompt)
+        return {}
     if len(body) > MAX_REPLY:
         api(f"/issues/{pr}/comments", "POST",
             body=f"Your reply has {len(body):,} characters. The limit is {MAX_REPLY:,}. "
@@ -263,6 +285,9 @@ def notify(api, root, env):
         record = _json(read_file(api, path, head, 32000))
         require(digest(record) == step["receipt"], "Changed failure receipt")
         body = dialogue.failure(head, step["milestone"], record["report"])
+    elif operation_question.boundary(state, items):
+        body = operation_question.question(api, env["GITHUB_SHA"], head, state, items)
+        require(api(f"/git/ref/heads/{state['branch']}")["object"]["sha"] == head, "Draft advanced")
     else:
         body = dialogue.message(head, items, state)
     api(f"/issues/{pr}/comments", "POST", body=body)
