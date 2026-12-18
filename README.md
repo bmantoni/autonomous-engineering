@@ -247,3 +247,11 @@ no automatic paid retries. Run `python -m unittest test_consultation` for offlin
 ### Planning reply corrections
 
 Planning replies can request changes and answer individual questions together. A revision request keeps execution blocked.
+
+### Resume a verified draft after a failed attempt
+
+Read the bot's comment and the signed receipt. The comment separates the worker's explanation from each independent check. A worker should choose reversible implementation details and document assumptions. Escalate missing permissions, concrete prerequisites and material decisions.
+
+After addressing the cause, the owner can post `/resume-plan FULL_FAILED_DRAFT_SHA` on the open task PR. This spends a fresh budget slot for the failed milestone and continues through the existing approval boundary. Successful milestones stay accepted. A missing receipt, revoked approval or exhausted budget prevents recovery. No automatic retry follows a failure.
+
+For an upgrade during execution, list the exact trusted older main SHAs in `accept_history` in the project's verification policy. Review the historical checks before doing so. New work always uses current policy. The optional `wheels` list takes binary dependencies pinned as `package==1.2.3 --hash=sha256:FULL_DIGEST` for Linux amd64 CPython 3.12. Include all dependencies. A check can use `script` instead of inline `python` to load a reviewed Python filename from main's `.engineering/` directory. It receives `EDITABLE`, the current policy paths. Use it to run tests added on the task branch.

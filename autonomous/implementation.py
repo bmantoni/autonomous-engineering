@@ -71,11 +71,13 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
         head = api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"]
         state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"])
         authorize_run(api, env, state, head)
+        require(state["status"] != "BLOCKED", "Explicit owner recovery required")
         n = select(state, items)
         if n is None:
             return None
         env = dict(env, ENGINEERING_STAGE=str(n))
         context = dict(number=n, accepted=accepted,
+                       owner_answers=[d["reply"] for d in state.get("dialogue", []) if d["answers"]],
                        remaining=[i["title"] for i in items[n:state["plan_review"]["through"]]])
     else:
         require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and check in ("none", "python-unittest"),

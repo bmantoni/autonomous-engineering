@@ -50,6 +50,20 @@ def pending_questions(items, state):
             if str(n) not in state.get("answers", {})}
 
 
+def failure(head, milestone, report):
+    """Quote untrusted explanations as inert text, separate from check results."""
+    lines = [f"<!-- ae-review {head} -->", f"Milestone {milestone} stopped. No edits were published."]
+    if report["blocked"]:
+        lines.append("The worker reported a blocker.")
+        for reason in report.get("blockers", []):
+            lines.append("    " + reason.replace("@", "＠"))
+    lines.append("Independent checks")
+    lines.extend(f"- {c['name']} — {c['status']}" for c in report["checks"])
+    lines.append("No automatic retry. After addressing the cause, the owner can retry within the "
+                 f"original approval and remaining budget with \u0060/resume-plan {head}\u0060.")
+    return "\n\n".join(lines)
+
+
 def message(head, items, state, briefing=""):
     """Never echo free-form replies or model-generated text as instructions."""
     lines = [f"<!-- ae-review {head} -->"]
@@ -98,8 +112,17 @@ def transition(state, data):
                   and "plan_review" not in state and previous
                   and previous[0]["intent"] == "clarify" and previous[0]["comment"] == cid
                   and previous[0]["digest"] == data["digest"])
-    require(state["activity"] in ("ask", "plan_review", "verify", "dialogue", "reproposal")
-            and state["status"] in ("WAITING_FOR_INPUT", "IMPLEMENTING")
+    recovering = state["activity"] == "fail" and state["status"] == "BLOCKED"
+    if recovering:
+        from .scoped_worker import digest
+        failed = state["handoffs"][-1]
+        require(choice == "resume" and failed.get("stage") == failed["milestone"]
+                and failed["outcome"] != "PASSED"
+                and data["digest"] == digest("/resume-plan " + data["parent"]),
+                "Explicit recovery at the failed head required")
+        state.setdefault("failures", []).append(state["handoffs"].pop())
+    require((recovering or (state["activity"] in ("ask", "plan_review", "verify", "dialogue", "reproposal")
+                            and state["status"] in ("WAITING_FOR_INPUT", "IMPLEMENTING")))
             and (correction or cid > max(state["processed"], default=0))
             and re.fullmatch("[a-f0-9]{40}", data["parent"])
             and re.fullmatch("[a-f0-9]{64}", data["digest"])

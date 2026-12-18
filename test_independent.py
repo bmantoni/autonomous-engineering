@@ -125,6 +125,19 @@ class Publication(unittest.TestCase):
             self.publish(report)
         self.assertFalse(self.task.writes)
 
+    def test_wheel_pins_and_build_isolation(self):
+        pin = "example==1.2.3 --hash=sha256:" + "a"*64
+        independent.validate(dict(self.policy, wheels=[pin], accept_history=["c"*40]), self.request)
+        for spec in [pin + " -e .", "example==1", pin + "\nRUN echo bad", "../" + pin]:
+            with self.assertRaises(ValueError):
+                independent.validate(dict(self.policy, wheels=[spec]), self.request)
+        with patch.object(subprocess, "run") as run:
+            independent.build_image([pin])
+        self.assertEqual(run.call_args.args[0][-1], "-")
+        dockerfile = run.call_args.kwargs["input"]
+        self.assertIn(b"--require-hashes --no-deps", dockerfile)
+        self.assertNotIn(b"COPY", dockerfile)
+
     def test_policy_denial_before_debit(self):
         fixture = test_implementation.Implementation()
         fixture.setUp()
