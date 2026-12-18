@@ -124,6 +124,9 @@ class Planner(unittest.TestCase):
         review = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
         revision = review["jobs"]["replan"]["steps"][-1]["with"]
         self.assertEqual(json.loads(revision["output-schema"]), schema)
+        self.assertEqual(set(schema["properties"]["briefing"]["required"]),
+                         {"changes", "recommendations", "handoffs", "deferred"})
+        self.assertIn("resolved question mapping", revision["prompt"])
         for model_args in (revision, args):
             self.assertIn(".engineering/operations.json", model_args["prompt"])
             self.assertIn("Never run operations", model_args["prompt"])

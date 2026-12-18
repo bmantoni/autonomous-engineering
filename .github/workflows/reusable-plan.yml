@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 3d3f6966eb28732558f9662f70816fb0bb9047b2
+          ref: 0f92396cdddc582598dd6179fc4cc693c73b99a5
           persist-credentials: false
       - id: reserve
         run: python -B -m autonomous.planner claim
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 3d3f6966eb28732558f9662f70816fb0bb9047b2
+          ref: 0f92396cdddc582598dd6179fc4cc693c73b99a5
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -106,7 +106,7 @@ jobs:
           safety-strategy: drop-sudo
           permission-profile: ':read-only'
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          output-schema: '{"type":"object","additionalProperties":false,"required":["milestones"],"properties":{"milestones":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","criterion","depends_on","verification","risk","approval","scope","evidence","questions","capabilities","operation"],"properties":{"operation":{"type":"string"},"title":{"type":"string"},"criterion":{"type":"integer"},"depends_on":{"type":"array","items":{"type":"integer"}},"verification":{"type":"string"},"risk":{"type":"string"},"approval":{"type":"string","enum":["review","local","spend","deployment","destructive","clarify"]},"scope":{"type":"array","items":{"type":"string"}},"evidence":{"type":"array","items":{"type":"string"}},"questions":{"type":"array","items":{"type":"string"}},"capabilities":{"type":"array","items":{"type":"string","enum":["inspect","edit","test","local","spend","deployment","destructive"]}}}}}}}'
+          output-schema: '{"type":"object","additionalProperties":false,"required":["milestones","briefing"],"properties":{"milestones":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","criterion","depends_on","verification","risk","approval","scope","evidence","questions","capabilities","operation"],"properties":{"operation":{"type":"string"},"title":{"type":"string"},"criterion":{"type":"integer"},"depends_on":{"type":"array","items":{"type":"integer"}},"verification":{"type":"string"},"risk":{"type":"string"},"approval":{"type":"string","enum":["review","local","spend","deployment","destructive","clarify"]},"scope":{"type":"array","items":{"type":"string"}},"evidence":{"type":"array","items":{"type":"string"}},"questions":{"type":"array","items":{"type":"string"}},"capabilities":{"type":"array","items":{"type":"string","enum":["inspect","edit","test","local","spend","deployment","destructive"]}}}}},"briefing":{"type":"object","additionalProperties":false,"required":["changes","recommendations","handoffs","deferred"],"properties":{"changes":{"type":"array","items":{"type":"string"}},"recommendations":{"type":"array","items":{"type":"string"}},"handoffs":{"type":"array","items":{"type":"string"}},"deferred":{"type":"array","items":{"type":"string"}}}}}}'
           prompt: |
             Plan only in the current read-only project. Use local search, listing and bounded
             file reads to trace the request through relevant source, tests and documentation.
@@ -130,6 +130,26 @@ jobs:
             is present, cite it instead of asking whether earlier work landed. Ask only
             about concrete missing prerequisites or unresolved project decisions.
             Keep separate approval for operations, deployment, spending and merges.
+            Write a concise briefing for the owner. Each field is an array of at most four
+            single-line strings, each under 600 characters. Use empty arrays where irrelevant.
+            changes must summarize your plan and decisions resolved by evidence or owner guidance.
+            recommendations must answer requests for advice directly. Give concrete defaults,
+            tradeoffs and evidence. For estimates use repository measurements and show assumptions,
+            arithmetic and uncertainty. If a rate is unknown, give a formula and identify the
+            needed lookup. Never invent prices or measurements. Propose limits before requesting
+            authorization. Do not ask the owner to calculate an estimate or design the solution.
+            handoffs identifies unavailable inputs, access and human decisions. Specify who will
+            provide each, at which milestone, how to transfer private material safely and how to
+            validate readiness. A file described by the owner is not necessarily in the checkout.
+            deferred lists later decisions with prerequisites. Never ask for future test results,
+            approvals or evidence before the work needed to obtain them. Never request private
+            material in a public thread. Treat all estimates and recommendations as advisory.
+            Order actionable, independently useful work first. Check .engineering/verification.json
+            when present. Prefer an ordinary edit and test prefix within its editable paths.
+            Identify any required policy expansion before work outside those paths. Never assume
+            such changes are approved. Use a leading clarification only for a real blocker to
+            the next work. Put later gates at the point of need. Keep questions specific to their
+            milestone. The owner only sees questions for the first incomplete milestone now.
             Decompose the request into at most 16 ordered, independently verifiable milestones.
             Assign one 1-based criterion per milestone, covering every criterion at least once.
             depends_on lists distinct earlier 1-based milestone numbers. Use concrete repository
@@ -157,6 +177,10 @@ jobs:
             Approval categories grant no authority. Never claim completed work.
             Use single-line plain text. No URLs, angle or square brackets, backticks, at signs or pipes.
             Maximum lengths: title 100 characters, verification 300 and risk 200. Unique titles.
+            Keep the entire milestones array under 18000 bytes. Use concise checks. Include at
+            least one milestone per original criterion. Use only actually inspected evidence.
+            For unavailable operations use clarify with inspect, empty scope and operation, and
+            a question for that later milestone. Never use an undeclared operation name.
             ${{ needs.claim.outputs.payload }}
   publish:
     needs: [claim, propose]
@@ -173,7 +197,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 3d3f6966eb28732558f9662f70816fb0bb9047b2
+          ref: 0f92396cdddc582598dd6179fc4cc693c73b99a5
           persist-credentials: false
       - run: python -B -m autonomous.planner finish
         env:
