@@ -17,7 +17,7 @@ from .worker import IMAGE
 
 def validate(policy, request):
     """The project owner defines exact writable paths and independent checks on main."""
-    fields(policy, "editable", "checks", *(k for k in ("wheels", "accept_history") if k in policy))
+    fields(policy, "editable", "checks", *(k for k in ("wheels", "accept_history", "test_context") if k in policy))
     prior = policy.get("accept_history", [])
     require(type(prior) is list and len(prior) <= 16 and all(
         re.fullmatch("[0-9a-f]{40}", sha) for sha in prior), "Invalid historical revision")
@@ -32,9 +32,15 @@ def validate(policy, request):
     require("test" in request["milestone"]["capabilities"], "Independent tests require approval")
     require(type(checks) is list and 1 <= len(checks) <= 4 and not SECRET.search(json.dumps(policy)),
             "Invalid verification policy")
+    if "test_context" in policy:
+        require(text(policy["test_context"]).isprintable() and len(policy["test_context"]) <= 600,
+                "Invalid test context")
+    require(sum("profile" in c for c in checks) <= 1, "Only one extended check allowed")
     names = set()
     for check in checks:
-        fields(check, "name", "python", "stdout")
+        fields(check, "name", "python", "stdout", *(["profile"] if "profile" in check else []))
+        if "profile" in check:
+            require(check["profile"] == "extended", "Unknown verification profile")
         name = check["name"]
         require(re.fullmatch("[A-Za-z0-9_-]{1,60}", name) and name not in names
                 and len(text(check["python"]).encode()) <= 8192 and "\0" not in check["python"]
@@ -104,19 +110,34 @@ def build_image(wheels):
     return image
 
 
+def diagnostic_lines(raw):
+    """Only bounded test identifiers and enumerated failure kinds can cross isolation."""
+    result = []
+    for line in raw.splitlines():
+        if re.fullmatch(rb"AE_TEST (failure|error|skip|missing|empty|timeout|import|unexpected_success) "
+                        rb"[A-Za-z_]\w{0,62}(?:\.[A-Za-z_]\w{0,99}){0,4}", line) and len(line) <= 200:
+            result.append(line[8:].decode("ascii"))
+            if len(result) == 5:
+                break
+    return result
+
+
 def isolated(project, check, image=IMAGE):
     """Compare bounded bytes outside the container. Never log program output."""
     name = "ae-verify-" + uuid.uuid4().hex
+    extended = check.get("profile") == "extended"
+    memory, scratch, cpus, pids, seconds = ((2048, 512, 2, 128, 240) if extended
+                                           else (256, 96, 1, 32, 60))
     cmd = ["docker", "run", "--name", name, "--pull=never", "--rm", "--network=none",
            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-           "--user=65534:65534", "--memory=256m", "--cpus=1", "--pids-limit=32",
+           "--user=65534:65534", f"--memory={memory}m", f"--cpus={cpus}", f"--pids-limit={pids}",
            "--log-driver=none", "--mount", f"type=bind,src={project.resolve()},dst=/work,readonly",
-           "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=96m,mode=1777",
+           f"--tmpfs=/tmp:rw,noexec,nosuid,nodev,size={scratch}m,mode=1777",
            "--workdir=/work", image, "python", "-I", "-B", "-c",
            "import sys\nsys.path.insert(0, '/work')\n" + check["python"]]
     with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as proc:
-        timer = threading.Timer(60, proc.kill)
+        timer = threading.Timer(seconds, proc.kill)
         timer.start()
         try:
             raw = proc.stdout.read(4097)
@@ -132,8 +153,11 @@ def isolated(project, check, image=IMAGE):
             return "excess-output" if len(raw) > 4096 else "timeout"
         if code in (125, 126, 127):
             return "unavailable"
+        if code == 137:
+            return "killed"
         if code != 0:
-            return "nonzero-exit"
+            details = diagnostic_lines(raw)
+            return dict(status="nonzero-exit", diagnostics=details) if details else "nonzero-exit"
         return "passed" if raw == check["stdout"].encode() else "mismatch"
 
 
@@ -150,8 +174,22 @@ def rebuild(project, policy, request, raw, handoff):
 
 
 def receipt(policy, request, handoff, files, blocked, statuses):
-    require(len(statuses) == len(policy["checks"]) and all(
-        s in ("passed", "mismatch", "nonzero-exit", "excess-output", "timeout", "unavailable")
+    checks = []
+    for spec, result in zip(policy["checks"], statuses):
+        row = dict(name=spec["name"], status=result)
+        if isinstance(result, dict):
+            fields(result, "status", "diagnostics")
+            details = result["diagnostics"]
+            require(result["status"] == "nonzero-exit" and type(details) is list and 1 <= len(details) <= 5
+                    and all(type(d) is str and d.isascii() and d.isprintable()
+                            and diagnostic_lines(("AE_TEST " + d).encode()) == [d] for d in details),
+                    "Invalid test diagnostics")
+            row.update(result)
+        checks.append(row)
+    require(len(statuses) == len(policy["checks"]), "Missing check results")
+    statuses = [c["status"] for c in checks]
+    require(all(
+        s in ("passed", "mismatch", "nonzero-exit", "killed", "excess-output", "timeout", "unavailable")
         for s in statuses), "Invalid check results")
     outcome = "PASSED"
     if "timeout" in statuses or "unavailable" in statuses:
@@ -160,8 +198,7 @@ def receipt(policy, request, handoff, files, blocked, statuses):
         outcome = "FAILED"
     return dict(outcome=outcome, request=digest(request), policy=digest(policy), handoff=digest(handoff),
                 files={p: hashlib.sha256(v.encode()).hexdigest() for p, v in files.items()},
-                blocked=blocked, blockers=handoff.get("blockers", []), image=IMAGE, checks=[dict(name=c["name"], status=s)
-                                                     for c, s in zip(policy["checks"], statuses)])
+                blocked=blocked, blockers=handoff.get("blockers", []), image=IMAGE, checks=checks)
 
 
 def verify(project, policy, request, raw, handoff, runner=isolated):

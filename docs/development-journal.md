@@ -249,3 +249,7 @@ Our first real dialogue exposed a limitation of a fixed queue. The owner asked f
 ### 2026-12-18 · Separate a worker decision from test results
 
 The second worker deferred a routine design choice even though every configured check passed. A single failure message hid that distinction. We now record the explanation alongside the independent results and preserve the signed failed attempt during owner-directed recovery. We also found that a passing suite can miss generated tests when discovery and editable filenames diverge. Project checks can now discover tests from the approved paths and use pinned dependencies.
+
+### 2026-12-18 · Test environment parity
+
+A conditional integration test exposed a gap between local tooling and the independent verifier. A nonzero exit alone could not distinguish an unavailable prerequisite from an assertion failure. The project now owns its test dependencies and environment description. AE enforces a bounded resource profile and reports test identifiers without copying exception text into the draft discussion.

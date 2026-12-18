@@ -12,7 +12,7 @@ from .publication import reservation
 from .scoped_worker import digest, reviewed_plan
 
 
-def recover(api, policy, head, pr, revision):
+def recover(api, policy, head, pr, revision, *, failures=None):
     """Walk signed parents, validate receipts and check the last accepted bytes for each path."""
     repo, issue = policy.repository, policy.issue
     with tempfile.TemporaryDirectory() as tmp:
@@ -59,6 +59,8 @@ def recover(api, policy, head, pr, revision):
             require(outcome in ("FAILED", "CHECK_ERROR") and
                     (report["blocked"] or any(c["status"] != "passed" for c in report["checks"])),
                     "Invalid failure receipt")
+            if failures is not None:
+                failures.setdefault(n, [c for c in report["checks"] if c["status"] != "passed"])
             cursor = parent
             continue
         require(outcome == "PASSED" and report["files"] and not report["blocked"]
