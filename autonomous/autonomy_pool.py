@@ -187,6 +187,15 @@ def require_steering(api, repo, issue, pr, cid, prior, original, ticket):
             "Missing or previously retried interpretation")
 
 
+def verify_replanning(api, repo, row):
+    """Check that the proposed revision corresponds to a committed ledger entry."""
+    ref = api(f"/git/ref/heads/{BRANCH}")
+    require(ref, "Missing replanning ledger")
+    rows = _read(api, repo, ref["object"]["sha"], PATH)["reservations"]
+    _check(rows)
+    require(row["purpose"] == "replanning" and row in rows, "Unconfirmed replanning reservation")
+
+
 def report_for(api, repo, issue, run, head):
     ref = api(f"/git/ref/heads/{BRANCH}")
     rows = _read(api, repo, ref["object"]["sha"], PATH)["reservations"]

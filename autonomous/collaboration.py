@@ -107,9 +107,7 @@ def interpret(api, env, now, task, state, items, head, ref, comment, ticket, ans
     issue, pr = state["issue"], state["pr"]
     cid, body = comment["id"], comment["body"]
     review = state.get("plan_review")
-    pending = {i: q for i, q in enumerate(dialogue.questions(items), 1)
-               if str(i) not in state.get("answers", {})}
-    pending = dict(list(pending.items())[:3])
+    pending = dialogue.pending_questions(items, state)
     payload = dict(head=head, reply=body, questions=pending, approved=bool(review),
                    approved_through=review["through"] if review else 0,
                    completed=len(state.get("handoffs", [])),
@@ -224,8 +222,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     sha = publish(api, task, root, head, branch, False)
     if choice == "resume":
         return dispatch(api, sha, updated, extra)
-    if not review and (choice == "revise" or (choice == "answer" and set(indices) == set(pending)
-                       and len(updated["answers"]) == len(dialogue.questions(items)))):
+    if not review and choice in ("answer", "revise"):
         if env.get("AUTONOMY_BUDGET") and qid:
             from .reproposal import prepare
             try:
@@ -261,11 +258,10 @@ def notify(api, root, env):
     api(f"/issues/{pr}/comments", "POST", body=dialogue.message(head, items, state))
 
 
-def retry_reply(api, root, env, event, now, *, ticket=None, answer=""):
-    """Retry a prior interpretation once. Old comments cannot authorize new work."""
-    from .autonomy_pool import require_steering
+def dispatch_context(api, root, env, event, mode):
+    """Authenticate a read of a specific draft and owner reply without granting work."""
     inputs = event["inputs"]
-    require(inputs["mode"] == "retry", "Explicit retry required")
+    require(inputs["mode"] == mode, "Wrong owner dispatch")
     repo = env["GITHUB_REPOSITORY"].lower()
     owner = repo.split("/")[0]
     require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_RUN_ATTEMPT"] == "1"
@@ -288,11 +284,6 @@ def retry_reply(api, root, env, event, now, *, ticket=None, answer=""):
     require(state["activity"] in ("ask", "dialogue", "reproposal")
             and state["status"] == "WAITING_FOR_INPUT" and "plan_review" not in state,
             "Expected a paused proposal")
-    prior = None
-    if cid <= max(state["processed"], default=0):
-        require(state["activity"] == "dialogue", "Already processed")
-        prior = state["dialogue"][-1]
-        require(prior["intent"] == "clarify" and prior["comment"] == cid, "Stale clarification")
     live = api(f"/issues/{issue}")
     plan_review.authorize(repo, owner, "issues", issue, live)
     require(live["title"] + "\n\n" + live["body"] == state["requirements"], "Changed issue")
@@ -304,11 +295,26 @@ def retry_reply(api, root, env, event, now, *, ticket=None, answer=""):
             and comment["issue_url"].lower() == f"https://api.github.com/repos/{repo}/issues/{pr}"
             and comment["updated_at"] == comment["created_at"]
             and body.strip() and len(body) <= MAX_REPLY and not SECRET.search(body), "Reply changed")
+    comments, _ = thread(api, state, comment)
+    return task, state, items, comment, comments, live
+
+
+def retry_reply(api, root, env, event, now, *, ticket=None, answer=""):
+    """Retry a prior interpretation once. Old comments cannot authorize new work."""
+    from .autonomy_pool import require_steering
+    task, state, items, comment, comments, live = dispatch_context(api, root, env, event, "retry")
+    repo, issue, pr = state["repository"], state["issue"], state["pr"]
+    head, branch = event["inputs"]["head"], state["branch"]
+    cid, body = comment["id"], comment["body"]
+    prior = None
+    if cid <= max(state["processed"], default=0):
+        require(state["activity"] == "dialogue", "Already processed")
+        prior = state["dialogue"][-1]
+        require(prior["intent"] == "clarify" and prior["comment"] == cid, "Stale clarification")
     if prior:
         require(digest(body) == prior["digest"], "Changed clarification")
     else:
         plan_review.unchanged(state, live, comment)
-    comments, _ = thread(api, state, comment)
     original = question(comments, prior["parent"] if prior else head, cid)
     require(original, "Missing original question")
     require_steering(api, repo, issue, pr, cid, prior, original, ticket)
@@ -345,7 +351,10 @@ def main(env):
             return notify(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env)
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
     with tempfile.TemporaryDirectory() as tmp:
-        handler = retry_reply if env["GITHUB_EVENT_NAME"] == "workflow_dispatch" else route
+        handler = route
+        if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+            from .reproposal import reconsider
+            handler = reconsider if event["inputs"]["mode"] == "reconsider" else retry_reply
         result = handler(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env, event,
                        datetime.now(timezone.utc), ticket=_json(env["TICKET"]) if env.get("TICKET") else None,
                        answer=env.get("ANSWER", ""))

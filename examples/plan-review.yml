@@ -3,19 +3,19 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Check credentials for free or retry interpretation using one shared slot
+        description: Check for free, retry interpretation or reconsider recorded answers for one slot
         type: choice
-        options: [check, retry]
+        options: [check, retry, reconsider]
         default: check
         required: true
       pr:
-        description: Draft PR number for retry
+        description: Draft PR number for retry or reconsider
         type: string
       comment:
-        description: Original owner comment ID for retry
+        description: Original owner comment ID for retry or reconsider
         type: string
       head:
-        description: Current full draft SHA for retry
+        description: Current full draft SHA for retry or reconsider
         type: string
   issue_comment:
     types: [created]
@@ -34,4 +34,4 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@e3b2de43e351b79ed0e57e0815e9f8a8017173f7
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@0dc72566875ee24d6d65b13e6f9aad06156d2d25

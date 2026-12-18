@@ -30,6 +30,10 @@ class Workflow(unittest.TestCase):
         self.assertIn("needs.credential.result == 'success'", jobs["review"]["steps"][1]["env"]["AUTONOMY_BUDGET"])
         self.assertIn("inputs.mode == 'retry'", jobs["review"]["if"])
         self.assertIn("github.event.inputs.pr", jobs["review"]["concurrency"]["group"])
+        self.assertIn("reconsider", caller[True]["workflow_dispatch"]["inputs"]["mode"]["options"])
+        self.assertIn("inputs.mode == 'reconsider'", jobs["review"]["if"])
+        self.assertIn("inputs.mode == 'reconsider'", jobs["replan"]["if"])
+        self.assertNotIn("inputs.mode == 'retry'", jobs["replan"]["if"])
         for job in ("replan", "execute", "notify"):
             self.assertIn("github.event_name == 'issue_comment'", jobs[job]["if"])
         self.assertEqual(workflow["permissions"], {})

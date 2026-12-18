@@ -241,3 +241,7 @@ A numbered reply reserved a slot before interpretation discovered a missing cred
 ## 2026-12-18 | A detailed design reply exceeded the review limit
 
 A 2,264-character reply failed before inference. The generic error grouped excessive length with duplicate comments and the old recovery path required a reservation that never existed. Review now explains the 10,000-character limit on the draft without copying user text. Offline tests preserved the real comment through simulated inference and exercised Unicode at the boundary. The owner can dispatch a single interpretation for the unchanged reply without reposting it or authorizing execution.
+
+## 2026-12-18 | Revisiting the plan after an answer
+
+Our first real dialogue exposed a limitation of a fixed queue. The owner asked for estimates and the next prompt asked the owner to provide them. We now let the planner use prior answers and repository evidence to recommend defaults, identify missing material and distinguish current decisions from later checkpoints. A planning-only dispatch also handles answers already recovered from an interrupted review. Tests cover partial replies, deferral, changes to the conversation, duplicate dispatch and fresh approval.
