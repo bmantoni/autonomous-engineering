@@ -102,6 +102,35 @@ def dispatch(api, head, state, extra):
     return schedule(head, state)
 
 
+def interpret(api, env, now, state, items, head, ref, comment, ticket, answer):
+    """Use identical context, reservation and validation for new and recovered replies."""
+    issue, pr = state["issue"], state["pr"]
+    cid, body = comment["id"], comment["body"]
+    review = state.get("plan_review")
+    pending = {i: q for i, q in enumerate(dialogue.questions(items), 1)
+               if str(i) not in state.get("answers", {})}
+    pending = dict(list(pending.items())[:3])
+    payload = dict(head=head, reply=body, questions=pending, approved=bool(review),
+                   approved_through=review["through"] if review else 0,
+                   completed=len(state.get("handoffs", [])),
+                   previous=[dict(questions=d["answers"], reply=d["reply"])
+                             for d in state.get("dialogue", []) if d["answers"]][-3:],
+                   milestone_titles=[i["title"] for i in items])
+    if ticket is None:
+        receipt = reserve(api, env, issue, head, "steering", int(now.timestamp()),
+                          pr=pr, question=ref, comment=cid, digest=digest(body))
+        return dict(payload=payload, ticket=dict(context=digest(payload), receipt=receipt)), pending
+    receipt = ticket["receipt"]
+    row = receipt["reservation"]
+    require(ticket["context"] == digest(payload) and row["question"] == ref
+            and row["purpose"] == "steering" and row["issue"] == issue and row["pr"] == pr
+            and env["AUTONOMY_BUDGET"] == f"{row['limit']}:{row['expires']}"
+            and row["head"] == head and row["comment"] == cid and row["digest"] == digest(body)
+            and row["run"] == int(env["GITHUB_RUN_ID"]) and row["expires"] > now.timestamp(),
+            "Stale interpretation")
+    return classification(answer, pending), pending
+
+
 def route(api, root, env, event, now, *, ticket=None, answer=""):
     pr = number(event["issue"]["number"])
     if not re.fullmatch(r"task/issue-[1-9][0-9]*", api(f"/pulls/{pr}")["head"]["ref"]):
@@ -138,46 +167,21 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         require(not review, "No pending proposal")
         through = plan_review.decision(body, head, items)["through"]
         choice = "approve"
-    pending = {i: q for i, q in enumerate(dialogue.questions(items), 1)
-               if str(i) not in state.get("answers", {})}
-    pending = dict(list(pending.items())[:3])
     indices, extra = [], {}
     if choice == "unknown":
-        match = re.fullmatch(r"(?:question )?([1-9][0-9]?)[.):] +(.+)", body.strip(), re.I)
-        numbered = dialogue.numbered(body, pending)
-        if numbered and qid:
-            choice, indices = "answer", numbered
-        elif match or body.startswith("/") or not env.get("AUTONOMY_BUDGET"):
+        ref = qid or (review and review["comment"])
+        if body.startswith("/") or not env.get("AUTONOMY_BUDGET") or not ref:
             choice = "clarify"
         else:
-            payload = dict(head=head, reply=body, questions=pending, approved=bool(review),
-                           approved_through=review["through"] if review else 0,
-                           completed=len(state.get("handoffs", [])),
-                           previous=[dict(questions=d["answers"], reply=d["reply"])
-                                     for d in state.get("dialogue", []) if d["answers"]][-3:],
-                           milestone_titles=[i["title"] for i in items])
-            ref = qid or (review and review["comment"])
-            if not ref:
+            result, pending = interpret(api, env, now, state, items, head, ref, comment, ticket, answer)
+            if ticket is None:
+                return result
+            choice, indices, through = result
+            if choice in ("approve", "resume") and (
+                    bool(review) != (choice == "resume")
+                    or not matches_scope(body, through, len(items), review)):
                 choice = "clarify"
-            elif ticket is None:
-                receipt = reserve(api, env, issue, head, "steering", int(now.timestamp()),
-                                  pr=pr, question=ref, comment=cid, digest=digest(body))
-                return dict(payload=payload, ticket=dict(context=digest(payload), receipt=receipt))
-            else:
-                receipt = ticket["receipt"]
-                row = receipt["reservation"]
-                require(ticket["context"] == digest(payload) and row["question"] == ref
-                        and row["purpose"] == "steering" and row["issue"] == issue and row["pr"] == pr
-                        and env["AUTONOMY_BUDGET"] == f"{row['limit']}:{row['expires']}"
-                        and row["head"] == head and row["comment"] == cid and row["digest"] == digest(body)
-                        and row["run"] == int(env["GITHUB_RUN_ID"]) and row["expires"] > now.timestamp(),
-                        "Stale interpretation")
-                choice, indices, through = classification(answer, pending)
-                if choice in ("approve", "resume") and (
-                        bool(review) != (choice == "resume")
-                        or not matches_scope(body, through, len(items), review)):
-                    choice = "clarify"
-                extra["usage"] = receipt["usage"]
+            extra["usage"] = ticket["receipt"]["usage"]
     require(ticket is None or extra, "Unexpected interpretation")
     if choice in ("approve", "resume"):
         boundary = qid or (review and max(state["processed"]))
@@ -241,8 +245,11 @@ def notify(api, root, env):
     api(f"/issues/{pr}/comments", "POST", body=dialogue.message(head, items, state))
 
 
-def restore_answers(api, root, env, event):
-    """Reconcile only numbered answers against the latest signed clarification."""
+def retry_reply(api, root, env, event, now, *, ticket=None, answer=""):
+    """Retry a prior interpretation once. Old comments cannot authorize new work."""
+    from .autonomy_pool import require_steering
+    inputs = event["inputs"]
+    require(inputs["mode"] == "retry", "Explicit retry required")
     repo = env["GITHUB_REPOSITORY"].lower()
     owner = repo.split("/")[0]
     require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_RUN_ATTEMPT"] == "1"
@@ -250,9 +257,9 @@ def restore_answers(api, root, env, event):
             and event["repository"]["full_name"].lower() == repo
             and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower()
             == event["sender"]["login"].lower() == owner, "Owner dispatch required")
-    pr = number(int(env["PR"]))
-    cid = number(int(env["COMMENT"]))
-    head = env["HEAD_SHA"]
+    pr = number(int(inputs["pr"]))
+    cid = number(int(inputs["comment"]))
+    head = inputs["head"]
     pull = api(f"/pulls/{pr}")
     branch = pull["head"]["ref"]
     match = re.fullmatch(r"task/issue-([1-9][0-9]*)", branch)
@@ -278,13 +285,22 @@ def restore_answers(api, root, env, event):
             and comment["updated_at"] == comment["created_at"] and digest(body) == prior["digest"]
             and len(body) <= 1000 and not SECRET.search(body), "Reply changed")
     comments, _ = thread(api, state, comment)
-    require(question(comments, prior["parent"], cid), "Missing original question")
-    pending = [i for i, _ in enumerate(dialogue.questions(items), 1)
-               if str(i) not in state.get("answers", {})][:3]
-    indices = dialogue.numbered(body, pending)
-    require(indices, "Only explicit numbered answers can be recovered")
+    original = question(comments, prior["parent"], cid)
+    require(original, "Missing original question")
+    require_steering(api, repo, issue, pr, prior, original, ticket)
+    # The bot's follow-up has its own ledger key. Never reuse the original reservation.
+    ref = question(comments, head, max(c["id"] for c in comments) + 1)
+    require(ref and ref > cid, "Missing follow-up question")
+    result, _ = interpret(api, env, now, state, items, head, ref, comment, ticket, answer)
+    if ticket is None:
+        return result
+    choice, indices, _ = result
+    if choice != "answer":
+        api(f"/issues/{pr}/comments", "POST", body=dialogue.message(head, items, state) +
+            "\n\nRecovery did not identify answers. Please send a fresh reply. No work started.")
+        return {}
     updated = task.apply(state["revision"], "dialogue", parent=head, comment=cid, digest=digest(body),
-                         intent="answer", answers=indices, reply=body,
+                         intent="answer", answers=indices, reply=body, usage=ticket["receipt"]["usage"],
                          next_action="Review recovered answers. No execution authorized.")
     current = api(f"/pulls/{pr}")
     require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000
@@ -294,6 +310,7 @@ def restore_answers(api, root, env, event):
     thread(api, state, comment)
     sha = publish(api, task, root, head, branch, False)
     api(f"/issues/{pr}/comments", "POST", body=dialogue.message(sha, items, updated))
+    return {}
 
 
 def main(env):
@@ -302,9 +319,8 @@ def main(env):
             return notify(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env)
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
     with tempfile.TemporaryDirectory() as tmp:
-        if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
-            return restore_answers(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env, event)
-        result = route(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env, event,
+        handler = retry_reply if env["GITHUB_EVENT_NAME"] == "workflow_dispatch" else route
+        result = handler(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env, event,
                        datetime.now(timezone.utc), ticket=_json(env["TICKET"]) if env.get("TICKET") else None,
                        answer=env.get("ANSWER", ""))
     for key, value in result.items():

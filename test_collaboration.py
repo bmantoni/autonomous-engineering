@@ -70,48 +70,69 @@ class Discussion(unittest.TestCase):
         return json.loads(next(v for k, v in self.flow.chain.files().items()
                                if k.endswith("state.json")))["state"]
 
-    def test_numbered_batch_uses_no_model(self):
+    def test_numbering_never_substitutes_for_interpretation(self):
         self.start((dict(item(1), approval="clarify", questions=["A?", "B?", "C?"]), item(2)))
         self.budget()
-        self.assertFalse(self.reply("1: Done. \r\n\r\n2: Later."))
-        self.assertEqual(self.state()["answers"], {"1": 700, "2": 700})
-        self.assertIn("3. C?", self.comments[-1]["body"])
-        for bad in ("1: A\n1: B", "1: A\n4: B", "1: A\napprove"):
-            self.assertEqual(dialogue.numbered(bad, [1, 2, 3]), [])
+        request = self.reply("1: Done. \r\n\r\n2: Still unsure.")
+        self.assertIn("ticket", request)
+        self.assertNotIn("answers", self.state())
+        self.run_event(ticket=request["ticket"], answer='{"through":0,"intent":"answer","answers":[1]}')
+        self.assertEqual(self.state()["answers"], {"1": 700})
+
+    def failed_reply(self):
+        self.start((dict(item(1), approval="clarify", questions=["A?", "B?", "C?"]), item(2)))
+        self.budget()
+        self.body = "Try the third option first. The earlier work is done, use the default for the rest."
+        request = self.reply(self.body)
+        self.run_event(ticket=request["ticket"], answer="")
+        self.env.update(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="999")
+        self.event["inputs"] = dict(mode="retry", pr="18", comment="700", head=self.task.head)
+
+    def retry(self, **kwargs):
+        with tempfile.TemporaryDirectory() as tmp:
+            return chat.retry_reply(self.api, Path(tmp), self.env, self.event, self.f.now, **kwargs)
 
     def test_recover_prior_clarification_once(self):
         from unittest.mock import patch
-        self.start((dict(item(1), approval="clarify", questions=["A?", "B?", "C?"]), item(2)))
-        self.budget()
-        body = "1: Done. \r\n\r\n2: After approval. \r\n\r\n3: Evaluate this."
-        with patch.object(dialogue, "numbered", return_value=[]):
-            request = self.reply(body)
-            self.run_event(ticket=request["ticket"], answer="")
-        env = dict(self.env, PR="18", COMMENT="700", HEAD_SHA=self.task.head,
-                   GITHUB_EVENT_NAME="workflow_dispatch")
-        def restore():
-            with tempfile.TemporaryDirectory() as tmp:
-                chat.restore_answers(self.api, Path(tmp), env, self.event)
-        for key, value in (("COMMENT", "699"), ("HEAD_SHA", "0"*40),
-                           ("GITHUB_ACTOR", "other"), ("GITHUB_RUN_ATTEMPT", "2")):
-            with patch.dict(env, {key: value}), self.assertRaises(ValueError):
-                restore()
-        with patch.dict(self.comments[1], {"body": "1: changed"}), self.assertRaises(ValueError):
-            restore()
+        self.failed_reply()
+        for target, key, value in ((self.event["inputs"], "comment", "699"),
+                                   (self.event["inputs"], "head", "0"*40),
+                                   (self.env, "GITHUB_ACTOR", "other"), (self.env, "GITHUB_RUN_ATTEMPT", "2"),
+                                   (self.env, "AUTONOMY_BUDGET", "")):
+            with patch.dict(target, {key: value}), self.assertRaises(ValueError):
+                self.retry()
+        with patch.dict(self.comments[1], {"body": "changed"}), self.assertRaises(ValueError):
+            self.retry()
         self.comments.append(dict(self.comments[1], id=702))
         with self.assertRaises(ValueError):
-            restore()
+            self.retry()
         self.comments.pop()
-        restore()
+        request = self.retry()
+        self.assertEqual(request["payload"]["reply"], self.body)
+        with self.assertRaises(ValueError):
+            self.retry()
+        answer = '{"through":0,"intent":"answer","answers":[3,1]}'
+        with patch.dict(self.comments[1], {"body": "changed"}), self.assertRaises(ValueError):
+            self.retry(ticket=request["ticket"], answer=answer)
+        self.assertFalse(self.retry(ticket=request["ticket"], answer=answer))
         state = self.state()
         self.assertEqual(state["processed"], [700])
-        self.assertEqual(state["answers"], {"1": 700, "2": 700, "3": 700})
-        self.assertEqual(state["dialogue"][-1]["reply"], body)
+        self.assertEqual(state["answers"], {"1": 700, "3": 700})
+        self.assertEqual(state["dialogue"][-1]["reply"], self.body)
         self.assertNotIn("plan_review", state)
-        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
-        env["HEAD_SHA"] = self.task.head
+        self.assertEqual(len(self.flow.chain.ledger.records()), 2)
+        self.event["inputs"]["head"] = self.task.head
         with self.assertRaises(ValueError):
-            restore()
+            self.retry()
+
+    def test_recovery_cannot_grant_authority(self):
+        self.failed_reply()
+        request = self.retry()
+        self.assertFalse(self.retry(ticket=request["ticket"],
+                                    answer='{"through":2,"intent":"approve","answers":[]}'))
+        self.assertNotIn("plan_review", self.state())
+        with self.assertRaises(ValueError):
+            self.retry()
 
     def test_control_boundaries(self):
         self.assertEqual(dialogue.control("Let's do the first three milestones.", 5, False), ("approve", 3))
@@ -163,10 +184,15 @@ class Discussion(unittest.TestCase):
 
     def test_partial_answers_survive_and_do_not_grant_authority(self):
         self.start((dict(item(1), approval="clarify", questions=["Which size?", "Which format?"]), item(2)))
-        self.assertFalse(self.reply("1. Small"))
+        self.budget(2)
+        request = self.reply("1. Small")
+        self.assertFalse(self.run_event(ticket=request["ticket"],
+                                        answer='{"through":0,"intent":"answer","answers":[1]}'))
         self.assertIn("Which format?", self.comments[-1]["body"])
         self.assertNotIn("Which size?", self.comments[-1]["body"])
-        self.assertFalse(self.reply("2. CSV"))
+        request = self.reply("CSV works.")
+        self.assertFalse(self.run_event(ticket=request["ticket"],
+                                        answer='{"through":0,"intent":"answer","answers":[2]}'))
         self.assertEqual(self.state()["answers"], {"1": 700, "2": 702})
         self.assertNotIn("plan_review", self.state())
 
@@ -287,7 +313,9 @@ class Discussion(unittest.TestCase):
         spec = dict(purpose="Inspect remote status", approval="spend", inputs={},
                     limits=dict(seconds=10, units=1, max_cost_cents=2), checks=["status"])
         self.flow.chain.files()[".engineering/operations.json"] = json.dumps(dict(probe=spec))
-        revision = self.reply("1. Small")["revision"]
+        request = self.reply("1. Small")
+        revision = self.run_event(ticket=request["ticket"],
+                                  answer='{"through":0,"intent":"answer","answers":[1]}')["revision"]
         self.assertEqual(revision["packet"]["operations"], {"probe":spec})
         self.assertEqual(revision["scope"]["purpose"], "replanning")
         items = [dict(item(n), evidence=["input.json"]) for n in (1, 2)]
@@ -298,7 +326,7 @@ class Discussion(unittest.TestCase):
         self.assertNotIn("plan_review", self.state())
         self.assertEqual(self.state()["status"], "WAITING_FOR_INPUT")
         self.assertEqual(self.reply("Looks good, go ahead")["proposal"], new)
-        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 2)
 
     def test_interpretation_then_revision_uses_two_slots_and_no_execution(self):
         self.env["AUTONOMY_BUDGET"] = "2:" + str(int(self.f.now.timestamp()) + 3600)
