@@ -79,6 +79,66 @@ class Discussion(unittest.TestCase):
         self.run_event(ticket=request["ticket"], answer='{"through":0,"intent":"answer","answers":[1]}')
         self.assertEqual(self.state()["answers"], {"1": 700})
 
+    def test_long_reply_round_trip_and_replanning(self):
+        from unittest.mock import patch
+        self.start((dict(item(1), approval="clarify", questions=["Which format?"]), item(2)))
+        self.budget()
+        body = "\U0001f31f" * 10_000
+        request = self.reply(body)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "out"
+            with patch.dict(chat.os.environ, GITHUB_OUTPUT=str(path)):
+                chat.output("payload", request["payload"])
+            self.assertEqual(json.loads(path.read_text(encoding="utf8").split("=", 1)[1])["reply"], body)
+        result = self.run_event(ticket=request["ticket"], answer='{"through":0,"intent":"answer","answers":[1]}')
+        self.assertEqual(self.state()["dialogue"][-1]["reply"], body)
+        self.assertEqual(result["revision"]["packet"]["feedback"], body)
+
+    def test_oversize_is_actionable_without_spending_or_echo(self):
+        self.budget()
+        head = self.task.head
+        self.assertFalse(self.reply("x"*10001))
+        notice = self.comments[-1]["body"]
+        self.assertIn("10,001", notice)
+        self.assertIn("10,000", notice)
+        self.assertIn("new comment", notice)
+        self.assertNotIn("xxxx", notice)
+        self.assertEqual(head, self.task.head)
+        self.assertIsNone(self.flow.chain.ledger.head)
+
+    def unprocessed(self, body):
+        self.start((dict(item(1), approval="clarify", questions=["A?", "B?"]), item(2)))
+        self.budget()
+        self.comments.append(dict(self.f.comment, id=700, body=body))
+        self.event = dict(self.f.event, inputs=dict(mode="retry", pr="18", comment="700", head=self.task.head))
+        self.env.update(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="999")
+
+    def test_unreserved_recovery(self):
+        from unittest.mock import patch
+        body = "Prefer the second choice.\r\n" * 90
+        self.unprocessed(body)
+        for change in (dict(updated_at="edited"), dict(body="x"*10001), dict(body="sk-"+"x"*90),
+                       dict(author_association="NONE"), dict(created_at="2001-01-01T00:00:00Z",
+                                                            updated_at="2001-01-01T00:00:00Z")):
+            with patch.dict(self.comments[-1], change), self.assertRaises(ValueError):
+                self.retry()
+        with patch.dict(self.comments[0], body="wrong head"), self.assertRaises(ValueError):
+            self.retry()
+        self.assertIsNone(self.flow.chain.ledger.head)
+        request = self.retry()
+        self.assertEqual(request["payload"]["reply"], body)
+        with self.assertRaises(ValueError):
+            self.retry()
+        self.assertFalse(self.retry(ticket=request["ticket"],
+                                    answer='{"through":0,"intent":"answer","answers":[2]}'))
+        self.assertEqual(self.state()["answers"], {"2": 700})
+        self.assertEqual(self.state()["dialogue"][-1]["reply"], body)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+        self.assertNotIn("plan_review", self.state())
+        self.event["inputs"]["head"] = self.task.head
+        with self.assertRaises(ValueError):
+            self.retry()
+
     def failed_reply(self):
         self.start((dict(item(1), approval="clarify", questions=["A?", "B?", "C?"]), item(2)))
         self.budget()

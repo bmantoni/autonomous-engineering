@@ -168,17 +168,20 @@ def reserve(api, env, issue, head, purpose, now, **scope):
     return dict(ledger=sha, slot=slot, reservation=record, usage=stats)
 
 
-def require_steering(api, repo, issue, pr, prior, original, ticket):
+def require_steering(api, repo, issue, pr, cid, prior, original, ticket):
     """Bind a retry to its first reservation and reject a second recovery."""
     ref = api(f"/git/ref/heads/{BRANCH}")
-    require(ref, "Missing steering ledger")
-    rows = _read(api, repo, ref["object"]["sha"], PATH)["reservations"]
+    require(ref or (prior is None and ticket is None), "Missing steering ledger")
+    rows = _read(api, repo, ref["object"]["sha"], PATH)["reservations"] if ref else []
     _check(rows)
     matches = [r for r in rows if r["purpose"] == "steering" and r["issue"] == issue
-               and r["pr"] == pr and r["comment"] == prior["comment"]]
+               and r["pr"] == pr and r["comment"] == cid]
     if ticket is not None:
-        require(len(matches) == 2 and matches.pop() == ticket["receipt"]["reservation"],
+        require(matches and matches.pop() == ticket["receipt"]["reservation"],
                 "Unconfirmed retry receipt")
+    if prior is None:
+        require(not matches, "Already reserved for this reply")
+        return
     require(len(matches) == 1 and matches[0]["digest"] == prior["digest"]
             and matches[0]["head"] == prior["parent"] and matches[0]["question"] == original,
             "Missing or previously retried interpretation")

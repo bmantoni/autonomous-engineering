@@ -237,3 +237,7 @@ The local suite passed 260 tests with six Docker or symlink skips, plus eight se
 A label triggered a complete plan. The agent asked the owner to confirm the trigger and who implements approved changes. The read-only checkout lacked controller context. Both planning passes now describe verified intake and the division of responsibility, while prerequisite checks still require repository evidence.
 
 A numbered reply reserved a slot before interpretation discovered a missing credential. Planning had passed its own check. We aligned named secret forwarding and added a dedicated steering check before reservation. The first recovery prototype parsed a numbered list. That overfit one conversation. We removed the shortcut and now send prose and lists through the same interpreter. Replay tests cover partial answers in a different order and reject stale consent. The original reservation stays in the ledger. Hosted verification is pending.
+
+## 2026-12-18 | A detailed design reply exceeded the review limit
+
+A 2,264-character reply failed before inference. The generic error grouped excessive length with duplicate comments and the old recovery path required a reservation that never existed. Review now explains the 10,000-character limit on the draft without copying user text. Offline tests preserved the real comment through simulated inference and exercised Unicode at the boundary. The owner can dispatch a single interpretation for the unchanged reply without reposting it or authorizing execution.

@@ -150,7 +150,7 @@ the caller token. This version supports personal repositories owned by the revie
 
 Before the first reply, run **Review engineering plans** on main with **check** selected.
 This checks whether the protected environment supplies the key without reserving a call.
-Answer in your own words, in any order. One comment can address several questions.
+Answer in your own words, in any order. Each standard review comment can contain up to 10,000 characters including whitespace. If it is longer, AE asks for a shorter new comment without reserving a slot. One comment can address several questions.
 The model identifies which questions you answered using one budget slot, even for a list.
 For recovery after a failed interpretation, see [retry an owner reply](REUSABLE.md#retry-an-owner-reply).
 

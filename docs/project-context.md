@@ -228,3 +228,7 @@ For a discarded first revision reply, an owner can review .engineering/answer-co
 ## Steering credential and answer recovery
 
 Both standard callers name the model secret. The review workflow checks its availability in a job without repository permissions before exposing a budget to the router. Direct controls remain available if the key is absent. The interpreter rechecks availability. An owner dispatch can retry interpretation once using the original reply, signed draft, question, comment digest and ledger. A new steering reservation binds the follow-up and the same reply. It appends an answer event with the same comment ID while keeping one processed ID. It cannot schedule workers. Both planning prompts explain controller-verified intake and conditional implementation support.
+
+## Long owner replies
+
+Standard review uses a shared 10,000-character bound for routing, answer replay and recovery. The model receives the complete current reply. Transport limits apply to UTF-8 bytes and older optional context drops first. The controller checks space for both copies of an answer before reserving. The aggregate checkpoint limit remains 200,000 bytes. A fresh owner dispatch may recover an unprocessed reply to the current signed question after a pre-reservation failure. The ledger must show no earlier steering reservation for that comment. A saved clarification uses the separate existing reservation check.
