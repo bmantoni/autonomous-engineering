@@ -70,8 +70,8 @@ The [adopter smoke issue](https://github.com/bmantoni/thematic-evolution-ai-vide
 
 Run `python -m unittest test_reusable test_intake` with PyYAML installed on a trusted checkout. The tests execute the workflow's Python against simulated GitHub endpoints.
 
-## Restore numbered answers
+## Retry an owner reply
 
-Run **Review engineering plans** on main in **check** mode after upgrading. It checks key availability without contacting the provider. If a previous run saved an unchanged numbered reply as a clarification, inspect its checkpoint and the ledger first. Choose **restore** and enter the draft PR number, numeric owner comment ID from the comment link and full current draft commit SHA. Only the latest owner reply on a paused, unapproved proposal qualifies. Each nonempty line must start with a distinct open question number followed by a period, closing parenthesis or colon and a space.
+Run **Review engineering plans** on main with **check** selected to test secret availability without contacting the provider. If a previous interpretation reserved a slot and left a clarification, inspect the ledger and draft. To retry once, select **retry** and supply the draft PR number, numeric owner comment ID and full current draft commit SHA.
 
-Restore runs the credential check and records the answers once. The bot posts remaining questions. If all are answered, request a revised plan separately. Recovery cannot approve, execute, replan or refund a reservation. Do not rerun the failed job.
+Only the latest unchanged owner reply on a paused, unapproved proposal qualifies. The controller checks the original reservation, signed history, label and follow-up. It reserves one new slot and submits the original text to the usual interpreter. The original reservation remains charged against the allowance. Only answers can be recorded. Send a fresh comment for a revision, approval or other action. No automatic paid retries.

@@ -150,9 +150,9 @@ the caller token. This version supports personal repositories owned by the revie
 
 Before the first reply, run **Review engineering plans** on main with **check** selected.
 This checks whether the protected environment supplies the key without reserving a call.
-You can answer several questions in one comment with one numbered answer per line.
-AE records matching numbers directly. A final set of answers can trigger budgeted replanning.
-For recovery after a failed interpretation, see [restore numbered answers](REUSABLE.md#restore-numbered-answers).
+Answer in your own words, in any order. One comment can address several questions.
+The model identifies which questions you answered using one budget slot, even for a list.
+For recovery after a failed interpretation, see [retry an owner reply](REUSABLE.md#retry-an-owner-reply).
 
 Read the proposal and reply with a new top-level comment on the draft PR. The owner can use ordinary language. AE checks the live comment within 15 minutes and ignores edited replies for authorization.
 
@@ -162,7 +162,7 @@ Read the proposal and reply with a new top-level comment on the draft PR. The ow
 | “Let's do the first three milestones.” | Approves milestones 1–3, subject to the same gate. |
 | “Actually, let's pause here.” | Pauses work. A running paid attempt may already have consumed a slot. |
 | “Yes, continue.” | Resumes eligible work within the existing approval. |
-| “1. Use CSV.” | Records an answer to question 1 if it is open. Other questions stay open. |
+| “1. Use CSV.” | Uses the interpreter to identify the answered question. Other questions stay open. |
 | “I like it, but let's keep the resolution configurable.” | Requests a revision. A new proposal requires a fresh decision. |
 | “Stop.” | Cancels the task. |
 
