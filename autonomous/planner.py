@@ -107,6 +107,29 @@ def validate(raw, count, *, sources=None, operations=None):
     return items
 
 
+def unpack_proposal(raw):
+    """Validate advisory prose separately. It can never contribute to executable scope."""
+    from .scoped_worker import _json
+    require(len(raw.encode()) <= 32_000, "Oversized planner response")
+    plan = _json(raw)
+    if "briefing" not in plan:
+        return raw, ""  # Original planning response format.
+    fields(plan, "milestones", "briefing")
+    notes = plan.pop("briefing")
+    labels = {"changes": "Plan summary", "recommendations": "Recommendations",
+              "handoffs": "Human handoffs", "deferred": "Decisions for later"}
+    fields(notes, *labels)
+    require(not SECRET.search(json.dumps(notes)), "Possible credential in briefing")
+    parts = []
+    for key, title in labels.items():
+        values = notes[key]
+        require(type(values) is list and len(values) <= 4, "Too many briefing entries")
+        if values:
+            parts.append(f"**{title}**\n\n" + "\n".join("> " + line(v, 600) for v in values))
+    require(notes["changes"], "Missing plan summary")
+    return json.dumps(plan, ensure_ascii=False, separators=(",", ":")), "\n\n".join(parts)
+
+
 def milestone_title(item):
     deps = ", ".join(map(str, item["depends_on"])) or "none"
     title = (f"{item['title']} — Depends on {deps}. Check: {item['verification']} "
@@ -123,6 +146,7 @@ def propose(task, raw, run, *, api, base, **snapshot):
     require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
     entries = evidence(api, base)
+    raw, briefing = unpack_proposal(raw)
     items = validate(raw, len(state["criteria"]), sources=set(entries), operations=discover(api, entries))
     for path in sorted({p for item in items for p in item["evidence"]}):
         read_blob(api, entries[path])
@@ -134,6 +158,7 @@ def propose(task, raw, run, *, api, base, **snapshot):
     task.apply(state["revision"], "ask", reason=f"Review proposed plan from run {run}. What should change?",
                next_action="Owner review required. No execution or spending authorized.", **snapshot)
     (task.directory / "proposal.json").write_text(serialized, encoding="utf-8")
+    return briefing
 
 
 def read_file(api, path, sha, maximum):
@@ -218,7 +243,7 @@ def process(api, root, env, mode, now):
     stats = report_for(api, repo, issue, run, initial)
     proposal = None
     try:
-        propose(task, env.get("ANSWER", ""), run, api=api, base=base, usage=stats)
+        briefing = propose(task, env.get("ANSWER", ""), run, api=api, base=base, usage=stats)
         proposal = task.directory / "proposal.json"
     except (ValueError, RecursionError):
         require(task.load()["revision"] == 2, "Unexpected partial proposal")
@@ -229,7 +254,7 @@ def process(api, root, env, mode, now):
     if proposal:
         from .dialogue import message
         items = json.loads(proposal.read_bytes())["milestones"]
-        body = (message(sha, items, task.load()) +
+        body = (message(sha, items, task.load(), briefing) +
                 f"\n\nReview the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json).")
     else:
         body = "Planning blocked. Inspect the run before considering another call."

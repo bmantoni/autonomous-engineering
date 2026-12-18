@@ -5,22 +5,45 @@ import os
 from pathlib import Path
 import tempfile
 
-from .autonomy_pool import reserve
-from .collaboration import thread
+from .autonomy_pool import reserve, verify_replanning
+from .collaboration import dispatch_context, question, thread
 from .controller import require
 from .operation_catalog import discover
 from .dialogue import message
-from .intake import GitHub, publish
+from .intake import GitHub, authorize, publish
 from .plan_review import checkpoint, envelope
-from .planner import evidence, milestone_title, read_blob, validate
+from .planner import evidence, milestone_title, read_blob, unpack_proposal, validate
 from .scoped_worker import digest, _json
+
+
+def reviewed_answers(api, root, env, event):
+    task, state, items, comment, comments, live = dispatch_context(api, root, env, event, "reconsider")
+    require(state["activity"] == "dialogue" and state["dialogue"][-1]["intent"] == "answer"
+            and state["processed"][-1] == comment["id"]
+            and state["dialogue"][-1]["comment"] == comment["id"], "Expected latest recorded answer")
+    head = event["inputs"]["head"]
+    qid = question(comments, head, max(c["id"] for c in comments) + 1)
+    require(qid and qid > comment["id"], "Missing current review prompt")
+    return task, state, items, comment, qid, live
+
+
+def reconsider(api, root, env, event, now, *, ticket=None, answer=""):
+    require(ticket is None and not answer, "Reconsideration is planning only")
+    _, state, items, comment, qid, _ = reviewed_answers(api, root, env, event)
+    return dict(revision=prepare(api, env, event["inputs"]["head"], state, items, comment, qid, now))
 
 
 def prepare(api, env, head, state, items, comment, qid, now):
     require("plan_review" not in state and state["activity"] == "dialogue", "Already approved")
     answers = {d["comment"]: d["reply"] for d in state["dialogue"]
-               if d["comment"] in state.get("answers", {}).values()}
-    packet = dict(request=state["requirements"], criteria=state["criteria"], previous=items,
+               if d["answers"]}
+    # Only current question IDs refer to this proposal. Earlier answers remain useful
+    # after a revision has replaced the questions and reset their numbering.
+    from .dialogue import questions
+    prompts = questions(items)
+    resolved = [dict(question=prompts[int(n)-1], comment=cid)
+                for n, cid in state.get("answers", {}).items()]
+    packet = dict(resolved=resolved, request=state["requirements"], criteria=state["criteria"], previous=items,
                   answers=answers, feedback=comment["body"], operations=discover(api, evidence(api, head)))
     require(len(json.dumps(packet, ensure_ascii=False).encode()) <= 100000, "Revision context too large")
     receipt = reserve(api, env, state["issue"], head, "replanning", int(now.timestamp()),
@@ -29,17 +52,26 @@ def prepare(api, env, head, state, items, comment, qid, now):
 
 
 def finish(api, env, root, event, now, revision, raw):
-    repo, issue, pr, head, branch, live, comment = envelope(api, env, event, now)
     row = revision["scope"]
+    manual = env["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+    if manual:
+        task, state, _, comment, qid, live = reviewed_answers(api, root, env, event)
+        repo, issue, pr = state["repository"], state["issue"], state["pr"]
+        head, branch = event["inputs"]["head"], state["branch"]
+        require(row["question"] == qid, "Review prompt changed")
+    else:
+        repo, issue, pr, head, branch, live, comment = envelope(api, env, event, now)
+        task, state, _ = checkpoint(api, root, repo, issue, pr, head)
     require(row["purpose"] == "replanning" and row["run"] == int(env["GITHUB_RUN_ID"])
             and (row["issue"], row["pr"], row["head"], row["comment"], row["digest"]) ==
             (issue, pr, head, comment["id"], digest(comment["body"])) and row["expires"] > now.timestamp(),
             "Stale revision request")
-    task, state, _ = checkpoint(api, root, repo, issue, pr, head)
+    verify_replanning(api, repo, row)
     require(state["processed"][-1] == comment["id"] and "plan_review" not in state
             and state["requirements"] == live["title"] + "\n\n" + live["body"], "Changed task")
     thread(api, state, comment)
     entries = evidence(api, head)
+    raw, briefing = unpack_proposal(raw)
     items = validate(raw, len(state["criteria"]), sources=set(entries), operations=discover(api, entries))
     for path in {path for item in items for path in item["evidence"]}:
         read_blob(api, entries[path])
@@ -52,11 +84,20 @@ def finish(api, env, root, event, now, revision, raw):
                          next_action="Review the new plan. No execution until fresh owner approval.")
     require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000,
             "Revised checkpoint too large")
-    require(envelope(api, env, event, now)[3] == head, "Draft moved")
+    if manual:
+        current = api(f"/pulls/{pr}")
+        current_issue = api(f"/issues/{issue}")
+        authorize(repo, repo.split("/")[0], "issues", issue, current_issue)
+        require(current["head"]["sha"] == head and current["draft"] and current["state"] == "open"
+                and current["base"]["ref"] == "main" and not current.get("locked")
+                and current_issue["title"] == live["title"] and current_issue["body"] == live["body"],
+                "Draft or issue changed")
+    else:
+        require(envelope(api, env, event, now)[3] == head, "Draft moved")
     thread(api, state, comment)
     sha = publish(api, task, root, head, branch, False, proposal=proposal)
     link = f"https://github.com/{repo}/blob/{sha}/{proposal.relative_to(root).as_posix()}"
-    api(f"/issues/{pr}/comments", "POST", body=message(sha, items, updated) +
+    api(f"/issues/{pr}/comments", "POST", body=message(sha, items, updated, briefing) +
         f"\n\n[Review the revised proposal]({link}). Prior answers grant no execution authority.")
     return sha
 

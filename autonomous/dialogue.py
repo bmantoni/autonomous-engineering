@@ -40,7 +40,17 @@ def questions(items):
     return [q for item in items for q in item.get("questions", [])]
 
 
-def message(head, items, state):
+def pending_questions(items, state):
+    """Ask only about the next unfinished milestone. Keep proposal numbering stable."""
+    done = len(state.get("handoffs", []))
+    if done >= len(items):
+        return {}
+    start = 1 + len(questions(items[:done]))
+    return {n: q for n, q in enumerate(items[done].get("questions", []), start)
+            if str(n) not in state.get("answers", {})}
+
+
+def message(head, items, state, briefing=""):
     """Never echo free-form replies or model-generated text as instructions."""
     lines = [f"<!-- ae-review {head} -->"]
     if state["status"] == "CANCELLED":
@@ -50,24 +60,29 @@ def message(head, items, state):
     if state["status"] == "BLOCKED" or state.get("plan_review", {}).get("changes"):
         return lines[0] + "\nWork is blocked. Review the checkpoint. Changed scope requires a new proposal and approval."
     lines.append("Execution is paused.")
+    if briefing:
+        lines.append(briefing)
     answers = state.get("answers", {})
-    pending = [(i, q) for i, q in enumerate(questions(items), 1) if str(i) not in answers]
+    pending = list(pending_questions(items, state).items())
     if answers:
         lines.append("Recorded answers for questions " + ", ".join(answers) + ".")
     if pending:
-        lines.append("What should we do about these decisions? You can answer one at a time.")
+        lines.append("What should we decide before the next milestone? You can answer in your own words.")
         lines.extend(f"{i}. {q}" for i, q in pending[:3])
     elif answers:
-        lines.append("Answers recorded. Prepare a revised proposal for fresh approval before changing scope.")
+        lines.append("Answers recorded. The owner can select reconsider in Review engineering plans to request a new proposal within budget.")
     elif state.get("plan_review") and len(state.get("handoffs", [])) == state["plan_review"]["through"]:
         lines.append("The approved milestones are complete. What should change before a new plan is reviewed?")
     elif state.get("plan_review"):
         lines.append("Work is paused. Should I continue within the existing approval, request changes or stop?")
-    elif any(i["approval"] != "review" for i in items):
-        limit = next(n for n, i in enumerate(items) if i["approval"] != "review")
-        lines.append(f"Milestone {limit+1} requires separate approval. "
-                     + (f"Should I implement the first {limit} milestones within budget?" if limit
-                        else "What should change before implementation?"))
+    elif any(i["approval"] != "review" or not {"edit", "test"} <= set(i.get("capabilities", []))
+             for i in items):
+        limit = next(n for n, i in enumerate(items) if i["approval"] != "review"
+                     or not {"edit", "test"} <= set(i.get("capabilities", [])))
+        prefix = "the first milestone" if limit == 1 else f"the first {limit} milestones"
+        lines.append(f"Automatic implementation stops before milestone {limit+1}. "
+                     + (f"Should I implement {prefix} within budget? Approval can start paid workers and draft commits."
+                        if limit else "What should change before implementation?"))
     else:
         lines.append("Should I implement the plan? Reply **Looks good, go ahead** or specify the first few milestones. "
                      "Approval can use the shared budget and commit verified changes to this draft.")
