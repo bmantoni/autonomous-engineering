@@ -261,3 +261,9 @@ For an upgrade during execution, list the exact trusted older main SHAs in `acce
 In `.engineering/verification.json`, use optional `test_context` (one line, up to 600 characters) to tell workers which dependencies, fixtures and limits are available. One check may select `"profile": "extended"` for 240 seconds, two CPUs, 2 GiB of memory, 512 MiB of temporary storage and 128 processes. The default is 60 seconds, one CPU, 256 MiB, 96 MiB of temporary storage and 32 processes. Both use a read-only project with networking disabled.
 
 On failure a test runner can print lines such as `AE_TEST failure tests.test_example.Case.test_roundtrip` to stdout and exit nonzero. Use a public dotted identifier. Supported categories are `failure`, `error`, `skip`, `missing`, `empty`, `timeout`, `import` and `unexpected_success`. AE validates up to five identifiers per check and shows them in the receipt and draft discussion. Keep paths, assertion values, logs and private data out of identifiers. Worker retries receive the previous failed checks for their milestone as advisory context.
+
+### When the next milestone needs a project operation
+
+After the last approved edit passes, AE checks the next planned milestone against both the draft and current project catalogs. For a matching operation it asks the owner about that operation’s scope, inputs, checks and limits on the draft PR. An explicit reply such as `Approve milestone 3` records scope agreement in the discussion. The task stays paused. Merging the reviewed checkpoint and approving the exact operation in GitHub Actions remain separate decisions.
+
+If an older installation left a generic completion message, the owner can post `/next-step FULL_DRAFT_SHA` to request the current question without spending a call or changing the draft.

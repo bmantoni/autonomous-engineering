@@ -244,3 +244,7 @@ The owner command names the signed failed tip. Replay moves its unsuccessful han
 ### Offline verification policy
 
 The optional extended profile applies to one independent check. Earlier worker-side checks retain their original limits. The trusted publisher revalidates diagnostic categories and bounded identifiers, and rejects diagnostics attached to a passing result. Raw program output is discarded. The next owner-directed attempt gets the signed failed checks from the same stage and the current project test context. Neither grants capabilities.
+
+### Operation questions
+
+The trusted notification job checks the signed publication and inspects the next unfinished milestone. The owner can also refresh the question for an exact draft SHA through the review caller. Recovery rechecks signed receipts, verified files, approval, issue and draft. A matching catalog entry supplies the operation description and limits. A scope acknowledgment produces only a PR comment. It never extends the approved milestone range or dispatches work.

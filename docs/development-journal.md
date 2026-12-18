@@ -253,3 +253,7 @@ The second worker deferred a routine design choice even though every configured 
 ### 2026-12-18 · Test environment parity
 
 A conditional integration test exposed a gap between local tooling and the independent verifier. A nonzero exit alone could not distinguish an unavailable prerequisite from an assertion failure. The project now owns its test dependencies and environment description. AE enforces a bounded resource profile and reports test identifiers without copying exception text into the draft discussion.
+
+### 2026-12-18 · Ask about the decision that comes next
+
+After the first five milestones passed, the bot asked for a new plan even though the reviewed plan already identified an operation. The notification now presents that decision and its limits directly. We kept scope agreement in the PR separate from the exact execution approval so the reviewer can discuss the operation before merging any code.
