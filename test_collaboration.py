@@ -274,6 +274,18 @@ class Discussion(unittest.TestCase):
         self.assertEqual(self.flow.step()["number"], 2)
         self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
 
+    def test_recovery_sees_only_latest_failed_check_for_this_stage(self):
+        self.budget()
+        self.reply("Looks good, go ahead")
+        self.flow.step(dict(status="nonzero-exit", diagnostics=["failure tests.case.test_example"]))
+        with tempfile.TemporaryDirectory() as tmp:
+            chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
+        self.assertIn("failure tests.case.test_example", self.comments[-1]["body"])
+        self.reply("/resume-plan " + self.task.head)
+        self.assertEqual(self.flow.step()["prior_failed_checks"][0]["diagnostics"],
+                         ["failure tests.case.test_example"])
+        self.assertEqual(self.flow.step()["prior_failed_checks"], [])
+
     def test_retry_continues_original_prefix(self):
         self.budget()
         self.reply("Looks good, go ahead")

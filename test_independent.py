@@ -93,6 +93,32 @@ class Publication(unittest.TestCase):
             self.assertNotIn(value, evidence)
         self.assertIn("BLOCKED", next(v for k, v in files.items() if k.endswith("/progress.md")))
 
+    def test_bounded_diagnostics_cannot_authorize_publication(self):
+        raw = (b"private trace\nAE_TEST error ../secret\nAE_TEST skip @someone\n"
+               b"AE_TEST failure tests.test_value.Example.test_default\n" * 8)
+        details = independent.diagnostic_lines(raw)
+        self.assertEqual(details, ["failure tests.test_value.Example.test_default"] * 5)
+        def malformed(result):
+            independent.receipt(self.policy, self.request, self.hand, {}, False, [result])
+        for invalid in ["failure bad\n", "skip @all", "error private/path", "passed tests.ok"]:
+            with self.assertRaises(ValueError):
+                malformed(dict(status="nonzero-exit", diagnostics=[invalid]))
+        with self.assertRaises(ValueError):
+            malformed(dict(status="passed", diagnostics=details))
+        report = self.verify(dict(status="nonzero-exit", diagnostics=details))
+        result = self.publish(report)
+        self.assertEqual(result["outcome"], "FAILED")
+        self.assertNotIn("main.py", self.files())
+        self.assertIn("test_default", self.files()[result["path"]])
+        self.assertNotIn("private trace", self.files()[result["path"]])
+
+    def test_extended_profile_is_bounded(self):
+        check = dict(self.policy["checks"][0], profile="extended")
+        independent.validate(dict(self.policy, checks=[check], test_context="Offline"), self.request)
+        for specs in [[dict(check, profile="unbounded")], [check, dict(check, name="again")]]:
+            with self.assertRaises(ValueError):
+                independent.validate(dict(self.policy, checks=specs), self.request)
+
     def test_unavailable_check_blocks(self):
         self.assertEqual(self.publish(self.verify("timeout"))["outcome"], "CHECK_ERROR")
         self.assertNotIn("main.py", self.files())
@@ -173,6 +199,19 @@ class Publication(unittest.TestCase):
 
 
 class Tree(unittest.TestCase):
+    def test_failed_test_channel_retains_isolation(self):
+        spawn = subprocess.Popen
+        def fixture(cmd, **kwargs):
+            for flag in ("--network=none", "--read-only", "--cap-drop=ALL", "--user=65534:65534",
+                         "--memory=2048m", "--cpus=2", "--pids-limit=128"):
+                self.assertIn(flag, cmd)
+            return spawn([sys.executable, "-I", "-c",
+                          "print('sensitive'); print('AE_TEST skip tests.example'); raise SystemExit(1)"],
+                         **kwargs)
+        with patch.object(subprocess, "Popen", side_effect=fixture):
+            result = independent.isolated(Path("."), dict(python="", stdout="", profile="extended"))
+        self.assertEqual(result, dict(status="nonzero-exit", diagnostics=["skip tests.example"]))
+
     def test_command_isolation_and_host_comparison(self):
         # Substitute fixed local programs only. No project code or worker text runs here.
         spawn = subprocess.Popen

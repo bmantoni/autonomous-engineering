@@ -77,7 +77,8 @@ def publish(api, env, request, raw, handoff, report):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
         files, blocked = rebuild(root, policy, request, raw, handoff)
-    statuses = [check["status"] for check in report["checks"]]
+    statuses = [dict(status=c["status"], diagnostics=c["diagnostics"])
+                if "diagnostics" in c else c["status"] for c in report["checks"]]
     trusted = receipt(policy, request, handoff, files, blocked, statuses)
     require(digest(report) == digest(trusted), "Result does not match candidate")
     record = dict(report=trusted, scope=row, ledger=request["ledger"], policy_revision=env["GITHUB_SHA"],

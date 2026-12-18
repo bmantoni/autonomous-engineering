@@ -69,14 +69,15 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
         from .progression import authorize_run, recover, select
         require(env.get("PUBLISH") == "true" and check == "none", "Expected verified execution")
         head = api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"]
-        state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"])
+        failures = {}
+        state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"], failures=failures)
         authorize_run(api, env, state, head)
         require(state["status"] != "BLOCKED", "Explicit owner recovery required")
         n = select(state, items)
         if n is None:
             return None
         env = dict(env, ENGINEERING_STAGE=str(n))
-        context = dict(number=n, accepted=accepted,
+        context = dict(number=n, accepted=accepted, prior_failed_checks=failures.get(n, []),
                        owner_answers=[d["reply"] for d in state.get("dialogue", []) if d["answers"]],
                        remaining=[i["title"] for i in items[n:state["plan_review"]["through"]]])
     else:
@@ -220,7 +221,10 @@ def main(mode, env):
         def preflight(request):
             if env.get("PUBLISH") == "true":
                 from .verified_publication import load_policy
-                output("policy", load_policy(api, env["GITHUB_SHA"], request))
+                policy = load_policy(api, env["GITHUB_SHA"], request)
+                if "test_context" in policy:
+                    request["test_context"] = policy["test_context"]
+                output("policy", policy)
 
         request = claim(api, env, env["HEAD_SHA"], env["PROPOSAL"],
                         int(env["PR"]), int(env["ISSUE"]), env["CHECK"], preflight=preflight)

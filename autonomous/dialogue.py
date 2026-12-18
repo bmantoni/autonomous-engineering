@@ -58,7 +58,16 @@ def failure(head, milestone, report):
         for reason in report.get("blockers", []):
             lines.append("    " + reason.replace("@", "＠"))
     lines.append("Independent checks")
-    lines.extend(f"- {c['name']} — {c['status']}" for c in report["checks"])
+    hints = {"timeout": "check exceeded its time limit", "killed": "container killed, check memory",
+             "unavailable": "check runner or dependency setup unavailable",
+             "mismatch": "unexpected standard output", "excess-output": "output exceeded 4096 bytes"}
+    for check in report["checks"]:
+        status = check["status"]
+        detail = [f"- {check['name']} — {status}"]
+        if status in hints:
+            detail.append(hints[status])
+        detail.extend("  - \u0060" + d + "\u0060" for d in check.get("diagnostics", []))
+        lines.append("\n".join(detail))
     lines.append("No automatic retry. After addressing the cause, the owner can retry within the "
                  f"original approval and remaining budget with \u0060/resume-plan {head}\u0060.")
     return "\n\n".join(lines)

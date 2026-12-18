@@ -240,3 +240,7 @@ A partial answer before approval can immediately trigger a new proposal. The con
 ### Recovery after independent verification
 
 The owner command names the signed failed tip. Replay moves its unsuccessful handoff into failure history, retains the receipt and keeps only successful files in worker context. The ledger links each new debit to the previous run at that same stage. Duplicate retries, missing receipts and changed approvals fail closed. The project explicitly lists compatible past main revisions. Verification builds any pinned binary dependencies without repository context, then runs offline with a read-only source mount and bounded temporary storage. Worker replies are advisory and never override verification.
+
+### Offline verification policy
+
+The optional extended profile applies to one independent check. Earlier worker-side checks retain their original limits. The trusted publisher revalidates diagnostic categories and bounded identifiers, and rejects diagnostics attached to a passing result. Raw program output is discarded. The next owner-directed attempt gets the signed failed checks from the same stage and the current project test context. Neither grants capabilities.
