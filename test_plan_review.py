@@ -15,7 +15,23 @@ from test_planner import Service, answer, item
 class Workflow(unittest.TestCase):
     def test_minimal_review_permissions(self):
         workflow = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
-        self.assertEqual(workflow[True], {"workflow_call": None})
+        caller = yaml.safe_load(Path("examples/plan-review.yml").read_text())
+        self.assertEqual(caller[True]["workflow_dispatch"]["inputs"]["mode"]["default"], "check")
+        self.assertTrue(workflow[True]["workflow_call"]["secrets"]["OPENAI_API_KEY"]["required"])
+        jobs = workflow["jobs"]
+        for call in (caller["jobs"]["review"], jobs["execute"]):
+            self.assertEqual(call["secrets"], {"OPENAI_API_KEY": "${{ secrets.OPENAI_API_KEY }}"})
+        check = jobs["credential"]
+        self.assertEqual(check["environment"], "engineering-planner")
+        self.assertEqual(check["permissions"], {})
+        self.assertEqual(len(check["steps"]), 1)
+        self.assertIn("secrets.OPENAI_API_KEY", str(check["steps"]))
+        self.assertEqual(jobs["review"]["needs"], "credential")
+        self.assertIn("needs.credential.result == 'success'", jobs["review"]["steps"][1]["env"]["AUTONOMY_BUDGET"])
+        self.assertIn("inputs.mode == 'retry'", jobs["review"]["if"])
+        self.assertIn("github.event.inputs.pr", jobs["review"]["concurrency"]["group"])
+        for job in ("replan", "execute", "notify"):
+            self.assertIn("github.event_name == 'issue_comment'", jobs[job]["if"])
         self.assertEqual(workflow["permissions"], {})
         job = workflow["jobs"]["review"]
         self.assertEqual(job["permissions"], {"contents": "write", "issues": "read", "pull-requests": "write"})

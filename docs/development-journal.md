@@ -231,3 +231,9 @@ The offline simulation approved a plan in plain language, finished one milestone
 On a public repository the issue author and the person applying the label can be different people. We found that the original intake checked only the latter. The standard workflows now require the owner to open the issue, trigger intake and post actionable replies. A simulated visitor reply left the ledger untouched. Simulated approval, one worker, a pause, a nuanced resume and a second worker used four slots in total.
 
 The local suite passed 260 tests with six Docker or symlink skips, plus eight separate spike cases. A disposable project upgraded and rolled back both standard callers from 394233d. The pinned controller and workflow versions matched. No hosted jobs or paid model calls ran. Live comment delivery, model interpretation quality and hosted job permissions remain to be tested.
+
+## 2026-12-18 | First adoption trial with live steering
+
+A label triggered a complete plan. The agent asked the owner to confirm the trigger and who implements approved changes. The read-only checkout lacked controller context. Both planning passes now describe verified intake and the division of responsibility, while prerequisite checks still require repository evidence.
+
+A numbered reply reserved a slot before interpretation discovered a missing credential. Planning had passed its own check. We aligned named secret forwarding and added a dedicated steering check before reservation. The first recovery prototype parsed a numbered list. That overfit one conversation. We removed the shortcut and now send prose and lists through the same interpreter. Replay tests cover partial answers in a different order and reject stale consent. The original reservation stays in the ledger. Hosted verification is pending.

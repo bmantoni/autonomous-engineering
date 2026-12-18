@@ -1,16 +1,37 @@
 name: Review engineering plans
 on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check credentials for free or retry interpretation using one shared slot
+        type: choice
+        options: [check, retry]
+        default: check
+        required: true
+      pr:
+        description: Draft PR number for retry
+        type: string
+      comment:
+        description: Original owner comment ID for retry
+        type: string
+      head:
+        description: Current full draft SHA for retry
+        type: string
   issue_comment:
     types: [created]
 permissions: {}
 jobs:
   review:
     if: >-
-      github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner &&
-      github.event.sender.login == github.repository_owner && github.actor == github.repository_owner &&
-      github.triggering_actor == github.repository_owner && github.run_attempt == 1
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner &&
+        github.event.sender.login == github.repository_owner))
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     permissions:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@41cf04df8f38e4e22df098aa3665f87ef0bc204c
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@b25fc3f76c7c80ad58d81262af340c63b30767f1
