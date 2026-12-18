@@ -200,8 +200,9 @@ def handoff(project, request, raw, check_runner=isolated):
 
 
 def output(key, data):
-    value = json.dumps(data, separators=(",", ":"), allow_nan=False)
-    require(len(value) <= 120000, "Output exceeds worker transport limit")
+    value = json.dumps(data, separators=(",", ":"), allow_nan=False,
+                       ensure_ascii=key not in ("payload", "revision"))
+    require(len(value.encode()) <= 120000, "Output exceeds worker transport limit")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
         print(f"{key}={value}", file=stream)
 

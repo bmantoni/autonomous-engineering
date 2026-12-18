@@ -4,6 +4,9 @@ import re
 from datetime import datetime
 
 
+MAX_REPLY = 10_000
+
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -138,7 +141,7 @@ def transition(s, action, d):
                 and "budget" not in s and number(d["comment"]) not in s["processed"]
                 and re.fullmatch("[0-9a-f]{40}", text(d["head"])), "Invalid plan review")
         if d["through"] is None:
-            require(len(text(d["changes"])) <= 1000, "Revision request too long")
+            require(len(text(d["changes"])) <= MAX_REPLY, "Revision request too long")
             decision = "Requested changes to " + d["head"] + " — " + d["changes"]
             pending = "Revised proposal required. Execution paused."
         else:

@@ -3,15 +3,16 @@ import json
 import re
 from datetime import datetime
 
-from .controller import identity, number, require
+from .controller import MAX_REPLY, identity, number, require
 from .intake import authorize, criteria, publish
 from .planner import milestone_title, read_file, signed, validate
 from .store import TaskStore, markdown
 
 
 def decision(body, head, items):
+    require(len(body) <= MAX_REPLY, "Review comment too long")
     approve = re.fullmatch(r"/approve-plan ([0-9a-f]{40}) through ([1-9][0-9]?)", body)
-    revise = re.fullmatch(r"/revise-plan ([0-9a-f]{40}) (.{1,1000})", body)
+    revise = re.fullmatch(r"/revise-plan ([0-9a-f]{40}) (.+)", body)
     require((approve or revise) and (approve or revise)[1] == head, "Expected the exact proposal SHA")
     if revise:
         require(revise[2].strip() and revise[2].isprintable(), "Invalid revision request")

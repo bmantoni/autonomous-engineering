@@ -1,7 +1,7 @@
 """Closed owner controls, question rendering and replayable discussion state."""
 import re
 
-from .controller import fields, number, require
+from .controller import MAX_REPLY, fields, number, require
 from .owner_feedback import interpret
 
 
@@ -96,7 +96,7 @@ def transition(state, data):
             "Invalid answer references")
     if answers:
         from .scoped_worker import digest
-        require(isinstance(data["reply"], str) and len(data["reply"]) <= 1000
+        require(isinstance(data["reply"], str) and len(data["reply"]) <= MAX_REPLY
                 and digest(data["reply"]) == data["digest"], "Missing answer text")
     else:
         require(data["reply"] is None, "Unexpected reply text")

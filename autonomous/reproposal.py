@@ -22,7 +22,7 @@ def prepare(api, env, head, state, items, comment, qid, now):
                if d["comment"] in state.get("answers", {}).values()}
     packet = dict(request=state["requirements"], criteria=state["criteria"], previous=items,
                   answers=answers, feedback=comment["body"], operations=discover(api, evidence(api, head)))
-    require(len(json.dumps(packet)) <= 80000, "Revision context too large")
+    require(len(json.dumps(packet, ensure_ascii=False).encode()) <= 100000, "Revision context too large")
     receipt = reserve(api, env, state["issue"], head, "replanning", int(now.timestamp()),
                       pr=state["pr"], question=qid, comment=comment["id"], digest=digest(comment["body"]))
     return dict(scope=receipt["reservation"], usage=receipt["usage"], packet=packet)

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from . import dialogue, plan_review
 from .autonomy_pool import reserve
-from .controller import fields, number, require
+from .controller import MAX_REPLY, fields, number, require
 from .handoffs import _load
 from .implementation import Review, output
 from .intake import GitHub, publish
@@ -102,7 +102,7 @@ def dispatch(api, head, state, extra):
     return schedule(head, state)
 
 
-def interpret(api, env, now, state, items, head, ref, comment, ticket, answer):
+def interpret(api, env, now, task, state, items, head, ref, comment, ticket, answer):
     """Use identical context, reservation and validation for new and recovered replies."""
     issue, pr = state["issue"], state["pr"]
     cid, body = comment["id"], comment["body"]
@@ -116,6 +116,16 @@ def interpret(api, env, now, state, items, head, ref, comment, ticket, answer):
                    previous=[dict(questions=d["answers"], reply=d["reply"])
                              for d in state.get("dialogue", []) if d["answers"]][-3:],
                    milestone_titles=[i["title"] for i in items])
+    # The checkpoint stores both the event and its replayed state. Leave room for
+    # usage, decision metadata and answer references before spending a slot.
+    if pending:
+        reply_size = len(json.dumps(body, ensure_ascii=False).encode())
+        require(task.path.stat().st_size + 2 * reply_size + 4096 <= 200_000,
+                "Insufficient checkpoint capacity for this answer")
+    # Preserve the complete current reply. Drop oldest optional context first.
+    while len(json.dumps(payload, ensure_ascii=False).encode()) > 100_000:
+        require(payload["previous"], "Oversized interpretation context")
+        payload["previous"].pop(0)
     if ticket is None:
         receipt = reserve(api, env, issue, head, "steering", int(now.timestamp()),
                           pr=pr, question=ref, comment=cid, digest=digest(body))
@@ -141,7 +151,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     plan_review.unchanged(state, live, comment)
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
-            and 0 < len(body.strip()) <= 1000 and not SECRET.search(body), "Invalid or duplicate reply")
+            and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED"):
         return {}
     review = state.get("plan_review")
@@ -153,6 +163,12 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
             return {}
         task, state, items = plan_review.checkpoint(api, root, repo, issue, pr, head)
     comments, replies = thread(api, state, comment)
+    if len(body) > MAX_REPLY:
+        api(f"/issues/{pr}/comments", "POST",
+            body=f"Your reply has {len(body):,} characters. The limit is {MAX_REPLY:,}. "
+                 "Please post a shorter new comment or split your answers across comments, "
+                 "waiting for my response between them. No call was reserved.")
+        return {}
     qid = question(comments, head, cid)
     choice, through = dialogue.control(body, len(items), bool(review))
     if body.startswith("/resume-plan "):
@@ -173,7 +189,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         if body.startswith("/") or not env.get("AUTONOMY_BUDGET") or not ref:
             choice = "clarify"
         else:
-            result, pending = interpret(api, env, now, state, items, head, ref, comment, ticket, answer)
+            result, pending = interpret(api, env, now, task, state, items, head, ref, comment, ticket, answer)
             if ticket is None:
                 return result
             choice, indices, through = result
@@ -269,29 +285,39 @@ def retry_reply(api, root, env, event, now, *, ticket=None, answer=""):
             and pull["base"]["ref"] == "main", "Wrong recovery draft")
     issue = int(match[1])
     task, state, items = plan_review.checkpoint(api, root, repo, issue, pr, head)
-    require(state["activity"] == "dialogue" and state["status"] == "WAITING_FOR_INPUT"
-            and "plan_review" not in state, "Expected a paused proposal")
-    prior = state["dialogue"][-1]
+    require(state["activity"] in ("ask", "dialogue", "reproposal")
+            and state["status"] == "WAITING_FOR_INPUT" and "plan_review" not in state,
+            "Expected a paused proposal")
+    prior = None
+    if cid <= max(state["processed"], default=0):
+        require(state["activity"] == "dialogue", "Already processed")
+        prior = state["dialogue"][-1]
+        require(prior["intent"] == "clarify" and prior["comment"] == cid, "Stale clarification")
     live = api(f"/issues/{issue}")
     plan_review.authorize(repo, owner, "issues", issue, live)
-    require(live["title"] + "\n\n" + live["body"] == state["requirements"]
-            and prior["intent"] == "clarify" and prior["comment"] == cid, "Stale clarification")
+    require(live["title"] + "\n\n" + live["body"] == state["requirements"], "Changed issue")
     comment = api(f"/issues/comments/{cid}")
     body = comment["body"]
     require(comment["id"] == cid and comment["author_association"] == "OWNER"
             and comment["user"]["type"] == "User" and comment["user"]["login"].lower() == owner
             and comment["user"]["id"] == event["sender"]["id"]
             and comment["issue_url"].lower() == f"https://api.github.com/repos/{repo}/issues/{pr}"
-            and comment["updated_at"] == comment["created_at"] and digest(body) == prior["digest"]
-            and len(body) <= 1000 and not SECRET.search(body), "Reply changed")
+            and comment["updated_at"] == comment["created_at"]
+            and body.strip() and len(body) <= MAX_REPLY and not SECRET.search(body), "Reply changed")
+    if prior:
+        require(digest(body) == prior["digest"], "Changed clarification")
+    else:
+        plan_review.unchanged(state, live, comment)
     comments, _ = thread(api, state, comment)
-    original = question(comments, prior["parent"], cid)
+    original = question(comments, prior["parent"] if prior else head, cid)
     require(original, "Missing original question")
-    require_steering(api, repo, issue, pr, prior, original, ticket)
-    # The bot's follow-up has its own ledger key. Never reuse the original reservation.
-    ref = question(comments, head, max(c["id"] for c in comments) + 1)
-    require(ref and ref > cid, "Missing follow-up question")
-    result, _ = interpret(api, env, now, state, items, head, ref, comment, ticket, answer)
+    require_steering(api, repo, issue, pr, cid, prior, original, ticket)
+    ref = original
+    if prior:
+        # A saved clarification already used the original question's ledger key.
+        ref = question(comments, head, max(c["id"] for c in comments) + 1)
+        require(ref and ref > cid, "Missing follow-up question")
+    result, _ = interpret(api, env, now, task, state, items, head, ref, comment, ticket, answer)
     if ticket is None:
         return result
     choice, indices, _ = result
