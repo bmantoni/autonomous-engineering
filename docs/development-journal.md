@@ -245,3 +245,7 @@ A 2,264-character reply failed before inference. The generic error grouped exces
 ## 2026-12-18 | Revisiting the plan after an answer
 
 Our first real dialogue exposed a limitation of a fixed queue. The owner asked for estimates and the next prompt asked the owner to provide them. We now let the planner use prior answers and repository evidence to recommend defaults, identify missing material and distinguish current decisions from later checkpoints. A planning-only dispatch also handles answers already recovered from an interrupted review. Tests cover partial replies, deferral, changes to the conversation, duplicate dispatch and fresh approval.
+
+### 2026-12-18 · Separate a worker decision from test results
+
+The second worker deferred a routine design choice even though every configured check passed. A single failure message hid that distinction. We now record the explanation alongside the independent results and preserve the signed failed attempt during owner-directed recovery. We also found that a passing suite can miss generated tests when discovery and editable filenames diverge. Project checks can now discover tests from the approved paths and use pinned dependencies.

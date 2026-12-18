@@ -61,7 +61,7 @@ def _legacy(api, repo):
 
 def _check(rows):
     keys, runs, limits, counts = set(), set(), {}, {}
-    chains, prefixes = {}, {}
+    chains, prefixes, previous = {}, {}, {}
     for r in rows:
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
@@ -81,6 +81,11 @@ def _check(rows):
             require(number(r["milestone"]) <= number(r["through"]) <= 16
                     and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
             key += (r["milestone"],)
+            retry = "retry_of" in r
+            if retry:
+                names.append("retry_of")
+                require("stage" in r and key in keys and run not in chains, "Invalid retry")
+                key += (number(r["retry_of"]),)
             require(key not in keys, "Already reserved. Inspect the existing attempt before recovery.")
             # A fresh run can continue a contiguous prefix under the same approval.
             # Authentication of the actual checkpoints precedes the reservation.
@@ -88,8 +93,12 @@ def _check(rows):
                 names.append("stage")
                 stage = number(r["stage"])
                 scope = (issue, r["pr"], r["proposal"], r["comment"], r["through"])
+                if retry:
+                    require(previous.get(scope) == r["retry_of"] and run != r["retry_of"],
+                            "Wrong failed run")
+                previous[scope] = run
                 require(stage == r["milestone"] and (kind, run) not in runs
-                        and prefixes.get(scope, 0) == stage-1
+                        and prefixes.get(scope, 0) == (stage if retry else stage-1)
                         and chains.get(run, (scope, stage-1)) == (scope, stage-1),
                         "Invalid chain stage")
                 prefixes[scope] = stage

@@ -22,6 +22,9 @@ def reserve(api, env, state, head, milestone, now):
     if env.get("ENGINEERING_STAGE"):
         require(env["ENGINEERING_STAGE"] == str(milestone), "Unexpected chain stage")
         extra["stage"] = milestone
+        failures = state.get("failures", [])
+        if failures and failures[-1]["milestone"] == milestone:
+            extra["retry_of"] = failures[-1]["run"]
     return debit(api, env, issue, head, "execution", now, pr=state["pr"],
                  proposal=review["head"], comment=review["comment"],
                  through=review["through"], milestone=milestone, **extra)

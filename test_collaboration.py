@@ -232,6 +232,73 @@ class Discussion(unittest.TestCase):
         self.assertFalse(self.reply("Looks good, go ahead"))
         self.assertEqual(self.reply("Let's do the first one milestone")["slots"], [1])
 
+    def test_recover_failed_last_milestone(self):
+        self.budget()
+        self.reply("Looks good, go ahead")
+        self.flow.step()
+        self.flow.step("mismatch")
+        with tempfile.TemporaryDirectory() as tmp:
+            chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
+        self.assertIn("check-2 — mismatch", self.comments[-1]["body"])
+        head = self.task.head
+        self.assertEqual(self.reply("/resume-plan " + head)["slots"], [1])
+        retry = self.flow.step()
+        self.assertEqual(retry["number"], 2)
+        self.assertEqual(len(retry["accepted"]), 1)
+        self.assertEqual(retry["scope"]["retry_of"], self.state()["failures"][0]["run"])
+        self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
+        self.assertEqual(len(self.flow.chain.ledger.records()), 3)
+        self.assertIsNone(self.flow.claim())
+
+    def test_retry_across_reviewed_upgrade_only(self):
+        import base64
+        self.budget()
+        self.reply("Looks good, go ahead")
+        self.flow.step()
+        self.flow.step("mismatch")
+        old = self.env["GITHUB_SHA"]
+        self.env["GITHUB_SHA"] = "e"*40
+        base = self.base
+        allowed = []
+        def upgraded(path, *args, **kwargs):
+            if path.startswith("/contents/.engineering/verification.json?"):
+                data = json.dumps(dict(accept_history=allowed)).encode()
+                return dict(type="file", encoding="base64", size=len(data),
+                            content=base64.b64encode(data).decode())
+            return base(path, *args, **kwargs)
+        self.base = upgraded
+        with self.assertRaisesRegex(ValueError, "migration"):
+            self.reply("/resume-plan " + self.task.head)
+        allowed.append(old)
+        self.assertEqual(self.run_event()["slots"], [1])
+        self.assertEqual(self.flow.step()["number"], 2)
+        self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
+
+    def test_retry_continues_original_prefix(self):
+        self.budget()
+        self.reply("Looks good, go ahead")
+        self.flow.step("nonzero-exit")
+        self.assertEqual(self.reply("/resume-plan " + self.task.head)["slots"], [1, 2])
+        self.assertEqual(self.flow.step()["number"], 1)
+        self.assertEqual(self.flow.step()["number"], 2)
+        self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
+
+    def test_blocked_requires_exact_owner_command(self):
+        self.budget()
+        self.reply("Looks good, go ahead")
+        self.flow.step("mismatch")
+        self.assertFalse(self.reply("Looks good, go ahead"))
+        self.assertFalse(self.reply("/resume-plan " + "f"*40))
+        self.assertEqual(self.state()["status"], "BLOCKED")
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+
+    def test_worker_blocker_is_quoted(self):
+        message = dialogue.failure("a"*40, 1, dict(blocked=True, blockers=["@owner choose format"],
+                                   checks=[dict(name="unit", status="passed")]))
+        self.assertIn("worker reported a blocker", message)
+        self.assertIn("unit — passed", message)
+        self.assertNotIn("@owner", message)
+
     def test_pause_then_resume_across_workers(self):
         self.reply("Looks good, go ahead")
         self.env["AUTONOMY_BUDGET"] = "2:1700003600"

@@ -20,12 +20,13 @@ def recover(api, policy, head, pr, revision):
     state = doc["state"]
     review = state.get("plan_review")
     require(state.get("automatic") and review and review["head"] == policy.proposal
-            and state["pr"] == pr and state["activity"] in ("plan_review", "verify", "dialogue"),
+            and state["pr"] == pr and state["activity"] in ("plan_review", "verify", "dialogue", "fail"),
             "No eligible approved checkpoint")
     events = doc["events"]
     cursor = head
     accepted, latest = [], {}
     start = next(i+1 for i, e in enumerate(events) if e["action"] == "plan_review")
+    revisions = {revision}
     for entry in reversed(events[start:]):
         event = entry["data"]
         if entry["action"] == "dialogue":
@@ -33,20 +34,35 @@ def recover(api, policy, head, pr, revision):
                     "Unexpected discussion parent")
             cursor = event["parent"]
             continue
-        require(entry["action"] == "verify", "Unsupported continuation")
+        require(entry["action"] in ("verify", "fail"), "Unsupported continuation")
         n, run = event["milestone"], event["run"]
-        parent = signed(api, cursor, f"Verification PASSED for issue #{issue}, milestone {n}, run {run}")
+        outcome = event["outcome"]
+        parent = signed(api, cursor, f"Verification {outcome} for issue #{issue}, milestone {n}, run {run}")
         record = json.loads(read_file(api, f"{base}/verification/{n}-{run}.json", head, 32000))
         row, report = record["scope"], record["report"]
-        require(event["receipt"] == digest(record) and event["outcome"] == report["outcome"] == "PASSED"
-                and record["policy_revision"] == revision and parent == event["parent"] == row["head"]
+        if record["policy_revision"] not in revisions:
+            # Only a reviewed project migration may carry historical receipts forward.
+            from .scoped_worker import _json
+            config = _json(read_file(api, ".engineering/verification.json", revision, 32000))
+            prior = config.get("accept_history", [])
+            require(type(prior) is list and record["policy_revision"] in prior, "Unapproved policy migration")
+            revisions.add(record["policy_revision"])
+        require(event["receipt"] == digest(record) and outcome == report["outcome"]
+                and record["policy_revision"] in revisions and parent == event["parent"] == row["head"]
                 and row["milestone"] == row["stage"] == event["stage"] == n
                 and row["purpose"] == "execution" and row["attempt"] == 1
                 and (row["issue"], row["pr"], row["proposal"], row["comment"], row["through"], row["run"])
                 == (issue, pr, policy.proposal, review["comment"], review["through"], run)
-                and report["files"] and not report["blocked"] and report["checks"]
-                and all(c["status"] == "passed" for c in report["checks"]), "Invalid milestone receipt")
+                and report["checks"], "Invalid milestone receipt")
         reservation(api, repo, record)
+        if entry["action"] == "fail":
+            require(outcome in ("FAILED", "CHECK_ERROR") and
+                    (report["blocked"] or any(c["status"] != "passed" for c in report["checks"])),
+                    "Invalid failure receipt")
+            cursor = parent
+            continue
+        require(outcome == "PASSED" and report["files"] and not report["blocked"]
+                and all(c["status"] == "passed" for c in report["checks"]), "Invalid milestone receipt")
         for path, sha in report["files"].items():
             require(safe_path(path), "Invalid accepted path")
             latest.setdefault(path, sha)

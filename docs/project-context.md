@@ -236,3 +236,7 @@ Standard review uses a shared 10,000-character bound for routing, answer replay 
 ## Planning conversations
 
 A partial answer before approval can immediately trigger a new proposal. The controller rechecks the latest owner reply, prior answer digests, repository and draft, then validates the committed replanning reservation before publication. Reconsideration dispatch takes a signed paused draft and recorded answers directly into this same path. Retry remains interpretation only. Questions are scoped to the first unfinished milestone. The controller renders a bounded advisory briefing in the PR comment separately from the validated milestone list. Advisory text supplies no capabilities, operation grants or approvals.
+
+### Recovery after independent verification
+
+The owner command names the signed failed tip. Replay moves its unsuccessful handoff into failure history, retains the receipt and keeps only successful files in worker context. The ledger links each new debit to the previous run at that same stage. Duplicate retries, missing receipts and changed approvals fail closed. The project explicitly lists compatible past main revisions. Verification builds any pinned binary dependencies without repository context, then runs offline with a read-only source mount and bounded temporary storage. Worker replies are advisory and never override verification.

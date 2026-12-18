@@ -17,7 +17,14 @@ from .worker import IMAGE
 
 def validate(policy, request):
     """The project owner defines exact writable paths and independent checks on main."""
-    fields(policy, "editable", "checks")
+    fields(policy, "editable", "checks", *(k for k in ("wheels", "accept_history") if k in policy))
+    prior = policy.get("accept_history", [])
+    require(type(prior) is list and len(prior) <= 16 and all(
+        re.fullmatch("[0-9a-f]{40}", sha) for sha in prior), "Invalid historical revision")
+    wheels = policy.get("wheels", [])
+    require(type(wheels) is list and len(wheels) <= 16 and all(
+        re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}==[0-9][a-zA-Z0-9.]{0,39} --hash=sha256:[a-f0-9]{64}", w)
+        for w in wheels), "Expected pinned binary wheels with SHA-256 hashes")
     paths, checks = policy["editable"], policy["checks"]
     require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) for p in paths)
             and len(set(paths)) == len(paths) and set(request["targets"]) <= set(paths),
@@ -82,14 +89,30 @@ def materialize(source, head, project):
         dest.chmod(0o755 if mode == b"100755" else 0o644)
 
 
-def isolated(project, check):
+def build_image(wheels):
+    """Build from stdin with no repository context, credentials or candidate code."""
+    if not wheels:
+        return IMAGE
+    image = "ae-tests-" + uuid.uuid4().hex
+    requirements = r"\n".join(wheels)
+    dockerfile = (f"FROM {IMAGE}\n"
+                  f"RUN printf '%b\\n' '{requirements}' > /tmp/requirements.txt && python -m pip --isolated install "
+                  "--disable-pip-version-check --no-cache-dir --only-binary=:all: "
+                  "--require-hashes --no-deps -r /tmp/requirements.txt\n")
+    subprocess.run(["docker", "build", "--tag", image, "-"], input=dockerfile.encode(),
+                   timeout=180, check=True)
+    return image
+
+
+def isolated(project, check, image=IMAGE):
     """Compare bounded bytes outside the container. Never log program output."""
     name = "ae-verify-" + uuid.uuid4().hex
     cmd = ["docker", "run", "--name", name, "--pull=never", "--rm", "--network=none",
            "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
            "--user=65534:65534", "--memory=256m", "--cpus=1", "--pids-limit=32",
            "--log-driver=none", "--mount", f"type=bind,src={project.resolve()},dst=/work,readonly",
-           "--workdir=/work", IMAGE, "python", "-I", "-B", "-c",
+           "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=96m,mode=1777",
+           "--workdir=/work", image, "python", "-I", "-B", "-c",
            "import sys\nsys.path.insert(0, '/work')\n" + check["python"]]
     with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as proc:
@@ -120,6 +143,7 @@ def rebuild(project, policy, request, raw, handoff):
     require(handoff["status"] == "UNVERIFIED" and digest(request) == handoff["request_sha256"]
             and handoff["scope"] == request["scope"] and handoff["ledger"] == request["ledger"]
             and handoff["paths"] == sorted(files) and handoff["diff"] == diff
+            and (request["check"] != "none" or handoff["blockers"] == response["blockers"])
             and handoff["summary"] == response["summary"], "Worker handoff changed")
     blocked = bool(response["blockers"] or handoff["blockers"] or not files)
     return files, blocked
@@ -136,7 +160,7 @@ def receipt(policy, request, handoff, files, blocked, statuses):
         outcome = "FAILED"
     return dict(outcome=outcome, request=digest(request), policy=digest(policy), handoff=digest(handoff),
                 files={p: hashlib.sha256(v.encode()).hexdigest() for p, v in files.items()},
-                blocked=blocked, image=IMAGE, checks=[dict(name=c["name"], status=s)
+                blocked=blocked, blockers=handoff.get("blockers", []), image=IMAGE, checks=[dict(name=c["name"], status=s)
                                                      for c, s in zip(policy["checks"], statuses)])
 
 
@@ -146,6 +170,12 @@ def verify(project, policy, request, raw, handoff, runner=isolated):
         target = project / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content.encode())
+    if runner is isolated and policy.get("wheels"):
+        try:
+            image = build_image(policy["wheels"])
+        except (OSError, subprocess.SubprocessError):
+            return receipt(policy, request, handoff, files, blocked, ["unavailable"] * len(policy["checks"]))
+        runner = lambda root, spec: isolated(root, spec, image)
     statuses = []
     for check in policy["checks"]:
         try:

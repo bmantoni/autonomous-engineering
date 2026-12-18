@@ -150,7 +150,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
             and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
-    if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED"):
+    retry = state["activity"] == "fail" and body == f"/resume-plan {head}"
+    if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:
         return {}
     review = state.get("plan_review")
     if review:
@@ -209,6 +210,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
                                                    interpreted=ticket and ticket["receipt"])
                 return dispatch(api, sha, updated, extra)
             choice = "clarify"
+        elif retry:
+            require(review and single, "Conflicting recovery instructions")
         elif not review or not single or len(state.get("handoffs", [])) >= review["through"]:
             choice = "clarify"
     updated = task.apply(state["revision"], "dialogue", parent=head, comment=cid, digest=digest(body),
@@ -255,7 +258,14 @@ def notify(api, root, env):
     require(state["pr"] == pr and signed(api, head, message) == step["parent"], "Wrong publication")
     items = validate(read_file(api, base + "/proposal.json", head, 24000), len(state["criteria"]))
     require(api(f"/git/ref/heads/{state['branch']}")["object"]["sha"] == head, "Draft advanced")
-    api(f"/issues/{pr}/comments", "POST", body=dialogue.message(head, items, state))
+    if state["activity"] == "fail":
+        path = f"{base}/verification/{step['milestone']}-{step['run']}.json"
+        record = _json(read_file(api, path, head, 32000))
+        require(digest(record) == step["receipt"], "Changed failure receipt")
+        body = dialogue.failure(head, step["milestone"], record["report"])
+    else:
+        body = dialogue.message(head, items, state)
+    api(f"/issues/{pr}/comments", "POST", body=body)
 
 
 def dispatch_context(api, root, env, event, mode):

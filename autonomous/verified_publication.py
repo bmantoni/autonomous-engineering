@@ -25,6 +25,15 @@ def load_policy(api, revision, request):
         stages = policy["milestones"]
         require(type(stages) is list and index < len(stages) <= 16, "Missing milestone policy")
         policy = stages[index]
+    for check in policy["checks"]:
+        if "script" in check:
+            import re
+            name = check.pop("script")
+            require("python" not in check and re.fullmatch(r"[a-zA-Z0-9_-]+\.py", name),
+                    "Invalid trusted script")
+            from .planner import read_file
+            script = read_file(api, ".engineering/" + name, revision, 8192)
+            check["python"] = f"EDITABLE = {policy['editable']!r}\n" + script
     validate(policy, request)
     return policy
 
