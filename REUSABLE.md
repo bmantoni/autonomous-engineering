@@ -75,3 +75,9 @@ Run `python -m unittest test_reusable test_intake` with PyYAML installed on a tr
 Run **Review engineering plans** on main with **check** selected to test secret availability without contacting the provider. If review rejected a reply before reservation or left a clarification after reserving a slot, inspect the ledger and draft. To retry once, select **retry** and supply the draft PR number, numeric owner comment ID and full current draft commit SHA.
 
 Only the latest unchanged owner reply on a paused, unapproved proposal qualifies. The controller verifies signed history, the label, the live question and a maximum of 10,000 characters. For an unprocessed reply it verifies that no previous steering reservation exists for the comment. For a saved clarification it checks the original reservation and follow-up. It reserves one new slot and submits the original text to the usual interpreter. Any original reservation remains charged against the allowance. Only answers can be recorded. Send a fresh comment for a revision, approval or other action. No automatic paid retries.
+
+## Reconsider recorded answers
+
+Before approval, even a partial answer can use a steering slot and one replanning slot. The planner reads the checkout, original criteria, prior proposal, recorded answers and current feedback. Its PR comment explains recommendations, human handoffs and decisions for later. Only questions about the next milestone are active.
+
+After recovering an answer or upgrading an older draft, run **Review engineering plans** on main and select **reconsider**. Supply the draft PR number, latest recorded owner answer comment ID and current full draft SHA. This spends one replanning slot without another interpretation. It requires an unchanged paused proposal with a current bot prompt. A new proposal always needs fresh approval. No worker or project operation runs from this dispatch.

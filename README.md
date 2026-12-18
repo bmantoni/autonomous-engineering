@@ -166,9 +166,11 @@ Read the proposal and reply with a new top-level comment on the draft PR. The ow
 | “I like it, but let's keep the resolution configurable.” | Requests a revision. A new proposal requires a fresh decision. |
 | “Stop.” | Cancels the task. |
 
+The planner revisits the proposal as you answer. It explains what changed, recommends a course of action and identifies what someone needs to provide later. It asks about the next milestone only. You can request advice before approval, for example “What limits would you suggest based on the measurements?” Review a revised proposal before approving any work.
+
 **Approval can start paid work immediately.** Approving through 3 can spend up to three execution slots. The issue must stay open, unchanged and labeled `autonomous`. Each automatic milestone needs edit and test capabilities and must fit `.engineering/verification.json`. No reply authorizes a deployment or merge.
 
-Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering the last planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. For example, “I think we're good to start, although I'm a little concerned about performance” can be interpreted as approval. Interpretation can misread intent. The controller checks the owner, original issue, label, exact proposal, milestone boundary and available budget. Each worker reserves its own slot. A resume keeps the original boundary. Project operations and merges require separate explicit authorization.
+Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering even one planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. For example, “I think we're good to start, although I'm a little concerned about performance” can be interpreted as approval. Interpretation can misread intent. The controller checks the owner, original issue, label, exact proposal, milestone boundary and available budget. Each worker reserves its own slot. A resume keeps the original boundary. Project operations and merges require separate explicit authorization.
 
 ### Optional precise commands
 
