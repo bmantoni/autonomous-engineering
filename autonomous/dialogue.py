@@ -36,6 +36,19 @@ def control(body, count, approved):
     return ("unknown" if intent == "clarify" or (intent == "resume" and not approved) else intent), None
 
 
+def numbered(body, pending):
+    """Only complete numbered lines can be recorded without inference."""
+    indices = []
+    for line in body.strip().splitlines():
+        if not line.strip():
+            continue
+        match = re.fullmatch(r"(?:question )?([1-9][0-9]?)[.):] +(.+)", line.strip(), re.I)
+        if not match or int(match[1]) not in pending or int(match[1]) in indices:
+            return []
+        indices.append(int(match[1]))
+    return indices
+
+
 def questions(items):
     return [q for item in items for q in item.get("questions", [])]
 
@@ -78,9 +91,16 @@ def transition(state, data):
     fields(data, "parent", "comment", "digest", "intent", "answers", "reply")
     choice = data["intent"]
     cid = number(data["comment"])
+    previous = state.get("dialogue", [])[-1:]
+    correction = (choice == "answer" and state["activity"] == "dialogue"
+                  and "plan_review" not in state and previous
+                  and previous[0]["intent"] == "clarify" and previous[0]["comment"] == cid
+                  and previous[0]["digest"] == data["digest"]
+                  and isinstance(data["reply"], str) and isinstance(data["answers"], list)
+                  and numbered(data["reply"], data["answers"]) == data["answers"])
     require(state["activity"] in ("ask", "plan_review", "verify", "dialogue", "reproposal")
             and state["status"] in ("WAITING_FOR_INPUT", "IMPLEMENTING")
-            and cid > max(state["processed"], default=0)
+            and (correction or cid > max(state["processed"], default=0))
             and re.fullmatch("[a-f0-9]{40}", data["parent"])
             and re.fullmatch("[a-f0-9]{64}", data["digest"])
             and choice in ("clarify", "answer", "pause", "resume", "stop", "revise"),
@@ -99,7 +119,8 @@ def transition(state, data):
         require(str(i) not in state.setdefault("answers", {}), "Conflicting answer")
         state["answers"][str(i)] = cid
     state.setdefault("dialogue", []).append(data)
-    state["processed"].append(cid)
+    if not correction:
+        state["processed"].append(cid)
     state["decisions"].append(dict(comment=cid, question="Owner feedback",
                                    decision=choice + (" " + str(answers) if answers else "")))
     if choice == "resume":

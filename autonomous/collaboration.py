@@ -144,8 +144,9 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     indices, extra = [], {}
     if choice == "unknown":
         match = re.fullmatch(r"(?:question )?([1-9][0-9]?)[.):] +(.+)", body.strip(), re.I)
-        if match and int(match[1]) in pending and qid:
-            choice, indices = "answer", [int(match[1])]
+        numbered = dialogue.numbered(body, pending)
+        if numbered and qid:
+            choice, indices = "answer", numbered
         elif match or body.startswith("/") or not env.get("AUTONOMY_BUDGET"):
             choice = "clarify"
         else:
@@ -240,12 +241,69 @@ def notify(api, root, env):
     api(f"/issues/{pr}/comments", "POST", body=dialogue.message(head, items, state))
 
 
+def restore_answers(api, root, env, event):
+    """Reconcile only numbered answers against the latest signed clarification."""
+    repo = env["GITHUB_REPOSITORY"].lower()
+    owner = repo.split("/")[0]
+    require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_RUN_ATTEMPT"] == "1"
+            and env["GITHUB_REF"] == "refs/heads/main" and event["repository"]["default_branch"] == "main"
+            and event["repository"]["full_name"].lower() == repo
+            and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower()
+            == event["sender"]["login"].lower() == owner, "Owner dispatch required")
+    pr = number(int(env["PR"]))
+    cid = number(int(env["COMMENT"]))
+    head = env["HEAD_SHA"]
+    pull = api(f"/pulls/{pr}")
+    branch = pull["head"]["ref"]
+    match = re.fullmatch(r"task/issue-([1-9][0-9]*)", branch)
+    require(match and re.fullmatch("[0-9a-f]{40}", head) and pull["head"]["sha"] == head
+            and pull["head"]["repo"]["full_name"].lower() == repo and pull["number"] == pr
+            and pull["draft"] and pull["state"] == "open" and not pull.get("locked")
+            and pull["base"]["ref"] == "main", "Wrong recovery draft")
+    issue = int(match[1])
+    task, state, items = plan_review.checkpoint(api, root, repo, issue, pr, head)
+    require(state["activity"] == "dialogue" and state["status"] == "WAITING_FOR_INPUT"
+            and "plan_review" not in state, "Expected a paused proposal")
+    prior = state["dialogue"][-1]
+    live = api(f"/issues/{issue}")
+    plan_review.authorize(repo, owner, "issues", issue, live)
+    require(live["title"] + "\n\n" + live["body"] == state["requirements"]
+            and prior["intent"] == "clarify" and prior["comment"] == cid, "Stale clarification")
+    comment = api(f"/issues/comments/{cid}")
+    body = comment["body"]
+    require(comment["id"] == cid and comment["author_association"] == "OWNER"
+            and comment["user"]["type"] == "User" and comment["user"]["login"].lower() == owner
+            and comment["user"]["id"] == event["sender"]["id"]
+            and comment["issue_url"].lower() == f"https://api.github.com/repos/{repo}/issues/{pr}"
+            and comment["updated_at"] == comment["created_at"] and digest(body) == prior["digest"]
+            and len(body) <= 1000 and not SECRET.search(body), "Reply changed")
+    comments, _ = thread(api, state, comment)
+    require(question(comments, prior["parent"], cid), "Missing original question")
+    pending = [i for i, _ in enumerate(dialogue.questions(items), 1)
+               if str(i) not in state.get("answers", {})][:3]
+    indices = dialogue.numbered(body, pending)
+    require(indices, "Only explicit numbered answers can be recovered")
+    updated = task.apply(state["revision"], "dialogue", parent=head, comment=cid, digest=digest(body),
+                         intent="answer", answers=indices, reply=body,
+                         next_action="Review recovered answers. No execution authorized.")
+    current = api(f"/pulls/{pr}")
+    require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000
+            and current["head"]["sha"] == head and current["state"] == "open" and current["draft"]
+            and current["base"]["ref"] == "main" and not current.get("locked")
+            and api(f"/issues/{issue}")["body"] == live["body"], "Draft changed during recovery")
+    thread(api, state, comment)
+    sha = publish(api, task, root, head, branch, False)
+    api(f"/issues/{pr}/comments", "POST", body=dialogue.message(sha, items, updated))
+
+
 def main(env):
     if env.get("NOTIFY") == "true":
         with tempfile.TemporaryDirectory() as tmp:
             return notify(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env)
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
     with tempfile.TemporaryDirectory() as tmp:
+        if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+            return restore_answers(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env, event)
         result = route(GitHub(env["GITHUB_REPOSITORY"], env["GH_TOKEN"]), Path(tmp), env, event,
                        datetime.now(timezone.utc), ticket=_json(env["TICKET"]) if env.get("TICKET") else None,
                        answer=env.get("ANSWER", ""))

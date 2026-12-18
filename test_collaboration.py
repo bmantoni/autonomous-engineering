@@ -70,6 +70,49 @@ class Discussion(unittest.TestCase):
         return json.loads(next(v for k, v in self.flow.chain.files().items()
                                if k.endswith("state.json")))["state"]
 
+    def test_numbered_batch_uses_no_model(self):
+        self.start((dict(item(1), approval="clarify", questions=["A?", "B?", "C?"]), item(2)))
+        self.budget()
+        self.assertFalse(self.reply("1: Done. \r\n\r\n2: Later."))
+        self.assertEqual(self.state()["answers"], {"1": 700, "2": 700})
+        self.assertIn("3. C?", self.comments[-1]["body"])
+        for bad in ("1: A\n1: B", "1: A\n4: B", "1: A\napprove"):
+            self.assertEqual(dialogue.numbered(bad, [1, 2, 3]), [])
+
+    def test_recover_prior_clarification_once(self):
+        from unittest.mock import patch
+        self.start((dict(item(1), approval="clarify", questions=["A?", "B?", "C?"]), item(2)))
+        self.budget()
+        body = "1: Done. \r\n\r\n2: After approval. \r\n\r\n3: Evaluate this."
+        with patch.object(dialogue, "numbered", return_value=[]):
+            request = self.reply(body)
+            self.run_event(ticket=request["ticket"], answer="")
+        env = dict(self.env, PR="18", COMMENT="700", HEAD_SHA=self.task.head,
+                   GITHUB_EVENT_NAME="workflow_dispatch")
+        def restore():
+            with tempfile.TemporaryDirectory() as tmp:
+                chat.restore_answers(self.api, Path(tmp), env, self.event)
+        for key, value in (("COMMENT", "699"), ("HEAD_SHA", "0"*40),
+                           ("GITHUB_ACTOR", "other"), ("GITHUB_RUN_ATTEMPT", "2")):
+            with patch.dict(env, {key: value}), self.assertRaises(ValueError):
+                restore()
+        with patch.dict(self.comments[1], {"body": "1: changed"}), self.assertRaises(ValueError):
+            restore()
+        self.comments.append(dict(self.comments[1], id=702))
+        with self.assertRaises(ValueError):
+            restore()
+        self.comments.pop()
+        restore()
+        state = self.state()
+        self.assertEqual(state["processed"], [700])
+        self.assertEqual(state["answers"], {"1": 700, "2": 700, "3": 700})
+        self.assertEqual(state["dialogue"][-1]["reply"], body)
+        self.assertNotIn("plan_review", state)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 1)
+        env["HEAD_SHA"] = self.task.head
+        with self.assertRaises(ValueError):
+            restore()
+
     def test_control_boundaries(self):
         self.assertEqual(dialogue.control("Let's do the first three milestones.", 5, False), ("approve", 3))
         self.assertEqual(dialogue.control("Yes, continue", 5, False), ("clarify", None))
