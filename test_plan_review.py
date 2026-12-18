@@ -15,7 +15,23 @@ from test_planner import Service, answer, item
 class Workflow(unittest.TestCase):
     def test_minimal_review_permissions(self):
         workflow = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())
-        self.assertEqual(workflow[True], {"workflow_call": None})
+        caller = yaml.safe_load(Path("examples/plan-review.yml").read_text())
+        self.assertEqual(caller[True]["workflow_dispatch"]["inputs"]["mode"]["default"], "check")
+        self.assertTrue(workflow[True]["workflow_call"]["secrets"]["OPENAI_API_KEY"]["required"])
+        jobs = workflow["jobs"]
+        for call in (caller["jobs"]["review"], jobs["execute"]):
+            self.assertEqual(call["secrets"], {"OPENAI_API_KEY": "${{ secrets.OPENAI_API_KEY }}"})
+        check = jobs["credential"]
+        self.assertEqual(check["environment"], "engineering-planner")
+        self.assertEqual(check["permissions"], {})
+        self.assertEqual(len(check["steps"]), 1)
+        self.assertIn("secrets.OPENAI_API_KEY", str(check["steps"]))
+        for name in ("review", "restore"):
+            self.assertEqual(jobs[name]["needs"], "credential")
+        self.assertIn("needs.credential.result == 'success'", jobs["review"]["steps"][1]["env"]["AUTONOMY_BUDGET"])
+        self.assertIn("inputs.mode == 'restore'", jobs["restore"]["if"])
+        self.assertNotIn("OPENAI_API_KEY", str(jobs["restore"]))
+        self.assertNotIn("AUTONOMY_BUDGET", str(jobs["restore"]))
         self.assertEqual(workflow["permissions"], {})
         job = workflow["jobs"]["review"]
         self.assertEqual(job["permissions"], {"contents": "write", "issues": "read", "pull-requests": "write"})

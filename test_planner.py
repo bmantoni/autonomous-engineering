@@ -127,6 +127,9 @@ class Planner(unittest.TestCase):
         for model_args in (revision, args):
             self.assertIn(".engineering/operations.json", model_args["prompt"])
             self.assertIn("Never run operations", model_args["prompt"])
+            for fact in ("autonomous label", "AE handles eligible implementation",
+                         "Check prerequisite changes", "fresh owner approval"):
+                self.assertIn(fact, model_args["prompt"])
             props = json.loads(model_args["output-schema"])["properties"]["milestones"]["items"]["properties"]
             self.assertIn("local", props["approval"]["enum"])
             self.assertIn("local", props["capabilities"]["items"]["enum"])
