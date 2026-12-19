@@ -87,6 +87,13 @@ def _check(rows):
                     and re.fullmatch("[0-9a-f]{40}", r["proposal"]), "Invalid execution scope")
             key += (r["milestone"],)
             retry = "retry_of" in r
+            repair = "repair" in r
+            if repair:
+                names.append("repair")
+                number(r["repair"])
+                require(not retry and "stage" in r and key in keys and run not in chains
+                        and r["milestone"] == r["through"], "Invalid repair")
+                key += ("repair", r["head"])
             if retry:
                 names.append("retry_of")
                 require("stage" in r and key in keys and run not in chains, "Invalid retry")
@@ -103,7 +110,7 @@ def _check(rows):
                             "Wrong failed run")
                 previous[scope] = run
                 require(stage == r["milestone"] and (kind, run) not in runs
-                        and prefixes.get(scope, 0) == (stage if retry else stage-1)
+                        and prefixes.get(scope, 0) == (stage if retry or repair else stage-1)
                         and chains.get(run, (scope, stage-1)) == (scope, stage-1),
                         "Invalid chain stage")
                 prefixes[scope] = stage

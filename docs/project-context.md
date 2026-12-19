@@ -254,3 +254,7 @@ The trusted notification job checks the signed publication and inspects the next
 The shared draft authenticator replays signed accepted and failed handoffs, verifies prior file identities and checks the active owner grant. The live main ref pins project policy. The common ancestor determines the cumulative patch. Treating the PR base field as current policy can silently use an older revision.
 
 An owner dispatch can reserve one review slot per issue, PR, head and main pair. Review is advisory. Local operations have a separate preview and digest protocol with an explicit main allowlist. The runner exports tracked regular files and overlays the trusted adapter directory. Candidate output is untrusted and checked independently on main. Each candidate receipt is scoped to both revisions. It leaves the approved prefix unchanged.
+
+### Review corrections
+
+The owner selects one unedited Actions review on the current draft. Its text is advisory. The controller derives editable paths from the authenticated completed prefix, checks current project policy and revalidates the owner comment and findings at publication. The ledger binds the execution to the reviewed head and source comment. A correction uses the last approved stage for receipt naming and records separate evidence without consuming a milestone. Recovery checks the newest accepted bytes first, including corrections. Independent review and candidate operations replay this history.

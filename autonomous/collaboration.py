@@ -150,7 +150,14 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
             and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
-    retry = state["activity"] == "fail" and body == f"/resume-plan {head}"
+    if body.startswith("/fix-review"):
+        from .repair import assignment
+        from .draft import authenticated
+        _, _, items, _ = authenticated(api, repo, env["GITHUB_SHA"], pr, head)
+        comments, _ = thread(api, state, comment)
+        assignment(state, items, head, comment, comments)
+        return dict(schedule(head, state), slots=[1])
+    retry = state["activity"] == "fail" and not state.get("repairs") and body == f"/resume-plan {head}"
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:
         return {}
     review = state.get("plan_review")
@@ -270,9 +277,10 @@ def notify(api, root, env):
             and pull["head"]["ref"] == f"task/issue-{issue}", "Wrong task draft")
     _, base, doc = _load(api, root, repo, issue, head)
     state = doc["state"]
-    if state["activity"] not in ("verify", "fail") or state["status"] not in ("WAITING_FOR_INPUT", "BLOCKED"):
+    if state["activity"] not in ("verify", "fail") or state["status"] not in (
+            "WAITING_FOR_INPUT", "BLOCKED", "READY_FOR_REVIEW"):
         return
-    step = state["handoffs"][-1]
+    step = (state.get("repairs") or state["handoffs"])[-1]
     if step["run"] != int(env["GITHUB_RUN_ID"]):
         return
     from .planner import signed, read_file, validate
@@ -280,7 +288,12 @@ def notify(api, root, env):
     require(state["pr"] == pr and signed(api, head, message) == step["parent"], "Wrong publication")
     items = validate(read_file(api, base + "/proposal.json", head, 24000), len(state["criteria"]))
     require(api(f"/git/ref/heads/{state['branch']}")["object"]["sha"] == head, "Draft advanced")
-    if state["activity"] == "fail":
+    if "repair" in step:
+        body = (f"Review correction for comment {step['repair']} at `{head}`. "
+                f"Verification **{step['outcome']}**. "
+                + ("Ready for a new independent review." if step["outcome"] == "PASSED"
+                   else "No proposed edits were published. Inspect the verification receipt."))
+    elif state["activity"] == "fail":
         path = f"{base}/verification/{step['milestone']}-{step['run']}.json"
         record = _json(read_file(api, path, head, 32000))
         require(digest(record) == step["receipt"], "Changed failure receipt")

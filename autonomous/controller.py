@@ -45,6 +45,20 @@ def initial(data):
 
 
 def _handoff(s, action, d):
+    if "repair" in d:
+        fields(d, "repair", "milestone", "stage", "run", "parent", "receipt", "outcome")
+        n = number(d["milestone"])
+        require(s["activity"] == "verify" and s["status"] in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")
+                and n == number(d["stage"]) == len(s["handoffs"]) == s["plan_review"]["through"]
+                and number(d["run"]) and number(d["repair"]) and s["active"] is None
+                and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
+                and re.fullmatch("[a-f0-9]{64}", text(d["receipt"]))
+                and d["outcome"] in (("PASSED",) if action == "verify" else ("FAILED", "CHECK_ERROR")),
+                "Invalid review correction")
+        s.setdefault("repairs", []).append(dict(d))
+        if action == "fail":
+            s.update(status="BLOCKED", pending="Inspect failed correction. No automatic retry.")
+        return
     staged = "stage" in d
     fields(d, "milestone", "run", "parent", "receipt", "outcome", *(["stage"] if staged else []))
     if staged:
@@ -96,6 +110,9 @@ def transition(s, action, d):
                 "Invalid budget snapshot")
         s["usage"] = stats
     status = s["status"]
+    if action in ("verify", "fail") and "repair" in d and "plan_review" in s:
+        _handoff(s, action, d)
+        return
     require(status not in {"READY_FOR_REVIEW", "CANCELLED"}, "Task is closed")
     if action == "reproposal":
         fields(d, "parent", "run", "milestones")

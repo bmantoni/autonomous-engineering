@@ -50,6 +50,7 @@ def recover(api, policy, head, pr, revision, *, failures=None):
         require(event["receipt"] == digest(record) and outcome == report["outcome"]
                 and record["policy_revision"] in revisions and parent == event["parent"] == row["head"]
                 and row["milestone"] == row["stage"] == event["stage"] == n
+                and row.get("repair") == event.get("repair")
                 and row["purpose"] == "execution" and row["attempt"] == 1
                 and (row["issue"], row["pr"], row["proposal"], row["comment"], row["through"], row["run"])
                 == (issue, pr, policy.proposal, review["comment"], review["through"], run)
@@ -69,6 +70,7 @@ def recover(api, policy, head, pr, revision, *, failures=None):
             require(safe_path(path), "Invalid accepted path")
             latest.setdefault(path, sha)
         accepted.append(dict(milestone=n, files=sorted(report["files"]),
+                             **({"repair": row["repair"]} if "repair" in row else {}),
                              checks=[c["name"] for c in report["checks"]], receipt=event["receipt"]))
         cursor = parent
     initial, items = reviewed_plan(api, policy, cursor, pr, current=head)
@@ -101,7 +103,7 @@ def select(state, items):
     return n
 
 
-def authorize_run(api, env, state, head):
+def authorize_run(api, env, state, head, items=None):
     """Bind fresh workers to the actual owner event and this run's contiguous suffix."""
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
     comment = event["comment"]
@@ -125,7 +127,11 @@ def authorize_run(api, env, state, head):
             break
         anchor = step["parent"]
     from .collaboration import thread
-    thread(api, state, live)
+    comments, _ = thread(api, state, live)
+    if live["body"].startswith("/fix-review"):
+        from .repair import assignment
+        require(head == env["ANCHOR"] and items, "Stale repair")
+        return assignment(state, items, head, live, comments)
     last = state.get("dialogue", [{}])[-1]
     resumed = (last.get("intent") == "resume" and last["comment"] == cid
                and last["digest"] == digest(live["body"]))

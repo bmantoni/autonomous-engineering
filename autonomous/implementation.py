@@ -65,15 +65,19 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
     require(re.fullmatch("[a-f0-9]{40}", proposal), "Invalid proposal revision")
     policy = Review(repo, issue, proposal)
     context = {}
+    repair = None
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         from .progression import authorize_run, recover, select
         require(env.get("PUBLISH") == "true" and check == "none", "Expected verified execution")
         head = api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"]
         failures = {}
         state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"], failures=failures)
-        authorize_run(api, env, state, head)
+        repair = authorize_run(api, env, state, head, items)
         require(state["status"] != "BLOCKED", "Explicit owner recovery required")
-        n = select(state, items)
+        if repair:
+            n = state["plan_review"]["through"]
+        else:
+            n = select(state, items)
         if n is None:
             return None
         env = dict(env, ENGINEERING_STAGE=str(n))
@@ -85,7 +89,7 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
                 "Expected manual dispatch with a known check")
         state, items = reviewed_plan(api, policy, head, number(pr))
         n = 1
-    item = items[n-1]
+    item = repair or items[n-1]
     caps = set(item.get("capabilities", []))
     require("edit" in caps and caps <= {"inspect", "edit", "test"}
             and (check == "none" or "test" in caps), "Missing approved capabilities")
@@ -96,8 +100,9 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
     if preflight:
         preflight(request)
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
-        authorize_run(api, env, state, head)
-    receipt = reserve(api, env, state, head, n, clock())
+        require(authorize_run(api, env, state, head, items) == repair,
+                "Review changed")
+    receipt = reserve(api, env, state, head, n, clock(), repair=item.get("repair"))
     live(api, state, head)
     require(clock() + 480 <= receipt["reservation"]["expires"], "Insufficient time for worker")
     return dict(request, scope=receipt["reservation"], ledger=receipt["ledger"])
