@@ -269,3 +269,7 @@ The first live review found three integration and validation gaps after automate
 ### 2026-12-19 · Automatic correction trial
 
 The first independently verified repair passed all checks, yet a fresh review identified additional edge cases. We added a two-pass limit and an in-scope severity threshold to avoid unbounded paid iterations. Offline fixtures exercised two corrections and reviews under one run, earlier stops, changed authorization and replay. Live outcomes belong in the trial record.
+
+### 2026-12-19 · Recovery after a failed second pass
+
+The worker proposed launching an executable under temporary storage. The offline verifier prohibits that. The old receipt identified the new test but did not establish the exception. We kept the restriction, explained it to workers and added optional exception categories and test line numbers. A local replay of the failed draft recovered the original review and preserved the completed milestone boundary.

@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: c8c78639337192b2a63b5b49ddf24c8378cb1375
+          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
           persist-credentials: false
       - id: decision
         name: Validate and route the current owner reply
@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: c8c78639337192b2a63b5b49ddf24c8378cb1375
+          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
           persist-credentials: false
       - id: resolve
         run: python -B -m autonomous.collaboration
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: c8c78639337192b2a63b5b49ddf24c8378cb1375
+          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -277,7 +277,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: c8c78639337192b2a63b5b49ddf24c8378cb1375
+          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
           persist-credentials: false
       - run: python -B -m autonomous.reproposal
         env:
@@ -316,7 +316,7 @@ jobs:
     if: >-
       always() && !cancelled() && github.run_attempt == 1 &&
       github.event_name == 'issue_comment' && needs.review.result == 'success' && needs.execute.result != 'skipped' &&
-      (!startsWith(github.event.comment.body, '/review-loop ') || needs.execute.result == 'failure' || needs.final_correction.result == 'failure')
+      (!(startsWith(github.event.comment.body, '/review-loop ') || startsWith(github.event.comment.body, '/resume-review ')) || needs.execute.result == 'failure' || needs.final_correction.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -326,7 +326,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: c8c78639337192b2a63b5b49ddf24c8378cb1375
+          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
           persist-credentials: false
       - run: python -B -m autonomous.collaboration
         env:
@@ -350,7 +350,7 @@ jobs:
     if: >-
       always() && !cancelled() && needs.execute.result == 'success' &&
       github.event_name == 'issue_comment' && github.run_attempt == 1 &&
-      startsWith(github.event.comment.body, '/review-loop ') && needs.execute.outputs.head != ''
+      (startsWith(github.event.comment.body, '/review-loop ') || startsWith(github.event.comment.body, '/resume-review ')) && needs.execute.outputs.head != ''
     permissions:
       contents: write
       issues: read

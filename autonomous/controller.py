@@ -57,7 +57,13 @@ def _handoff(s, action, d):
             require(number(d["cycle"]) <= 2 and d["cycle"] == 1 + sum(
                 r["run"] == d["run"] for r in s.get("repairs", [])), "Unexpected repair cycle")
         n = number(d["milestone"])
-        require(s["activity"] == "verify" and s["status"] in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")
+        from .repair import failed_correction
+        recovery = failed_correction(s)
+        if recovery:
+            prior = s["repairs"][-1]
+            require(d.get("cycle") == 1 and d["repair"] == prior["repair"] and d["run"] != prior["run"],
+                    "Expected a fresh recovery of the same correction")
+        require((recovery or (s["activity"] == "verify" and s["status"] in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")))
                 and n == number(d["stage"]) == len(s["handoffs"]) == s["plan_review"]["through"]
                 and number(d["run"]) and number(d["repair"]) and s["active"] is None
                 and re.fullmatch("[a-f0-9]{40}", text(d["parent"]))
@@ -67,6 +73,12 @@ def _handoff(s, action, d):
         s.setdefault("repairs", []).append(dict(d))
         if action == "fail":
             s.update(status="BLOCKED", pending="Inspect failed correction. No automatic retry.")
+        elif recovery:
+            if n == len(s["milestones"]):
+                s.update(status="READY_FOR_REVIEW", suspended=None, pending=None)
+            else:
+                s.update(status="WAITING_FOR_INPUT", suspended="IMPLEMENTING",
+                         pending="Approved milestones complete. Owner review required.")
         return
     staged = "stage" in d
     fields(d, "milestone", "run", "parent", "receipt", "outcome", *(["stage"] if staged else []))

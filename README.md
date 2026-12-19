@@ -289,3 +289,11 @@ On an open verified draft, the repository owner can comment `/review-loop FULL_D
 Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. It repeats once if the new review still identifies an eligible blocker or major finding. The maximum is four calls. Check the final review for minor and out-of-scope findings even when the loop stops early.
 
 A newer owner comment, changed approval, moved head or main, failed verification or exhausted budget stops further work. The loop does not retry failed calls, advance milestones, approve operations or merge. Review existing operation evidence against the exact commit and request fresh evidence for a changed draft.
+
+### Recovering a failed correction
+
+After a correction fails verification, inspect its receipt and address the cause. On the open draft, the owner can post `/resume-review FULL_FAILED_DRAFT_SHA`. AE verifies the failed checkpoint and the original review, then assigns the findings to one fresh worker. Rejected edits are absent. The worker receives prior failed checks. A passing correction gets one independent review and stops, even if findings remain. Allow two shared budget slots. A failed attempt requires a new owner request.
+
+Offline checks run without network access as an unprivileged user with read-only source. Temporary space is writable and mounted `noexec`. Mock external process calls in tests and check their arguments and outputs. Do not launch temporary executables.
+
+Trusted test runners may extend a diagnostic with a recognized exception type and optional test line, for example `AE_TEST error tests.test_job.Case.test_run PermissionError L42`. See `diagnostic_lines` in `autonomous/independent.py` for allowed values. Keep exception messages, local paths, test data and tracebacks out of diagnostics.

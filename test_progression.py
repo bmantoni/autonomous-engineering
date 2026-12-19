@@ -34,7 +34,7 @@ class Progression(unittest.TestCase):
             return dict(object=dict(sha=self.env["GITHUB_SHA"]))
         if path.startswith("/issues/18/comments?"):
             return [self.f.comment] + getattr(self, "reviews", []) + ([self.resume_comment] if hasattr(self, "resume_comment") else [])
-        if path == "/issues/comments/701":
+        if path in ("/issues/comments/701", "/issues/comments/703"):
             return self.resume_comment
         if path.startswith("/git/trees/"):
             head = path.split("/")[-1].split("?")[0]
@@ -122,6 +122,7 @@ class Progression(unittest.TestCase):
 
     def publish_correction(self, status):
         request = self.claim()
+        self.last_request = request
         self.assertEqual(request["milestone"]["findings"], self.reviews[-1]["body"])
         self.assertEqual(request["scope"]["repair"], self.reviews[-1]["id"])
         with self.assertRaises(ValueError):
@@ -189,6 +190,51 @@ class Progression(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.claim()
         self.assertEqual(len(self.chain.ledger.records()), 4)
+
+    def recover_comment(self):
+        self.env.update(ANCHOR=self.task.head, GITHUB_RUN_ID="205", FOLLOWUP="")
+        self.resume_comment = dict(self.f.comment, id=703, body=f"/resume-review {self.task.head}")
+        self.event.write_text(json.dumps(dict(self.f.event, comment=self.resume_comment)))
+
+    def test_recover_failed_second_pass_and_stop_after_review(self):
+        from autonomous import collaboration, draft
+        self.loop(7)
+        self.publish_correction("passed")
+        self.assertEqual(self.review_pass(), 702)
+        self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
+        diagnostic = "error tests.demo PermissionError L10"
+        self.publish_correction(dict(status="nonzero-exit", diagnostics=[diagnostic]))
+        self.recover_comment()
+        with self.assertRaises(ValueError):
+            draft.authenticated(self.api, "org/project", self.env["GITHUB_SHA"], 18, self.task.head)
+        with tempfile.TemporaryDirectory() as tmp:
+            route = collaboration.route(self.api, Path(tmp), self.env,
+                                        json.loads(self.event.read_text()), self.f.now)
+        self.assertEqual(route["slots"], [1])
+        self.publish_correction("passed")
+        self.assertEqual(self.last_request["prior_failed_checks"][0]["diagnostics"], [diagnostic])
+        self.assertIsNone(self.review_pass("major"))
+        self.assertIn("Recovery reviewed", self.reviews[-1]["body"])
+        doc, _, _, accepted = draft.authenticated(self.api, "org/project", self.env["GITHUB_SHA"], 18, self.task.head)
+        self.assertEqual(len(accepted), 4)
+        self.assertEqual(len(doc["state"]["repairs"]), 3)
+        self.assertEqual(doc["state"]["status"], "READY_FOR_REVIEW")
+        with self.assertRaises(ValueError):
+            self.claim()
+
+    def test_recovery_needs_failed_head_and_original_review(self):
+        self.correction(6)
+        self.publish_correction("mismatch")
+        self.recover_comment()
+        self.reviews[0]["updated_at"] = "edited"
+        with self.assertRaises(ValueError):
+            self.claim()
+        self.reviews[0]["updated_at"] = self.reviews[0]["created_at"]
+        self.resume_comment["body"] = "/resume-review " + "a"*40
+        self.event.write_text(json.dumps(dict(self.f.event, comment=self.resume_comment)))
+        with self.assertRaises(ValueError):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 3)
 
     def test_minor_stops_after_review(self):
         self.loop()

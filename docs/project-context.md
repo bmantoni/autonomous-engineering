@@ -262,3 +262,7 @@ The owner selects one unedited Actions review on the current draft. Its text is 
 ### Bounded correction passes
 
 An explicit owner request selects the starting head and review. Each independent review consumes the published SHA from a successful verification. Only the trusted publisher can return a follow-up comment ID, based on validated severity, tree and approved paths. The next worker rechecks the comment, owner event, signed receipts, main revision, loop marker and scope. Two statically linked passes share one workflow run. Ordered budget rows and distinct receipt paths preserve both passes on replay and leave historical receipts readable.
+
+### Failed correction recovery
+
+The original review refers to the last verified code. A failed repair adds only a receipt and checkpoint metadata. The owner pins this new failed head. AE replays the signed history and checks the original unedited review against the parent of the first consecutive failure for that review. It keeps failed evidence in history and counts only successful repairs as accepted. Ordinary review and operations remain closed while blocked. A recovery uses a fresh run with one verified correction and one independent review, then returns control to the owner.
