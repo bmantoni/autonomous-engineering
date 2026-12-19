@@ -63,13 +63,14 @@ jobs:
       pull-requests: read
     outputs:
       request: ${{ steps.reserve.outputs.request }}
+      manual_answer: ${{ steps.reserve.outputs.manual_answer }}
       head: ${{ steps.reserve.outputs.head }}
       policy: ${{ steps.reserve.outputs.policy }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
+          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
           path: controller
           persist-credentials: false
       - id: reserve
@@ -95,12 +96,12 @@ jobs:
     permissions:
       contents: read
     outputs:
-      answer: ${{ steps.worker.outputs.final-message }}
+      answer: ${{ needs.claim.outputs.manual_answer || steps.worker.outputs.final-message }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
+          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -120,6 +121,7 @@ jobs:
           rm -rf -- controller source
           git init -q project
       - id: worker
+        if: "!startsWith(github.event.comment.body, '/handoff-review ') && needs.claim.outputs.manual_answer == ''"
         uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
         with:
           permission-profile: ':read-only'
@@ -172,7 +174,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
+          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -208,7 +210,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
+          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -245,7 +247,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
+          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
           path: controller
           persist-credentials: false
       - id: writer

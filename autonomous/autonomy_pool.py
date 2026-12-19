@@ -102,6 +102,10 @@ def _check(rows):
             retry = "retry_of" in r
             repair = "repair" in r
             if repair:
+                if "manual" in r:
+                    names.append("manual")
+                    require(cycle == 1 and "interrupted" not in r and re.fullmatch("[a-f0-9]{40}", r["manual"]),
+                            "Invalid manual correction")
                 names.append("repair")
                 number(r["repair"])
                 require(not retry and "stage" in r and key in keys and (run not in chains or cycle == 2)
@@ -154,14 +158,14 @@ def _check(rows):
         require(key not in keys and attempt not in runs, "Already reserved")
         keys.add(key)
         runs.add(attempt)
-        counts[expires] = counts.get(expires, 0) + 1
+        counts[expires] = counts.get(expires, 0) + int("manual" not in r)
     require(all(counts[e] <= cap for e, cap in limits.items()), "Autonomy budget exhausted")
 
 
 def usage(rows, expires, limit):
     counts = {k: 0 for k in PURPOSES}
     for row in rows:
-        if row["expires"] == expires:
+        if row["expires"] == expires and "manual" not in row:
             if row["purpose"] == "review":
                 counts.setdefault("review", 0)
             counts[row["purpose"]] += 1
@@ -205,6 +209,8 @@ def reserve(api, env, issue, head, purpose, now, **scope):
     update = api("/git/trees", "POST", base_tree=tree, tree=[
         dict(path=PATH, type="blob", mode="100644", content=content)])
     message = f"Reserve {purpose} slot {slot}/{limit} for issue #{issue}, run {run}"
+    if "manual" in record:
+        message = f"Reserve owner handoff for issue #{issue}, run {run} (no model call)"
     sha = api("/git/commits", "POST", tree=update["sha"], parents=[parent], message=message)["sha"]
     require(api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"] == head, "Task head changed")
     if ref:

@@ -44,12 +44,18 @@ def history(state, run, command):
 
 
 def assignment(state, items, head, owner, comments, *, run=None, base=None, followup=""):
+    from .manual_review import HANDOFF, latest
+    manual = HANDOFF.fullmatch(owner["body"])
     command = LOOP.fullmatch(owner["body"])
     match = command or re.fullmatch(r"/fix-review ([0-9a-f]{40}) ([1-9][0-9]{0,18})", owner["body"])
     resume = RESUME.fullmatch(owner["body"])
     reviewed = head
     cycle = None
-    if resume:
+    if manual:
+        require(not followup and manual[1] == head, "Stale manual handoff")
+        source, _ = latest(comments, head)
+        expected, source_id = head, source["id"]
+    elif resume:
         require(not followup and resume[1] == head, "Stale recovery command")
         reviewed, source_id = original_review(state)
         expected, cycle = head, 1
@@ -86,7 +92,9 @@ def assignment(state, items, head, owner, comments, *, run=None, base=None, foll
                 <= {"inspect", "edit", "test"}, "Only approved edits can be corrected")
         scope.extend(item["scope"])
     extra = {}
-    if resume:
+    if manual:
+        extra.update(manual=manual[2], cycle=1)
+    elif resume:
         extra.update(cycle=1, recovery_of=state["repairs"][-1]["receipt"])
         if resume[2]:
             extra["interrupted"] = int(resume[2])
@@ -98,7 +106,7 @@ def assignment(state, items, head, owner, comments, *, run=None, base=None, foll
         extra["cycle"] = cycle
     return dict(title="Address in-scope findings and add regression tests. Report out-of-scope work separately.",
                 scope=sorted(set(scope)), approval="review", capabilities=["inspect", "edit", "test"],
-                repair=cid, requested_by=owner["id"], findings=body, **extra)
+                repair=cid, requested_by=owner["id"], findings=body.split("\n\n**Finish locally")[0], **extra)
 
 
 def marker(run, cycle):

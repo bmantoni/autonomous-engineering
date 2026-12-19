@@ -127,7 +127,7 @@ class Progression(unittest.TestCase):
     def publish_correction(self, status):
         request = self.claim()
         self.last_request = request
-        self.assertEqual(request["milestone"]["findings"], self.reviews[-1]["body"])
+        self.assertEqual(request["milestone"]["findings"], self.reviews[-1]["body"].split("\n\n**Finish locally")[0])
         self.assertEqual(request["scope"]["repair"], self.reviews[-1]["id"])
         with self.assertRaises(ValueError):
             self.claim()
@@ -147,7 +147,7 @@ class Progression(unittest.TestCase):
         self.reviews[0]["body"] = self.reviews[0]["body"].replace("incorrect", "`head/main.py#L1` incorrect")
         self.event.write_text(json.dumps(dict(self.f.event, comment=self.resume_comment)))
 
-    def review_pass(self, severity="major", path="main.py"):
+    def review_pass(self, severity="major", path="main.py", prior=0):
         from autonomous import code_review
         def remote(route, method="GET", **data):
             if route == f"/compare/{self.env['GITHUB_SHA']}...{self.task.head}?per_page=1":
@@ -160,9 +160,81 @@ class Progression(unittest.TestCase):
         self.env.update(REVIEW_HEAD=self.task.head)
         packet = code_review.context(remote, self.env, json.loads(self.event.read_text()))
         ticket = code_review.claim(remote, self.env, packet, NOW)
-        raw = json.dumps(dict(summary="Checked.", findings=[dict(
+        raw = json.dumps(dict(summary="Checked.", resolved=[] if prior else [f["id"] for f in packet["previous"]], findings=[dict(prior=prior,
             severity=severity, tree="head", path=path, line=1, detail="Incorrect value.")]))
         return code_review.publish(remote, self.env, packet, ticket, raw, NOW)
+
+    def test_stalled_review_stops_and_offers_local_handoff(self):
+        self.loop()
+        self.publish_correction("passed")
+        self.assertIsNone(self.review_pass(prior=1))
+        body = self.reviews[-1]["body"]
+        for text in ("No progress", "/handoff-review", "/proceed-review", "check_staged.py",
+                     "git fetch origin main refs/pull/18/head", "previous item 1"):
+            self.assertIn(text, body)
+
+    def test_owner_handoff_replays_with_only_review_charged(self):
+        from autonomous import collaboration, draft, autonomy_pool
+        self.loop(3)
+        sha = "9"*40
+        parent = self.task.head
+        self.task.commits[sha] = "new-tree"
+        files = self.task.trees["new-tree"] = dict(self.chain.files(), **{"main.py":"value = 3\n"})
+        api = self.api
+        def remote(path, *args, **kwargs):
+            if path == "/git/commits/" + sha:
+                return dict(sha=sha, parents=[dict(sha=parent)])
+            return api(path, *args, **kwargs)
+        self.api = remote
+        self.resume_comment["body"] = f"/handoff-review {parent} {sha}"
+        event = dict(self.f.event, comment=self.resume_comment)
+        self.event.write_text(json.dumps(event))
+        with tempfile.TemporaryDirectory() as tmp:
+            route = collaboration.route(self.api, Path(tmp), self.env, event, self.f.now)
+        self.assertEqual(route["slots"], [1])
+        files["unapproved"] = "outside"
+        with self.assertRaisesRegex(ValueError, "Outside approved"):
+            self.claim()
+        del files["unapproved"]
+        request = self.claim()
+        raw = json.dumps(request.pop("manual_answer"))
+        self.assertEqual(request["scope"]["manual"], sha)
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "main.py").write_bytes(b"value = 2\n")
+            hand = implementation.handoff(project, request, raw)
+            report = independent.verify(project, self.check, request, raw, hand, lambda *_: "passed")
+        with self.assertRaisesRegex(ValueError, "Handoff changed"):
+            verified_publication.publish(self.api, self.env, request, raw.replace("3", "4"), hand, report)
+        verified_publication.publish(self.api, self.env, request, raw, hand, report)
+        self.assertEqual(self.chain.files()["main.py"], "value = 3\n")
+        self.assertIsNone(self.review_pass(prior=1))
+        self.assertIn("Owner handoff reviewed", self.reviews[-1]["body"])
+        stats = autonomy_pool.usage(self.chain.ledger.records(), END, 3)
+        self.assertEqual((stats["remaining"], stats["counts"]["execution"]), (0, 2))
+        draft.authenticated(self.api, "org/project", self.env["GITHUB_SHA"], 18, self.task.head)
+
+    def test_owner_proceeds_without_new_authority(self):
+        from autonomous import collaboration
+        self.loop()
+        self.reviews[0]["body"] = self.reviews[0]["body"].replace("b"*40, self.env["GITHUB_SHA"])
+        api = self.api
+        messages = []
+        def remote(path, method="GET", **data):
+            if path == "/issues/18/comments" and method == "POST":
+                messages.append(data["body"])
+                return {}
+            return api(path, method, **data)
+        def reply(base):
+            self.resume_comment["body"] = f"/proceed-review {self.task.head} {base}"
+            with tempfile.TemporaryDirectory() as tmp:
+                return collaboration.route(remote, Path(tmp), self.env,
+                    dict(self.f.event, comment=self.resume_comment), self.f.now)
+        with self.assertRaises(ValueError):
+            reply("7"*40)
+        self.assertEqual(reply(self.env["GITHUB_SHA"]), {})
+        self.assertIn("accepted remaining risk from review 699", messages[0])
+        self.assertEqual(len(self.chain.ledger.records()), 2)
 
     def test_bounded_loop_replays_both_repairs(self):
         from autonomous.draft import authenticated
