@@ -6,7 +6,7 @@ from datetime import datetime
 from .controller import MAX_REPLY, identity, number, require
 from .intake import authorize, criteria, publish
 from .planner import failure, milestone_title, read_file, signed, validate
-from .store import TaskStore, markdown
+from .store import TaskStore, matches_report
 
 
 def decision(body, head, items):
@@ -48,7 +48,7 @@ def checkpoint(api, root, repo, issue, pr, head):
             and len(s["milestones"]) == len(items)
             and all(m["title"] == milestone_title(i) and m["criterion"] == i["criterion"]
                     for m, i in zip(s["milestones"], items))
-            and markdown(s) == read_file(api, path + "/progress.md", current, 200000),
+            and matches_report(s, read_file(api, path + "/progress.md", current, 200000)),
             "Proposal and checkpoint must agree")
     claim = signed(api, head, f"Checkpoint planning for issue #{issue}")
     if recovered:
@@ -93,7 +93,7 @@ def recover_proposal(api, root, env, event, now, task, doc, head, comment):
     unchanged(state, current[5], current[6])
     return publish_result(api, task, root, head, state["branch"], task.directory / "proposal.json",
                           repo, state["pr"], run, stats,
-                          "Recovered from the owner reply without a new model call.\n\n" + briefing)
+                          briefing, recovered=True)
 
 
 def envelope(api, env, event, now):

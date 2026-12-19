@@ -128,6 +128,8 @@ class Planner(unittest.TestCase):
                          {"changes", "recommendations", "handoffs", "deferred"})
         self.assertIn("resolved question mapping", revision["prompt"])
         for model_args in (revision, args):
+            self.assertIn("short verb-led title", model_args["prompt"])
+            self.assertIn("require owner judgment", model_args["prompt"])
             self.assertIn(".engineering/operations.json", model_args["prompt"])
             self.assertIn("Never run operations", model_args["prompt"])
             for fact in ("autonomous label", "AE handles eligible implementation",
@@ -278,6 +280,47 @@ class Planner(unittest.TestCase):
         self.assertEqual(items, json.loads(raw)["milestones"])
         with self.assertRaises(ValueError):
             recover(raw, head=self.api.head)
+
+    def test_owner_view_keeps_the_contract_and_reads_older_drafts(self):
+        from autonomous.store import markdown, matches_report
+        items = [item(1), item(2)]
+        notes = dict(changes=["One outcome.", "More background."],
+                     recommendations=["Start small.", "Additional rationale."],
+                     handoffs=["Later input."], deferred=["Later decision."])
+        claim = self.call()["claim"]
+        self.call("finish", CLAIM=claim, ANSWER=json.dumps(dict(milestones=items, briefing=notes)))
+        visible, more = self.api.comments[-1].split("<details>", 1)
+        self.assertIn("One outcome.\n\n1. Step 1\n2. Step 2\n\n> Start small.", visible)
+        self.assertIn("Should I implement", visible)
+        for text in ("More background.", "Additional rationale.", "Later input.", "Later decision."):
+            self.assertNotIn(text, visible)
+            self.assertIn(text, more)
+        files = {Path(k).name: v for k, v in self.api.trees[self.api.commits[self.api.head]].items()}
+        self.assertEqual(items, json.loads(files["proposal.json"])["milestones"])
+        state = json.loads(files["state.json"])["state"]
+        old = markdown(state, legacy=True)
+        self.assertNotEqual(old, files["progress.md"])
+        for report in (old, files["progress.md"]):
+            self.assertTrue(matches_report(state, report))
+            self.assertFalse(matches_report(state, report.replace("Changed input", "Other")))
+        table, details = files["progress.md"].split("<details>", 1)
+        self.assertIn("| 1 | Step 1 |", table)
+        self.assertNotIn("Run unit tests", table)
+        self.assertIn("Run unit tests", details)
+
+    def test_one_blocking_question_no_approval_or_clipped_advice(self):
+        from autonomous.dialogue import message
+        first = dict(item(1), approval="clarify", questions=["Which format?"])
+        later = dict(item(2), approval="clarify", questions=["Which destination?"])
+        note = "x"*300
+        rendered = message("head", [first, later], {"status":"WAITING_FOR_INPUT"},
+                           dict(changes=["A change."], recommendations=[note]))
+        visible, more = rendered.split("<details>", 1)
+        self.assertIn("Which format?", visible)
+        self.assertNotIn("Which destination?", rendered)
+        self.assertNotIn("Should I implement", rendered)
+        self.assertNotIn(note, visible)
+        self.assertIn(note, more)
 
     def test_failure_blocks(self):
         claim = self.call()["claim"]

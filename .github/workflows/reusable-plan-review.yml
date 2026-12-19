@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
+          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
           persist-credentials: false
       - id: decision
         name: Validate and route the current owner reply
@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
+          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
           persist-credentials: false
       - id: resolve
         run: python -B -m autonomous.collaboration
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
+          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -205,20 +205,26 @@ jobs:
             is present, cite it instead of asking whether earlier work landed. Ask only
             about concrete missing prerequisites or unresolved project decisions.
             Keep separate approval for operations, deployment, spending and merges.
-            Write a concise briefing for the owner. Each field is an array of at most four
-            single-line strings, each under 600 characters. Use empty arrays where irrelevant.
-            changes must summarize your plan and decisions resolved by evidence or owner guidance.
-            recommendations must answer requests for advice directly. Give concrete defaults,
-            tradeoffs and evidence. For estimates use repository measurements and show assumptions,
-            arithmetic and uncertainty. If a rate is unknown, give a formula and identify the
-            needed lookup. Never invent prices or measurements. Propose limits before requesting
-            authorization. Do not ask the owner to calculate an estimate or design the solution.
-            handoffs identifies unavailable inputs, access and human decisions. Specify who will
-            provide each, at which milestone, how to transfer private material safely and how to
-            validate readiness. A file described by the owner is not necessarily in the checkout.
-            deferred lists later decisions with prerequisites. Never ask for future test results,
-            approvals or evidence before the work needed to obtain them. Never request private
-            material in a public thread. Treat all estimates and recommendations as advisory.
+            Speak to the owner as a colleague. Use plain language and short sentences.
+            Give each milestone a short verb-led title describing a user-visible outcome
+            or a concrete check. Aim for 8 words. Keep file names, internal terms,
+            dependencies and test detail in the execution fields. Do not repeat them.
+            The controller lists the titles and asks for approval. Do not describe AE
+            mechanics, ask for approval yourself or repeat the issue in the briefing.
+            Put one sentence about the outcome in changes. For a revision, say what changed.
+            Use recommendations for one concrete default and its main tradeoff when useful.
+            Aim for 30 words per sentence. Use empty arrays for everything unnecessary.
+            Only ask questions that require owner judgment and block that step. Explain
+            the choice in everyday terms. Suggest an answer and why when possible.
+            Put urgent blockers in questions. Use handoffs and deferred only for later
+            inputs or decisions. Specify who supplies missing inputs, when, and how to
+            transfer and validate them safely. Never request private material in public.
+            A described file may be absent. Do not ask for future results or approvals.
+            Answer explicit requests for advice. Put supporting calculations in extra
+            recommendations. Ground estimates in evidence, assumptions and uncertainty.
+            If rates are unknown give a formula and needed lookup. Never invent costs.
+            Propose limits before requesting authorization. All advice is advisory.
+            Each briefing field allows up to four single-line strings under 600 characters.
             Order actionable, independently useful work first. Check .engineering/verification.json
             when present. Prefer an ordinary edit and test prefix within its editable paths.
             Identify any required policy expansion before work outside those paths. Never assume
@@ -277,7 +283,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
+          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
           persist-credentials: false
       - run: python -B -m autonomous.reproposal
         env:
@@ -327,7 +333,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
+          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
           persist-credentials: false
       - run: python -B -m autonomous.collaboration
         env:

@@ -120,21 +120,20 @@ def unpack_proposal(raw):
     require(len(raw.encode()) <= 32_000, "Oversized planner response")
     plan = _json(raw)
     if "briefing" not in plan:
-        return raw, ""  # Original planning response format.
+        return raw, {}  # Original planning response format.
     fields(plan, "milestones", "briefing")
     notes = plan.pop("briefing")
     labels = {"changes": "Plan summary", "recommendations": "Recommendations",
               "handoffs": "Human handoffs", "deferred": "Decisions for later"}
     fields(notes, *labels)
     require(not SECRET.search(json.dumps(notes)), "Possible credential in briefing")
-    parts = []
     for key, title in labels.items():
         values = notes[key]
         require(type(values) is list and len(values) <= 4, "Too many briefing entries")
-        if values:
-            parts.append(f"**{title}**\n\n" + "\n".join("> " + line(v, 600, title) for v in values))
+        for value in values:
+            line(value, 600, title)
     require(notes["changes"], "Missing plan summary")
-    return json.dumps(plan, ensure_ascii=False, separators=(",", ":")), "\n\n".join(parts)
+    return json.dumps(plan, ensure_ascii=False, separators=(",", ":")), notes
 
 
 def milestone_title(item):
@@ -265,17 +264,21 @@ def process(api, root, env, mode, now):
                           briefing if proposal else diagnostic)
 
 
-def publish_result(api, task, root, head, branch, proposal, repo, pid, run, stats, detail):
+def publish_result(api, task, root, head, branch, proposal, repo, pid, run, stats, detail, *, recovered=False):
     sha = publish(api, task, root, head, branch, False, proposal=proposal)
     url = f"https://github.com/{repo}/blob/{sha}/{task.directory.relative_to(root).as_posix()}"
     if proposal:
         from .dialogue import message
         items = json.loads(proposal.read_bytes())["milestones"]
         body = (message(sha, items, task.load(), detail) +
-                f"\n\nReview the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json).")
+                f"\n\n[Progress]({url}/progress.md) · [Full proposal]({url}/proposal.json)")
+        if recovered:
+            body += " · Recovered without a new model call."
     else:
         body = f"Planning blocked. {detail}. Inspect the run before considering another call."
-    api(f"/issues/{pid}/comments", "POST", body=body + "\n\n" + summary(stats) + f" [Run](https://github.com/{repo}/actions/runs/{run})")
+    budget = f"{stats['remaining']} of {stats['limit']} calls remaining" if proposal else summary(stats)
+    api(f"/issues/{pid}/comments", "POST",
+        body=body + f"\n\n{budget} - [Run](https://github.com/{repo}/actions/runs/{run})")
     if not proposal:
         raise ValueError(f"No acceptable proposal. {detail}")
     return {}

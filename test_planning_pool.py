@@ -152,4 +152,4 @@ class PoolTests(unittest.TestCase):
             call()
         call("finish", END+1, CLAIM=claim["claim"], ANSWER=answer(item(1), item(2)))
         self.assertEqual(len(task.comments), 1)
-        self.assertIn("Execution is paused", task.comments[0])
+        self.assertIn("Should I implement this plan?", task.comments[0])

@@ -8,7 +8,7 @@ from pathlib import Path
 from .controller import number, replay, require
 from .planner import read_file, signed, validate
 from .scoped_worker import _prepare, digest, reviewed
-from .store import TaskStore, markdown
+from .store import TaskStore, matches_report
 
 
 def _load(api, root, repo, issue, head):
@@ -18,7 +18,7 @@ def _load(api, root, repo, issue, head):
     base = task.directory.relative_to(root).as_posix()
     task.path.write_bytes(read_file(api, base + "/state.json", head, 200000).encode())
     doc = task.inspect()
-    require(markdown(doc["state"]) == read_file(api, base + "/progress.md", head, 200000),
+    require(matches_report(doc["state"], read_file(api, base + "/progress.md", head, 200000)),
             "Stale progress report")
     return task, base, doc
 

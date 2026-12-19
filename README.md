@@ -328,3 +328,9 @@ PASTE_JSON_OBJECT_HERE
 ```
 
 The reply is public on public repositories. Never paste logs, secrets or private inputs. AE checks the signed history, original reservation, current issue and cited files. The owner supplies the JSON, so compare it with the original. AE cannot certify that it was copied verbatim. Recovery spends no new model calls and stops for owner review. If validation fails, the blocked draft stays unchanged.
+
+## Reviewing a plan
+
+The draft opens with the proposed outcome, numbered steps and a recommendation when useful. Answer the current question in your own words. If the plan is ready, you can approve it or select just the first few steps. Approval can spend budget and publish verified edits to the draft.
+
+Open **More context** for supporting advice. In the progress report, expand a milestone for its checks, risks, files and permissions. The full proposal remains available for inspection.

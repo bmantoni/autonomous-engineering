@@ -301,3 +301,9 @@ For milestone 6 the [preview](https://github.com/bmantoni/thematic-evolution-ai-
 A planner produced four milestones, but one verification description used 303 characters against a 300-character limit. The public failure concealed the cause. Replaying the response locally isolated the field. A small tolerance now keeps all 303 characters. The controller reports excessive lengths without echoing rejected text.
 
 Recovery retains the failed checkpoint and original reservation. The owner's supplied proposal still faces the normal evidence and authorization checks. Offline tests exercise stale heads, wrong runs, unsupported citations and subsequent review replay.
+
+## 2026-12-19 · Separating plan review from execution details
+
+A four-step proposal produced fourteen briefing entries. The progress table repeated the checks, risks, files and permissions inside every title. We moved that detail behind disclosures and gave both planning prompts the same guidance on everyday language and decisions.
+
+Replaying the existing draft locally reproduced the previous report exactly and preserved all four verification descriptions in the compact layout. The preview uses hand-written summaries to exercise presentation without another model call. A future fresh plan will show how well the revised prompt works.

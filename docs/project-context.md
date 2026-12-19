@@ -280,3 +280,9 @@ A handoff is an immutable direct child selected by the owner. Trusted code compa
 Only a fresh owner comment on the exact blocked draft can recover an initial proposal. The controller authenticates the failed publication, reservation and intake commits, checks the ledger and validates the supplied JSON against the original source revision. Recovery appends resume, plan and ask events in one publication. Review replay expects the extra signed checkpoint and matching failed run. No ticket or execution schedule is emitted.
 
 The planner targets 100 characters for titles, 300 for verification and 200 for risks. Hard limits allow 20 percent extra for these descriptions. The controller preserves the full text and rejects longer descriptions with field-specific diagnostics. Scope, evidence, approval, payload and safety checks still apply.
+
+## Plan presentation
+
+Initial and revised plans share the same owner-facing guidance. The controller lists the validated milestone titles in order. It shows one short outcome and recommendation and folds extra advice into a disclosure. Long advice stays intact. The controller chooses the question or approval boundary independently of the advice.
+
+The progress report separates short titles from execution details without changing the event log or proposal. Readers compare the entire report against the current or previous rendering so signed drafts can continue through review after an upgrade. The next checkpoint writes the compact layout.
