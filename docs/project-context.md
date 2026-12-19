@@ -266,3 +266,5 @@ An explicit owner request selects the starting head and review. Each independent
 ### Failed correction recovery
 
 The original review refers to the last verified code. A failed repair adds only a receipt and checkpoint metadata. The owner pins this new failed head. AE replays the signed history and checks the original unedited review against the parent of the first consecutive failure for that review. It keeps failed evidence in history and counts only successful repairs as accepted. Ordinary review and operations remain closed while blocked. A recovery uses a fresh run with one verified correction and one independent review, then returns control to the owner.
+
+Interrupted recovery is distinct from a failed verification. A fresh owner comment must identify the failed run and unchanged draft. The ledger binds the next attempt to its immediately preceding reservation. A successful or running workflow cannot authorize another claim. Only the trusted claim job needs Actions read access.

@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
+          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
           persist-credentials: false
       - id: reserve
         run: python -B -m autonomous.planner claim
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
+          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -197,7 +197,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 8a66c424df9c5c086e741c292ae9a0e8bd3c2f23
+          ref: 7d005d93eed76a41536d36c575a61e251f78b9ce
           persist-credentials: false
       - run: python -B -m autonomous.planner finish
         env:
