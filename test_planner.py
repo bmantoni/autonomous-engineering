@@ -227,6 +227,58 @@ class Planner(unittest.TestCase):
             self.call("finish", CLAIM="changed")
         self.assertEqual(self.api.head, claim)
 
+    def test_owner_recovery_without_another_reservation(self):
+        from datetime import datetime, timezone
+        from autonomous.collaboration import route
+        from autonomous.plan_review import checkpoint
+        from unittest.mock import patch
+
+        claim = self.call()["claim"]
+        with self.assertRaisesRegex(ValueError, "Milestone 2 verification has 361"):
+            self.call("finish", CLAIM=claim, ANSWER=answer(item(1), dict(item(2), verification="x"*361)))
+        self.assertIn("maximum 360", self.api.comments[-1])
+        self.assertNotIn("xxx", self.api.comments[-1])
+        failed = self.api.head
+        now = datetime.now(timezone.utc)
+        user = dict(login="org", type="User", id=3)
+        comment = dict(id=700, user=user, author_association="OWNER",
+                       issue_url="https://api.github.com/repos/org/project/issues/18",
+                       created_at=now.isoformat(), updated_at=now.isoformat())
+        event = dict(sender=user, action="created", comment=comment,
+                     repository=dict(full_name="org/project", default_branch="main"),
+                     issue=dict(number=18, pull_request={}))
+
+        def remote(path, *args, **kwargs):
+            if path == "/issues/comments/700":
+                return comment
+            if path == "/compare/base...main?per_page=1":
+                return dict(status="ahead")
+            return self.api(path, *args, **kwargs)
+
+        def recover(raw, head=failed, run=101):
+            comment["body"] = f"/recover-proposal {head} {run}\n~~~json\n{raw}\n~~~"
+            with tempfile.TemporaryDirectory() as tmp, patch("autonomous.autonomy_pool.reserve",
+                                                             side_effect=AssertionError):
+                return route(remote, Path(tmp), dict(self.env, GITHUB_EVENT_NAME="issue_comment"),
+                             event, now)
+
+        raw = answer(item(1), dict(item(2), verification="x"*303))
+        with self.assertRaises(ValueError):
+            recover(raw, run=102)
+        with self.assertRaises(ValueError):
+            recover(raw, head=claim)
+        with self.assertRaises(ValueError):
+            recover(answer(item(1), dict(item(2), evidence=["unknown.py"])))
+        self.assertEqual(self.api.head, failed)
+        self.assertEqual(recover(raw), {})
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, items = checkpoint(remote, Path(tmp), "org/project", 11, 18, self.api.head)
+        self.assertEqual(state["status"], "WAITING_FOR_INPUT")
+        self.assertEqual(state["usage"]["counts"]["planning"], 1)
+        self.assertEqual(items, json.loads(raw)["milestones"])
+        with self.assertRaises(ValueError):
+            recover(raw, head=self.api.head)
+
     def test_failure_blocks(self):
         claim = self.call()["claim"]
         with self.assertRaises(ValueError):

@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
+          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
           persist-credentials: false
       - id: decision
         name: Validate and route the current owner reply
@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
+          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
           persist-credentials: false
       - id: resolve
         run: python -B -m autonomous.collaboration
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
+          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -277,7 +277,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
+          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
           persist-credentials: false
       - run: python -B -m autonomous.reproposal
         env:
@@ -327,7 +327,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: ecc59e651b92a5ac1e52222737cd5b4cf2e405ff
+          ref: 0b7999615428d94c5a56b2f3423e1110d089a6fc
           persist-credentials: false
       - run: python -B -m autonomous.collaboration
         env:

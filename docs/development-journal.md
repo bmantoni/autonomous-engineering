@@ -295,3 +295,9 @@ In [the adoption trial](https://github.com/bmantoni/autonomous-engineering/issue
 The distinction between a recurring issue and a regression mattered. Following earlier findings alone would have missed the regression. The cumulative integration check caught it. Each pass stopped for an owner decision. No override was needed.
 
 For milestone 6 the [preview](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50492661739) bound draft f031a4a and main 0fe3d6e to a single local operation with no private inputs, a 120-second limit and zero provider cost. The [approved run](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50492812987) ran the draft in an offline container. A separate job verified the report. The controller recorded VERIFIED on the operation branch while the draft remained open. This demonstrated pre-merge operation execution and artifact verification. Provider deployment and private workloads remain separate decisions.
+
+## 2026-12-19 · Recovering a plan after validation fails
+
+A planner produced four milestones, but one verification description used 303 characters against a 300-character limit. The public failure concealed the cause. Replaying the response locally isolated the field. A small tolerance now keeps all 303 characters. The controller reports excessive lengths without echoing rejected text.
+
+Recovery retains the failed checkpoint and original reservation. The owner's supplied proposal still faces the normal evidence and authorization checks. Offline tests exercise stale heads, wrong runs, unsupported citations and subsequent review replay.
