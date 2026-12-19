@@ -281,3 +281,17 @@ The recovery trial reached the model provider and stopped on a quota error befor
 The trial revealed that starting each review from scratch can turn cleanup into an open-ended task. Each follow-up now accounts for previous findings and explicitly identifies new ones. If the serious issues persist without progress, ownership returns to the maintainer. An owner can decide to carry known risk forward without declaring it resolved.
 
 A local trial reconstructed 15 edits in seven files from a separate fix commit against the real draft. Simulated publication and replay covered an altered import, a protected edit, repeated findings and a fresh owner decision. Hosted adoption, Docker execution and live review are still pending.
+
+### 2026-12-19 · Three owner handoffs and a verified operation before merge
+
+In [the adoption trial](https://github.com/bmantoni/autonomous-engineering/issues/73), the owner used Codex locally to prepare three separate child commits. Each time, AE reconstructed the changes from the selected commit, verified them on Linux, and published a signed correction to the existing draft. The implementation action was skipped on all three runs. Each successful handoff used one independent review call. The budget window changed between the first and second handoffs, leaving 48 of 50 calls in the new window after the third.
+
+| Handoff | Independent review outcome |
+| --- | --- |
+| [First](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50487655496) | Four of five findings resolved. A boundary case remained and the correction introduced a compatibility regression. |
+| [Second](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50490708129) | Both prior findings resolved. One new minor finding. |
+| [Third](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50491840087) | [The reviewer](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/72#issuecomment-7867821931) confirmed the fix and reported no further findings through milestone 5. |
+
+The distinction between a recurring issue and a regression mattered. Following earlier findings alone would have missed the regression. The cumulative integration check caught it. Each pass stopped for an owner decision. No override was needed.
+
+For milestone 6 the [preview](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50492661739) bound draft f031a4a and main 0fe3d6e to a single local operation with no private inputs, a 120-second limit and zero provider cost. The [approved run](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50492812987) ran the draft in an offline container. A separate job verified the report. The controller recorded VERIFIED on the operation branch while the draft remained open. This demonstrated pre-merge operation execution and artifact verification. Provider deployment and private workloads remain separate decisions.
