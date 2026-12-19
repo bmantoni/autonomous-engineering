@@ -61,7 +61,7 @@ def _legacy(api, repo):
 
 def _check(rows):
     keys, runs, limits, counts = set(), set(), {}, {}
-    chains, prefixes, previous, loops = {}, {}, {}, {}
+    chains, prefixes, previous, loops, repairs = {}, {}, {}, {}, {}
     for r in rows:
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
@@ -107,6 +107,15 @@ def _check(rows):
                 require(not retry and "stage" in r and key in keys and (run not in chains or cycle == 2)
                         and r["milestone"] == r["through"], "Invalid repair")
                 key += ("repair", r["head"])
+                prior = repairs.get(key)
+                repairs[key] = r
+                if "interrupted" in r:
+                    names.append("interrupted")
+                    require(prior and prior["run"] == number(r["interrupted"]) != run
+                            and cycle == prior.get("cycle") == 1 and len(loops[prior["run"]]) == 1
+                            and all(r[k] == prior[k] for k in ("pr", "repair", "proposal", "comment", "through")),
+                            "Expected latest interrupted correction on this exact draft")
+                    key += ("after", r["interrupted"])
             if retry:
                 names.append("retry_of")
                 require("stage" in r and key in keys and run not in chains, "Invalid retry")

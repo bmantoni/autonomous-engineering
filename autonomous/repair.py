@@ -7,7 +7,7 @@ from .controller import require
 LOOP = re.compile(r"/review-loop ([0-9a-f]{40}) ([1-9][0-9]{0,18})")
 
 
-RESUME = re.compile(r"/resume-review ([0-9a-f]{40})")
+RESUME = re.compile(r"/resume-review ([0-9a-f]{40})(?: after ([1-9][0-9]{0,18}))?")
 
 
 def failed_correction(state):
@@ -88,6 +88,8 @@ def assignment(state, items, head, owner, comments, *, run=None, base=None, foll
     extra = {}
     if resume:
         extra.update(cycle=1, recovery_of=state["repairs"][-1]["receipt"])
+        if resume[2]:
+            extra["interrupted"] = int(resume[2])
     elif cycle:
         require(eligible(body, scope), "No in-scope blocker or major finding")
         if cycle == 2:

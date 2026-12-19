@@ -3,7 +3,7 @@ from .controller import identity, number, require
 from .autonomy_pool import BRANCH, PATH, MAX_BYTES, reserve as debit
 
 
-def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None):
+def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None, interrupted=None):
     """Caller supplies a trusted replay after verifying review provenance and worker policy."""
     repo, issue = identity(env["GITHUB_REPOSITORY"], state["issue"])
     review = state.get("plan_review")
@@ -12,6 +12,14 @@ def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None):
     if repair:
         from .repair import failed_correction
         recovery = (failed_correction(state) and cycle == 1 and repair == state["repairs"][-1]["repair"])
+        if interrupted is not None:
+            require(recovery and number(interrupted) != int(env["GITHUB_RUN_ID"]), "Wrong interrupted run")
+            prior = api(f"/actions/runs/{interrupted}")
+            require(prior["id"] == interrupted and prior["event"] == "issue_comment"
+                    and prior["status"] == "completed" and prior["conclusion"] == "failure"
+                    and prior["actor"]["login"].lower() == repo.split("/")[0]
+                    and prior["repository"]["full_name"].lower() == repo,
+                    "Expected a failed owner run in this repository")
         require(review and milestone == review["through"]
                 and (recovery or (activity == "verify" and status in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")))
                 and len(state["handoffs"]) == milestone and env.get("ENGINEERING_STAGE"),
@@ -33,6 +41,8 @@ def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None):
         extra["stage"] = milestone
         if repair:
             extra["repair"] = number(repair)
+            if interrupted is not None:
+                extra["interrupted"] = interrupted
             if cycle is not None:
                 extra["cycle"] = number(cycle)
         failures = state.get("failures", [])

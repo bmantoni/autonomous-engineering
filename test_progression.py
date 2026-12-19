@@ -30,11 +30,15 @@ class Progression(unittest.TestCase):
             for n in (1, 2)])
 
     def api(self, path, method="GET", **data):
+        if path == "/actions/runs/205":
+            return dict(id=205, event="issue_comment", status="completed",
+                        conclusion=self.conclusion, actor=dict(login="org"),
+                        repository=dict(full_name="org/project"))
         if path == "/git/ref/heads/main":
             return dict(object=dict(sha=self.env["GITHUB_SHA"]))
         if path.startswith("/issues/18/comments?"):
             return [self.f.comment] + getattr(self, "reviews", []) + ([self.resume_comment] if hasattr(self, "resume_comment") else [])
-        if path in ("/issues/comments/701", "/issues/comments/703"):
+        if hasattr(self, "resume_comment") and path == f"/issues/comments/{self.resume_comment['id']}":
             return self.resume_comment
         if path.startswith("/git/trees/"):
             head = path.split("/")[-1].split("?")[0]
@@ -235,6 +239,34 @@ class Progression(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.claim()
         self.assertEqual(len(self.chain.ledger.records()), 3)
+
+    def test_interrupted_recovery_requires_fresh_authority_and_counts_every_claim(self):
+        self.correction(7)
+        self.publish_correction("mismatch")
+        self.recover_comment()
+        self.claim()  # Reservation was committed, then the model job failed.
+        def request(run, after):
+            self.env.update(GITHUB_RUN_ID=str(run))
+            self.resume_comment = dict(self.resume_comment, id=run + 500,
+                                       body=f"/resume-review {self.task.head}{after}")
+            self.event.write_text(json.dumps(dict(self.f.event, comment=self.resume_comment)))
+        request(206, "")
+        with self.assertRaisesRegex(ValueError, "Already reserved"):
+            self.claim()
+        request(207, " after 205")
+        self.conclusion = "success"
+        with self.assertRaisesRegex(ValueError, "failed owner run"):
+            self.claim()
+        self.conclusion = "failure"
+        self.publish_correction("passed")
+        self.assertEqual(self.last_request["scope"]["interrupted"], 205)
+        self.assertIsNone(self.review_pass())
+        self.assertEqual(len(self.chain.ledger.records()), 6)
+        from autonomous.autonomy_pool import _check
+        rows = self.chain.ledger.records()
+        for change in (dict(interrupted=204), dict(repair=123), dict(head="c"*40)):
+            with self.assertRaises(ValueError):
+                _check(rows[:4] + [dict(rows[4], **change)])
 
     def test_minor_stops_after_review(self):
         self.loop()

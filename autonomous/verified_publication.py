@@ -58,7 +58,8 @@ def publish(api, env, request, raw, handoff, report):
         def guard():
             require(authorize_run(api, env, state, head, items) == repair, "Review changed")
         expected = state["plan_review"]["through"] if repair else select(state, items)
-        require(row.get("cycle") == (repair or {}).get("cycle")
+        require(row.get("interrupted") == (repair or {}).get("interrupted")
+                and row.get("cycle") == (repair or {}).get("cycle")
                 and row.get("repair") == (repair or {}).get("repair") and n == expected == row["stage"] == request["number"]
                 and request["accepted"] == accepted, "Wrong milestone")
     else:

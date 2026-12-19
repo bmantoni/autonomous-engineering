@@ -103,7 +103,8 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         require(authorize_run(api, env, state, head, items) == repair,
                 "Review changed")
-    receipt = reserve(api, env, state, head, n, clock(), repair=item.get("repair"), cycle=item.get("cycle"))
+    receipt = reserve(api, env, state, head, n, clock(), repair=item.get("repair"),
+                      cycle=item.get("cycle"), interrupted=item.get("interrupted"))
     live(api, state, head)
     require(clock() + 480 <= receipt["reservation"]["expires"], "Insufficient time for worker")
     return dict(request, scope=receipt["reservation"], ledger=receipt["ledger"])

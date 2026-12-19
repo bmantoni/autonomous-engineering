@@ -273,3 +273,5 @@ The first independently verified repair passed all checks, yet a fresh review id
 ### 2026-12-19 · Recovery after a failed second pass
 
 The worker proposed launching an executable under temporary storage. The offline verifier prohibits that. The old receipt identified the new test but did not establish the exception. We kept the restriction, explained it to workers and added optional exception categories and test line numbers. A local replay of the failed draft recovered the original review and preserved the completed milestone boundary.
+
+The recovery trial reached the model provider and stopped on a quota error before any edits. The shared ledger correctly counted the reservation, leaving the draft unchanged. An explicit owner request naming the failed run can now distinguish an interrupted recovery from an accidental duplicate.
