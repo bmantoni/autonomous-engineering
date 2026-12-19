@@ -119,7 +119,10 @@ def diagnostic_lines(raw):
     result = []
     for line in raw.splitlines():
         if re.fullmatch(rb"AE_TEST (failure|error|skip|missing|empty|timeout|import|unexpected_success) "
-                        rb"[A-Za-z_]\w{0,62}(?:\.[A-Za-z_]\w{0,99}){0,4}", line) and len(line) <= 200:
+                        rb"[A-Za-z_]\w{0,62}(?:\.[A-Za-z_]\w{0,99}){0,4}"
+                        rb"(?: (?:PermissionError|FileNotFoundError|CalledProcessError|TimeoutExpired|"
+                        rb"AssertionError|ImportError|ValueError|TypeError|KeyError|AttributeError|"
+                        rb"RuntimeError|OSError|Other)(?: L[1-9][0-9]{0,5})?)?", line) and len(line) <= 200:
             result.append(line[8:].decode("ascii"))
             if len(result) == 5:
                 break

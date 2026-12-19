@@ -73,7 +73,8 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
         failures = {}
         state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"], failures=failures)
         repair = authorize_run(api, env, state, head, items)
-        require(state["status"] != "BLOCKED", "Explicit owner recovery required")
+        require(state["status"] != "BLOCKED" or (repair and repair.get("recovery_of")),
+                "Explicit owner recovery required")
         if repair:
             n = state["plan_review"]["through"]
         else:

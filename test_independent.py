@@ -93,6 +93,13 @@ class Publication(unittest.TestCase):
             self.assertNotIn(value, evidence)
         self.assertIn("BLOCKED", next(v for k, v in files.items() if k.endswith("/progress.md")))
 
+    def test_safe_exception_and_line_only(self):
+        raw = (b"AE_TEST error tests.demo PermissionError L42\n"
+               b"AE_TEST error tests.demo PrivateText L1\n"
+               b"AE_TEST error tests.demo ValueError L0\n"
+               b"AE_TEST error tests.demo OSError L7 /private/file\n")
+        self.assertEqual(independent.diagnostic_lines(raw), ["error tests.demo PermissionError L42"])
+
     def test_bounded_diagnostics_cannot_authorize_publication(self):
         raw = (b"private trace\nAE_TEST error ../secret\nAE_TEST skip @someone\n"
                b"AE_TEST failure tests.test_value.Example.test_default\n" * 8)

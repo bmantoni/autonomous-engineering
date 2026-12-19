@@ -41,7 +41,7 @@ def context(api, env, event):
                   requirements=state["requirements"], criteria=state["criteria"], accepted=accepted,
                   plan=items, answers=[d["reply"] for d in state.get("dialogue", []) if d["answers"]])
     if loop:
-        from .repair import LOOP, history
+        from .repair import LOOP, RESUME, history
         from .collaboration import thread
         comment = event["comment"]
         require(event["action"] == "created" and "pull_request" in event["issue"]
@@ -49,7 +49,17 @@ def context(api, env, event):
                 and comment["user"]["login"].lower() == owner
                 and comment["created_at"] == comment["updated_at"], "Owner comment required")
         thread(api, state, comment)
-        steps = history(state, int(env["GITHUB_RUN_ID"]), LOOP.fullmatch(comment["body"]))
+        resume = RESUME.fullmatch(comment["body"])
+        run = int(env["GITHUB_RUN_ID"])
+        if resume:
+            steps = state["repairs"][-1:]
+            require(len(state["repairs"]) >= 2 and steps[0]["run"] == run and steps[0].get("cycle") == 1
+                    and steps[0]["parent"] == resume[1] and steps[0]["outcome"] == "PASSED"
+                    and state["repairs"][-2]["outcome"] in ("FAILED", "CHECK_ERROR")
+                    and state["repairs"][-2]["repair"] == steps[0]["repair"], "Wrong recovery")
+            packet["recovery"] = True
+        else:
+            steps = history(state, run, LOOP.fullmatch(comment["body"]))
         require(steps and state["activity"] == "verify", "Unverified loop draft")
         packet.update(cycle=len(steps), through=state["plan_review"]["through"])
     raw = json.dumps(packet)
@@ -125,11 +135,14 @@ def publish(api, env, packet, ticket, raw, now):
         actionable = any(f["tree"] == "head" and f["path"] in scope
                          and f["severity"] in ("major", "blocker") for f in findings)
         cycle = packet["cycle"]
-        again = cycle == 1 and actionable
+        again = cycle == 1 and actionable and not packet.get('recovery')
         reason = ("A second correction is eligible, subject to budget and authorization." if again else
                   "Pass limit reached. Owner review required." if actionable else
                   "Stopped. No in-scope blocker or major finding remains.")
-        body += f"\n\n**Correction pass {cycle} of 2.** {reason}\n\n{marker(row['run'], cycle)}"
+        if packet.get("recovery"):
+            body += "\n\n**Recovery reviewed.** No further attempts scheduled."
+        else:
+            body += f"\n\n**Correction pass {cycle} of 2.** {reason}\n\n{marker(row['run'], cycle)}"
     live = api(f"/pulls/{packet['pr']}")
     require(api("/git/ref/heads/main")["object"]["sha"] == packet["base"]
             and live["state"] == "open" and live["draft"] and live["base"]["ref"] == "main"

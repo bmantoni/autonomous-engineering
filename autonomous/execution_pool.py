@@ -10,8 +10,10 @@ def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None):
     branch = f"task/issue-{issue}"
     activity, status = state["activity"], state["status"]
     if repair:
-        require(review and activity == "verify" and milestone == review["through"]
-                and status in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")
+        from .repair import failed_correction
+        recovery = (failed_correction(state) and cycle == 1 and repair == state["repairs"][-1]["repair"])
+        require(review and milestone == review["through"]
+                and (recovery or (activity == "verify" and status in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")))
                 and len(state["handoffs"]) == milestone and env.get("ENGINEERING_STAGE"),
                 "Expected a completed approval")
     else:

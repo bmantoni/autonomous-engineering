@@ -9,7 +9,7 @@ from .implementation import Review
 from .progression import recover
 
 
-def authenticated(api, repo, revision, pr, head):
+def authenticated(api, repo, revision, pr, head, *, recovering=False):
     require(re.fullmatch("[a-f0-9]{40}", head) and re.fullmatch("[a-f0-9]{40}", revision)
             and api("/git/ref/heads/main")["object"]["sha"] == revision, "Stale policy revision")
     pull = api(f"/pulls/{number(pr)}")
@@ -22,10 +22,13 @@ def authenticated(api, repo, revision, pr, head):
     with tempfile.TemporaryDirectory() as tmp:
         _, path, doc = _load(api, Path(tmp), repo, issue, head)
     state = doc["state"]
-    require(state["status"] in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")
-            and state["activity"] == "verify" and state["handoffs"]
+    from .repair import failed_correction
+    eligible = (failed_correction(state) if recovering else
+                state["status"] in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW") and state["activity"] == "verify")
+    require(eligible and state["handoffs"]
             and len(state["handoffs"]) == state["plan_review"]["through"], "Incomplete approval")
     policy = Review(repo, issue, state["plan_review"]["head"])
     replayed, items, accepted = recover(api, policy, head, pr, revision)
-    require(replayed == state and len(accepted) == len(state["handoffs"]) + len(state.get("repairs", [])), "Incomplete replay")
+    passed = sum(step["outcome"] == "PASSED" for step in state.get("repairs", []))
+    require(replayed == state and len(accepted) == len(state["handoffs"]) + passed, "Incomplete replay")
     return doc, path, items, accepted

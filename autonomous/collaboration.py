@@ -150,10 +150,11 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
             and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
-    if body.startswith(("/fix-review", "/review-loop")):
+    if body.startswith(("/fix-review", "/review-loop", "/resume-review")):
         from .repair import assignment
         from .draft import authenticated
-        _, _, items, _ = authenticated(api, repo, env["GITHUB_SHA"], pr, head)
+        _, _, items, _ = authenticated(api, repo, env["GITHUB_SHA"], pr, head,
+                                       recovering=body.startswith("/resume-review"))
         comments, _ = thread(api, state, comment)
         assignment(state, items, head, comment, comments, run=int(env["GITHUB_RUN_ID"]))
         return dict(schedule(head, state), slots=[1])
@@ -293,6 +294,18 @@ def notify(api, root, env):
                 f"Verification **{step['outcome']}**. "
                 + ("Ready for a new independent review." if step["outcome"] == "PASSED"
                    else "No proposed edits were published. Inspect the verification receipt."))
+        if state["activity"] == "fail":
+            from .controller import receipt_name
+            from .independent import diagnostic_lines
+            path = f"{base}/{receipt_name(step)}"
+            record = _json(read_file(api, path, head, 32000))
+            require(digest(record) == step["receipt"], "Changed correction receipt")
+            for check in record["report"]["checks"]:
+                for detail in check.get("diagnostics", []):
+                    if diagnostic_lines(("AE_TEST " + detail).encode()) == [detail]:
+                        body += f"\n- `{detail}`"
+            body += (f"\n\nAfter addressing the cause, the owner can request `/resume-review {head}`. "
+                     "One correction and, if verified, one independent review. No automatic retry.")
     elif state["activity"] == "fail":
         path = f"{base}/verification/{step['milestone']}-{step['run']}.json"
         record = _json(read_file(api, path, head, 32000))

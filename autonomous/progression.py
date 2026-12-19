@@ -128,7 +128,7 @@ def authorize_run(api, env, state, head, items=None):
         anchor = step["parent"]
     from .collaboration import thread
     comments, _ = thread(api, state, live)
-    if live["body"].startswith(("/fix-review", "/review-loop")):
+    if live["body"].startswith(("/fix-review", "/review-loop", "/resume-review")):
         from .repair import assignment
         require(head == env["ANCHOR"] and items, "Stale repair")
         return assignment(state, items, head, live, comments, run=int(env["GITHUB_RUN_ID"]),
