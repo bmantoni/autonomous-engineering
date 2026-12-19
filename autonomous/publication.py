@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from .controller import fields, number, require
+from .controller import receipt_name, fields, number, require
 from .execution_pool import BRANCH, PATH, MAX_BYTES
 from .planner import read_file
 from .scoped_worker import digest, live, reviewed, snapshot
@@ -91,7 +91,7 @@ def commit_record(api, state, record, files, *, guard=None):
     head, branch = row["head"], state["branch"]
     run = number(row["run"])
     base = TaskStore(Path("."), state["repository"], state["issue"]).directory.as_posix()
-    path = f"{base}/verification/{row['milestone']}-{run}.json"
+    path = f"{base}/{receipt_name(row)}"
     tree = api(f"/git/trees/{head}?recursive=1")
     require(tree["truncated"] is False and not any(
         entry["path"].casefold() == path.casefold() or

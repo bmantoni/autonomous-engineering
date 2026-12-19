@@ -61,7 +61,7 @@ def _legacy(api, repo):
 
 def _check(rows):
     keys, runs, limits, counts = set(), set(), {}, {}
-    chains, prefixes, previous = {}, {}, {}
+    chains, prefixes, previous, loops = {}, {}, {}, {}
     for r in rows:
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
@@ -76,6 +76,19 @@ def _check(rows):
             require(re.fullmatch("[a-f0-9]{40}", r["head"]), "Invalid task SHA")
         key = (kind, issue)
         attempt = (kind, run)
+        cycle = r.get("cycle")
+        if "cycle" in r:
+            names.append("cycle")
+            require(number(cycle) <= 2 and (kind == "review" or (kind == "execution" and "repair" in r)),
+                    "Invalid review loop reservation")
+            sequence = loops.setdefault(run, [])
+            expected = [("execution", 1), ("review", 1), ("execution", 2), ("review", 2)]
+            require(len(sequence) < 4 and expected[len(sequence)] == (kind, cycle)
+                    and (not sequence or all(r[k] == sequence[0][k] for k in ("issue", "pr", "expires", "limit")))
+                    and (not sequence or kind == "review" or sequence[-1]["head"] == r["head"]),
+                    "Invalid review loop sequence")
+            sequence.append(r)
+            attempt += (cycle,)
         if kind == "review":
             names.extend(("pr", "base"))
             number(r["pr"])
@@ -91,7 +104,7 @@ def _check(rows):
             if repair:
                 names.append("repair")
                 number(r["repair"])
-                require(not retry and "stage" in r and key in keys and run not in chains
+                require(not retry and "stage" in r and key in keys and (run not in chains or cycle == 2)
                         and r["milestone"] == r["through"], "Invalid repair")
                 key += ("repair", r["head"])
             if retry:
@@ -111,7 +124,7 @@ def _check(rows):
                 previous[scope] = run
                 require(stage == r["milestone"] and (kind, run) not in runs
                         and prefixes.get(scope, 0) == (stage if retry or repair else stage-1)
-                        and chains.get(run, (scope, stage-1)) == (scope, stage-1),
+                        and chains.get(run, (scope, stage-1)) == (scope, stage if cycle == 2 else stage-1),
                         "Invalid chain stage")
                 prefixes[scope] = stage
                 chains[run] = (scope, stage)
@@ -174,6 +187,8 @@ def reserve(api, env, issue, head, purpose, now, **scope):
     rows.append(record)
     _check(rows)
     stats = usage(rows, expires, limit)
+    if purpose == "execution" and "cycle" in scope:
+        require(stats["remaining"] >= 1, "Need a spare review slot before correcting")
     slot = limit - stats["remaining"]
     content = json.dumps(dict(repository=repo, reservations=rows), indent=2) + "\n"
     require(len(content.encode()) <= MAX_BYTES, "Autonomy ledger needs archival review")

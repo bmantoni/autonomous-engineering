@@ -20,14 +20,19 @@ from .scoped_worker import _json, digest
 def context(api, env, event):
     repo = env["GITHUB_REPOSITORY"].lower()
     owner = repo.split("/")[0]
-    args = event["inputs"]
-    require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and args["mode"] == "code-review"
+    loop = env["GITHUB_EVENT_NAME"] == "issue_comment"
+    args = event.get("inputs", {})
+    require((loop or (env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and args["mode"] == "code-review"))
             and env["GITHUB_REF"] == "refs/heads/main" and env["GITHUB_RUN_ATTEMPT"] == "1"
             and event["repository"]["full_name"].lower() == repo and event["repository"]["default_branch"] == "main"
             and env["GITHUB_ACTOR"].lower() == env["GITHUB_TRIGGERING_ACTOR"].lower()
             == event["sender"]["login"].lower() == owner and event["sender"]["type"] == "User",
             "Owner dispatch on main required")
-    base, pr, head = env["GITHUB_SHA"], number(int(args["pr"])), args["head"]
+    base = env["GITHUB_SHA"]
+    if loop:
+        pr, head = number(event["issue"]["number"]), env["REVIEW_HEAD"]
+    else:
+        pr, head = number(int(args["pr"])), args["head"]
     doc, _, items, accepted = authenticated(api, repo, base, pr, head)
     state = doc["state"]
     common = api(f"/compare/{base}...{head}?per_page=1")["merge_base_commit"]["sha"]
@@ -35,6 +40,18 @@ def context(api, env, event):
     packet = dict(base=base, common=common, head=head, pr=pr, issue=state["issue"],
                   requirements=state["requirements"], criteria=state["criteria"], accepted=accepted,
                   plan=items, answers=[d["reply"] for d in state.get("dialogue", []) if d["answers"]])
+    if loop:
+        from .repair import LOOP, history
+        from .collaboration import thread
+        comment = event["comment"]
+        require(event["action"] == "created" and "pull_request" in event["issue"]
+                and comment["author_association"] == "OWNER" and comment["user"]["type"] == "User"
+                and comment["user"]["login"].lower() == owner
+                and comment["created_at"] == comment["updated_at"], "Owner comment required")
+        thread(api, state, comment)
+        steps = history(state, int(env["GITHUB_RUN_ID"]), LOOP.fullmatch(comment["body"]))
+        require(steps and state["activity"] == "verify", "Unverified loop draft")
+        packet.update(cycle=len(steps), through=state["plan_review"]["through"])
     raw = json.dumps(packet)
     require(len(raw) <= 90000 and not SECRET.search(raw), "Unsafe review packet")
     return packet
@@ -42,7 +59,8 @@ def context(api, env, event):
 
 def claim(api, env, packet, now):
     receipt = reserve(api, env, packet["issue"], packet["head"], "review", now,
-                      pr=packet["pr"], base=packet["base"])
+                      pr=packet["pr"], base=packet["base"],
+                      **({"cycle": packet["cycle"]} if "cycle" in packet else {}))
     return dict(context=digest(packet), ledger=receipt["ledger"], expires=receipt["reservation"]["expires"])
 
 
@@ -97,12 +115,27 @@ def publish(api, env, packet, ticket, raw, now):
     require(row["purpose"] == "review" and row["run"] == int(env["GITHUB_RUN_ID"])
             and row["expires"] == ticket["expires"] and all(row[k] == packet[k] for k in ("head","base","pr","issue")),
             "Wrong review reservation")
+    require(row.get("cycle") == packet.get("cycle"), "Mismatched pass")
     body = render(packet, raw)
+    again = False
+    if "cycle" in packet:
+        from .repair import marker
+        scope = {p for item in packet["plan"][:packet["through"]] for p in item["scope"]}
+        findings = _json(raw)["findings"]
+        actionable = any(f["tree"] == "head" and f["path"] in scope
+                         and f["severity"] in ("major", "blocker") for f in findings)
+        cycle = packet["cycle"]
+        again = cycle == 1 and actionable
+        reason = ("A second correction is eligible, subject to budget and authorization." if again else
+                  "Pass limit reached. Owner review required." if actionable else
+                  "Stopped. No in-scope blocker or major finding remains.")
+        body += f"\n\n**Correction pass {cycle} of 2.** {reason}\n\n{marker(row['run'], cycle)}"
     live = api(f"/pulls/{packet['pr']}")
     require(api("/git/ref/heads/main")["object"]["sha"] == packet["base"]
             and live["state"] == "open" and live["draft"] and live["base"]["ref"] == "main"
             and live["head"]["sha"] == packet["head"], "Review superseded")
-    api(f"/issues/{packet['pr']}/comments", "POST", body=body)
+    comment = api(f"/issues/{packet['pr']}/comments", "POST", body=body)
+    return number(comment["id"]) if again else None
 
 
 def main(mode, env):
@@ -117,7 +150,9 @@ def main(mode, env):
         output("packet", packet)
         output("review_ticket", claim(api, env, packet, time.time()))
     elif mode == "publish":
-        publish(api, env, packet, _json(env["TICKET"]), env["ANSWER"], time.time())
+        followup = publish(api, env, packet, _json(env["TICKET"]), env["ANSWER"], time.time())
+        if followup:
+            output("followup", followup)
     else:
         raise ValueError("Unknown review action")
 

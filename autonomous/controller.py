@@ -44,9 +44,18 @@ def initial(data):
                 pending=None, suspended=None, active=None)
 
 
+def receipt_name(step):
+    suffix = f"-pass{step['cycle']}" if "cycle" in step else ""
+    return f"verification/{step['milestone']}-{step['run']}{suffix}.json"
+
+
 def _handoff(s, action, d):
     if "repair" in d:
-        fields(d, "repair", "milestone", "stage", "run", "parent", "receipt", "outcome")
+        fields(d, "repair", "milestone", "stage", "run", "parent", "receipt", "outcome",
+               *(["cycle"] if "cycle" in d else []))
+        if "cycle" in d:
+            require(number(d["cycle"]) <= 2 and d["cycle"] == 1 + sum(
+                r["run"] == d["run"] for r in s.get("repairs", [])), "Unexpected repair cycle")
         n = number(d["milestone"])
         require(s["activity"] == "verify" and s["status"] in ("WAITING_FOR_INPUT", "READY_FOR_REVIEW")
                 and n == number(d["stage"]) == len(s["handoffs"]) == s["plan_review"]["through"]

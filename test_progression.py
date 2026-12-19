@@ -84,8 +84,8 @@ class Progression(unittest.TestCase):
         self.assertEqual(head, self.task.head)
         return state
 
-    def correction(self):
-        self.env.update(AUTONOMY_BUDGET=f"4:{END}")
+    def correction(self, limit=4):
+        self.env.update(AUTONOMY_BUDGET=f"{limit}:{END}")
         self.step()
         self.step()
         self.policy = self.policy["milestones"][-1]
@@ -122,18 +122,93 @@ class Progression(unittest.TestCase):
 
     def publish_correction(self, status):
         request = self.claim()
-        self.assertEqual(request["milestone"]["findings"], self.reviews[0]["body"])
-        self.assertEqual(request["scope"]["repair"], 699)
+        self.assertEqual(request["milestone"]["findings"], self.reviews[-1]["body"])
+        self.assertEqual(request["scope"]["repair"], self.reviews[-1]["id"])
         with self.assertRaises(ValueError):
             self.claim()
+        before = self.chain.files()["main.py"]
         raw = json.dumps(dict(summary="Correct value", blockers=[],
-                              edits=[dict(path="main.py", before="value = 2", after="value = 3")]))
+                              edits=[dict(path="main.py", before=before, after=f"value = {len(self.reviews)+2}\n")]))
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
-            (project / "main.py").write_text("value = 2\n", newline="\n")
+            (project / "main.py").write_text(before, newline="\n")
             hand = implementation.handoff(project, request, raw)
             report = independent.verify(project, self.check, request, raw, hand, lambda *_: status)
         verified_publication.publish(self.api, self.env, request, raw, hand, report)
+
+    def loop(self, limit=6):
+        self.correction(limit)
+        self.resume_comment["body"] = f"/review-loop {self.task.head} 699"
+        self.reviews[0]["body"] = self.reviews[0]["body"].replace("incorrect", "`head/main.py#L1` incorrect")
+        self.event.write_text(json.dumps(dict(self.f.event, comment=self.resume_comment)))
+
+    def review_pass(self, severity="major", path="main.py"):
+        from autonomous import code_review
+        def remote(route, method="GET", **data):
+            if route == f"/compare/{self.env['GITHUB_SHA']}...{self.task.head}?per_page=1":
+                return dict(merge_base_commit=dict(sha="a"*40))
+            if route == "/issues/18/comments" and method == "POST":
+                comment = dict(self.reviews[0], id=701+len(self.reviews), body=data["body"])
+                self.reviews.append(comment)
+                return comment
+            return self.api(route, method, **data)
+        self.env.update(REVIEW_HEAD=self.task.head)
+        packet = code_review.context(remote, self.env, json.loads(self.event.read_text()))
+        ticket = code_review.claim(remote, self.env, packet, NOW)
+        raw = json.dumps(dict(summary="Checked.", findings=[dict(
+            severity=severity, tree="head", path=path, line=1, detail="Incorrect value.")]))
+        return code_review.publish(remote, self.env, packet, ticket, raw, NOW)
+
+    def test_bounded_loop_replays_both_repairs(self):
+        from autonomous.draft import authenticated
+        self.loop()
+        self.publish_correction("passed")
+        self.assertEqual(self.review_pass(), 702)
+        self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
+        self.publish_correction("passed")
+        self.assertIsNone(self.review_pass("blocker"))
+        self.assertIn("Pass limit reached", self.reviews[-1]["body"])
+        self.env.update(ANCHOR=self.task.head, FOLLOWUP="703")
+        with self.assertRaisesRegex(ValueError, "Unexpected correction pass"):
+            self.claim()
+        doc, _, _, accepted = authenticated(self.api, "org/project", self.env["GITHUB_SHA"], 18, self.task.head)
+        self.assertEqual(len(doc["state"]["handoffs"]), 2)
+        self.assertEqual(len(accepted), 4)
+        self.assertEqual(self.chain.files()["main.py"], "value = 4\n")
+        self.assertEqual([r.get("cycle") for r in self.chain.ledger.records()], [None,None,1,1,2,2])
+
+    def test_followup_requires_original_loop_and_current_review(self):
+        self.loop()
+        self.publish_correction("passed")
+        self.assertEqual(self.review_pass(), 702)
+        self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
+        self.reviews[-1]["body"] = self.reviews[-1]["body"].replace("ae-loop 204", "ae-loop 205")
+        with self.assertRaisesRegex(ValueError, "Unrelated review"):
+            self.claim()
+        self.resume_comment["body"] = "Pause"
+        with self.assertRaises(ValueError):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 4)
+
+    def test_minor_stops_after_review(self):
+        self.loop()
+        self.publish_correction("passed")
+        self.assertIsNone(self.review_pass("minor"))
+        self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
+        with self.assertRaisesRegex(ValueError, "No in-scope"):
+            self.claim()
+
+    def test_out_of_scope_does_not_continue(self):
+        self.loop()
+        self.publish_correction("passed")
+        self.assertIsNone(self.review_pass(path="other.py"))
+        self.assertEqual(len(self.chain.ledger.records()), 4)
+
+    def test_budget_must_cover_both_calls(self):
+        self.loop(3)
+        with self.assertRaisesRegex(ValueError, "spare review slot"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 2)
 
     def test_untrusted_or_stale_findings_never_debit(self):
         self.correction()

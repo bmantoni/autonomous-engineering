@@ -281,3 +281,11 @@ For pre-merge operations see [checking a pinned draft](OPERATIONS.md#checking-a-
 After reviewing the bot's findings, the owner can comment `/fix-review FULL_DRAFT_SHA REVIEW_COMMENT_ID` on the same draft. The ID is the number after `#issuecomment-` in the review link. This requests one worker for all findings and consumes one execution slot. Only the completed, approved edit and test milestones contribute files. The current shared verification policy must allow them all. Projects with separate policies per milestone cannot use a combined correction.
 
 AE publishes edits only after verification passes. The original milestones stay complete. A failed check records a receipt and blocks the task for manual investigation. There is no automatic retry. Request a fresh independent review on the new SHA before authorizing a separate project operation.
+
+### Automatic correction and independent review
+
+On an open verified draft, the repository owner can comment `/review-loop FULL_DRAFT_SHA REVIEW_COMMENT_ID` to start from an existing independent review. Select the exact review on that draft, including when main has advanced. Only a blocker or major finding on a draft file within the approved scope qualifies. A worker may address accompanying minor findings within that scope. Use `/fix-review` for a single correction without follow-up review.
+
+Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. It repeats once if the new review still identifies an eligible blocker or major finding. The maximum is four calls. Check the final review for minor and out-of-scope findings even when the loop stops early.
+
+A newer owner comment, changed approval, moved head or main, failed verification or exhausted budget stops further work. The loop does not retry failed calls, advance milestones, approve operations or merge. Review existing operation evidence against the exact commit and request fresh evidence for a changed draft.

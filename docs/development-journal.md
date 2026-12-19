@@ -265,3 +265,7 @@ A passing milestone suite missed a renderer import absent from its deployment im
 ### 2026-12-19 · Closing the review loop
 
 The first live review found three integration and validation gaps after automated checks passed. The controller could retry a failed milestone but could not correct verified work. We added a single owner-requested correction across approved files, with separate evidence to keep the next operation pending. Local tests cover publication, failure, replay and rejected review sources. Live correction remains to be tested.
+
+### 2026-12-19 · Automatic correction trial
+
+The first independently verified repair passed all checks, yet a fresh review identified additional edge cases. We added a two-pass limit and an in-scope severity threshold to avoid unbounded paid iterations. Offline fixtures exercised two corrections and reviews under one run, earlier stops, changed authorization and replay. Live outcomes belong in the trial record.

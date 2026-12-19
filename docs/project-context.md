@@ -258,3 +258,7 @@ An owner dispatch can reserve one review slot per issue, PR, head and main pair.
 ### Review corrections
 
 The owner selects one unedited Actions review on the current draft. Its text is advisory. The controller derives editable paths from the authenticated completed prefix, checks current project policy and revalidates the owner comment and findings at publication. The ledger binds the execution to the reviewed head and source comment. A correction uses the last approved stage for receipt naming and records separate evidence without consuming a milestone. Recovery checks the newest accepted bytes first, including corrections. Independent review and candidate operations replay this history.
+
+### Bounded correction passes
+
+An explicit owner request selects the starting head and review. Each independent review consumes the published SHA from a successful verification. Only the trusted publisher can return a follow-up comment ID, based on validated severity, tree and approved paths. The next worker rechecks the comment, owner event, signed receipts, main revision, loop marker and scope. Two statically linked passes share one workflow run. Ordered budget rows and distinct receipt paths preserve both passes on replay and leave historical receipts readable.

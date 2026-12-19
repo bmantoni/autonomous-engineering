@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from .controller import number, replay, require
+from .controller import receipt_name, number, replay, require
 from .handoffs import _load
 from .planner import read_file, signed
 from .planning_context import safe_path
@@ -38,7 +38,7 @@ def recover(api, policy, head, pr, revision, *, failures=None):
         n, run = event["milestone"], event["run"]
         outcome = event["outcome"]
         parent = signed(api, cursor, f"Verification {outcome} for issue #{issue}, milestone {n}, run {run}")
-        record = json.loads(read_file(api, f"{base}/verification/{n}-{run}.json", head, 32000))
+        record = json.loads(read_file(api, f"{base}/{receipt_name(event)}", head, 32000))
         row, report = record["scope"], record["report"]
         if record["policy_revision"] not in revisions:
             # Only a reviewed project migration may carry historical receipts forward.
@@ -50,7 +50,7 @@ def recover(api, policy, head, pr, revision, *, failures=None):
         require(event["receipt"] == digest(record) and outcome == report["outcome"]
                 and record["policy_revision"] in revisions and parent == event["parent"] == row["head"]
                 and row["milestone"] == row["stage"] == event["stage"] == n
-                and row.get("repair") == event.get("repair")
+                and row.get("repair") == event.get("repair") and row.get("cycle") == event.get("cycle")
                 and row["purpose"] == "execution" and row["attempt"] == 1
                 and (row["issue"], row["pr"], row["proposal"], row["comment"], row["through"], row["run"])
                 == (issue, pr, policy.proposal, review["comment"], review["through"], run)
@@ -128,10 +128,11 @@ def authorize_run(api, env, state, head, items=None):
         anchor = step["parent"]
     from .collaboration import thread
     comments, _ = thread(api, state, live)
-    if live["body"].startswith("/fix-review"):
+    if live["body"].startswith(("/fix-review", "/review-loop")):
         from .repair import assignment
         require(head == env["ANCHOR"] and items, "Stale repair")
-        return assignment(state, items, head, live, comments)
+        return assignment(state, items, head, live, comments, run=int(env["GITHUB_RUN_ID"]),
+                          base=env["GITHUB_SHA"], followup=env.get("FOLLOWUP", ""))
     last = state.get("dialogue", [{}])[-1]
     resumed = (last.get("intent") == "resume" and last["comment"] == cid
                and last["digest"] == digest(live["body"]))
