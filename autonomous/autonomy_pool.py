@@ -65,7 +65,7 @@ def _check(rows):
     for r in rows:
         kind, issue, run = r["purpose"], number(r["issue"]), number(r["run"])
         expires, limit = number(r["expires"]), number(r["limit"])
-        require(kind in PURPOSES and number(r["attempt"]) == 1 and limit <= 100, "Invalid reservation")
+        require(kind in (*PURPOSES, "review") and number(r["attempt"]) == 1 and limit <= 100, "Invalid reservation")
         names = ["purpose", "issue", "run", "attempt", "limit", "expires"]
         if "legacy" in r:
             require(kind in ("execution", "planning") and re.fullmatch("[0-9a-f]{40}", r["legacy"]),
@@ -76,6 +76,11 @@ def _check(rows):
             require(re.fullmatch("[a-f0-9]{40}", r["head"]), "Invalid task SHA")
         key = (kind, issue)
         attempt = (kind, run)
+        if kind == "review":
+            names.extend(("pr", "base"))
+            number(r["pr"])
+            require(re.fullmatch("[a-f0-9]{40}", r["base"]), "Invalid review base")
+            key += (r["pr"], r["head"], r["base"])
         if kind == "execution":
             names.extend(("milestone", "through", "proposal"))
             require(number(r["milestone"]) <= number(r["through"]) <= 16
@@ -110,7 +115,7 @@ def _check(rows):
             names.extend(("question", "digest"))
             require(re.fullmatch("[a-f0-9]{64}", r["digest"]), "Invalid reply digest")
             key += (number(r["question"]),)
-        if kind != "planning":
+        if kind not in ("planning", "review"):
             names.extend(("pr", "comment"))
             number(r["pr"])
             number(r["comment"])
@@ -128,13 +133,15 @@ def usage(rows, expires, limit):
     counts = {k: 0 for k in PURPOSES}
     for row in rows:
         if row["expires"] == expires:
+            if row["purpose"] == "review":
+                counts.setdefault("review", 0)
             counts[row["purpose"]] += 1
     return dict(expires=expires, limit=limit, remaining=limit-sum(counts.values()), counts=counts)
 
 
 def summary(stats):
     deadline = datetime.fromtimestamp(stats["expires"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    counts = " · ".join(f"{k.title()} {stats['counts'][k]}" for k in PURPOSES)
+    counts = " · ".join(f"{k.title()} {stats['counts'][k]}" for k in (*PURPOSES, "review") if k in stats["counts"])
     return (f"Autonomy budget — {stats['remaining']} of {stats['limit']} calls remaining"
             f" · {counts} · Expires {deadline}")
 
