@@ -70,6 +70,10 @@ def publish(api, env, request, raw, handoff, report):
     require(row["comment"] == decision["comment"] and row["through"] == decision["through"]
             and request["requirements"] == state["requirements"] and request["milestone"] == item
             and "edit" in item["capabilities"], "Review changed")
+    require(row.get("manual") == item.get("manual"), "Wrong manual reservation")
+    if item.get("manual"):
+        from .manual_review import proposal
+        require(proposal(api, head, request) == _json(raw), "Handoff changed")
     rows = reservation(api, repo, request)
     policy = load_policy(api, env["GITHUB_SHA"], request)
     originals = {}

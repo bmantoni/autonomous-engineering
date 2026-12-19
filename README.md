@@ -282,11 +282,27 @@ After reviewing the bot's findings, the owner can comment `/fix-review FULL_DRAF
 
 AE publishes edits only after verification passes. The original milestones stay complete. A failed check records a receipt and blocks the task for manual investigation. There is no automatic retry. Request a fresh independent review on the new SHA before authorizing a separate project operation.
 
+### Choosing how to finish a review
+
+An independent review lists findings in priority order. On follow-up, the reviewer accounts for every previous item by number, checks changed files, and checks the cumulative integration for regressions. Read the evidence before accepting a resolution. Minor findings alone never restart the loop.
+
+| Owner choice on the draft | What happens |
+| --- | --- |
+| `/review-options DRAFT_SHA` | Get local commands for an existing review, including one posted before this upgrade. No model call. |
+| `/handoff-review DRAFT_SHA FIX_SHA` | Import one commit, independently verify it, publish passing edits, then use one available review call. Always stop for owner judgment. |
+| `/proceed-review DRAFT_SHA MAIN_SHA` | Acknowledge **all** remaining findings from the latest matching review and show the next owner decision. No model call. |
+
+Use the full commit IDs in a new owner comment. The plain wording `Proceed despite findings on DRAFT_SHA MAIN_SHA` also works. You can choose this even for a recurring major finding you deliberately leave unresolved. The decision stays visible on the PR. It applies only to that reviewed pair. It cannot clear a failed verification, approve an operation or merge. If main has changed, refresh the independent review before acknowledging risk.
+
+For a manual pass, use the exact fetch and branch commands in the review. Give Codex the findings and approved paths, or edit them yourself. Keep protected changes on a separate PR against main. Stage only the intended changes and inspect the diff. With a trusted sibling checkout of this AE version and Docker running Linux containers, run `python -B ../autonomous-engineering/check_staged.py DRAFT_SHA MAIN_SHA` from the project root. This checks the Git index against the trusted main policy. Image setup may download pinned dependencies. Checks run offline. Without Docker, run the project's local tests and rely on hosted verification before publication.
+
+Push a single direct child commit to a new branch in the same repository. Only regular text additions and edits in the approved prefix are supported, within the usual proposal limits. Never push directly to the signed draft. Use the printed fix SHA for the handoff reply. The controller records the import in the shared ledger with zero implementation calls. One review slot must be available. A failed check stops publication of edits and the review. Inspect the receipt before requesting recovery.
+
 ### Automatic correction and independent review
 
 On an open verified draft, the repository owner can comment `/review-loop FULL_DRAFT_SHA REVIEW_COMMENT_ID` to start from an existing independent review. Select the exact review on that draft, including when main has advanced. Only a blocker or major finding on a draft file within the approved scope qualifies. A worker may address accompanying minor findings within that scope. Use `/fix-review` for a single correction without follow-up review.
 
-Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. It repeats once if the new review still identifies an eligible blocker or major finding. The maximum is four calls. Check the final review for minor and out-of-scope findings even when the loop stops early.
+Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. It repeats once only if a prior serious in-scope finding was resolved or downgraded, another eligible serious finding remains and two calls were still available at review reservation. The maximum is four calls. Check the final review for minor and out-of-scope findings even when the loop stops early.
 
 A newer owner comment, changed approval, moved head or main, failed verification or exhausted budget stops further work. The loop does not retry failed calls, advance milestones, approve operations or merge. Review existing operation evidence against the exact commit and request fresh evidence for a changed draft.
 

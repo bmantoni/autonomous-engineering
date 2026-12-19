@@ -275,3 +275,9 @@ The first independently verified repair passed all checks, yet a fresh review id
 The worker proposed launching an executable under temporary storage. The offline verifier prohibits that. The old receipt identified the new test but did not establish the exception. We kept the restriction, explained it to workers and added optional exception categories and test line numbers. A local replay of the failed draft recovered the original review and preserved the completed milestone boundary.
 
 The recovery trial reached the model provider and stopped on a quota error before any edits. The shared ledger correctly counted the reservation, leaving the draft unchanged. An explicit owner request naming the failed run can now distinguish an interrupted recovery from an accidental duplicate.
+
+### December 19, 2026 - Knowing when to stop reviewing
+
+The trial revealed that starting each review from scratch can turn cleanup into an open-ended task. Each follow-up now accounts for previous findings and explicitly identifies new ones. If the serious issues persist without progress, ownership returns to the maintainer. An owner can decide to carry known risk forward without declaring it resolved.
+
+A local trial reconstructed 15 edits in seven files from a separate fix commit against the real draft. Simulated publication and replay covered an altered import, a protected edit, repeated findings and a fresh owner decision. Hosted adoption, Docker execution and live review are still pending.

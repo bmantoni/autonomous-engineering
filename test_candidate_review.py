@@ -57,8 +57,8 @@ class Draft(unittest.TestCase):
         self.assertEqual(usage(rows, ticket["expires"], 4)["counts"]["review"], 1)
         with self.assertRaises(ValueError):
             code_review.claim(self.api, dict(self.env, GITHUB_RUN_ID="314"), packet, self.chat.flow.now)
-        raw = json.dumps(dict(summary="Inspect packaging.", findings=[
-            dict(severity="major", tree="base", path="build.py", line=12, detail="Missing import.")]))
+        raw = json.dumps(dict(summary="Inspect packaging.", resolved=[], findings=[
+            dict(prior=0, severity="major", tree="base", path="build.py", line=12, detail="Missing import.")]))
         code_review.publish(self.api, self.env, packet, ticket, raw, self.chat.flow.now)
         self.assertIn("base/build.py#L12", self.chat.comments[-1]["body"])
         self.assertEqual(self.head, self.chat.task.head)

@@ -150,7 +150,36 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
             and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
-    if body.startswith(("/fix-review", "/review-loop", "/resume-review")):
+    from .manual_review import PROCEED, latest, instructions
+    proceed = PROCEED.fullmatch(body)
+    if proceed or body.startswith(("/proceed-review", "Proceed despite findings on", "/review-options")):
+        from .draft import authenticated
+        base = env["GITHUB_SHA"]
+        _, _, items, _ = authenticated(api, repo, base, pr, head)
+        comments, _ = thread(api, state, comment)
+        source, reviewed_base = latest(comments, head)
+        require(source["id"] < cid, "Superseded review decision")
+        if proceed:
+            require(proceed[1] == head and proceed[2] == reviewed_base == base, "Stale review decision")
+            next_step = (operation_question.question(api, base, head, state, items)
+                         if operation_question.boundary(state, items) else
+                         "The verified draft can proceed to owner review. No merge or operation was authorized.")
+            prompt = (f"Owner comment {cid} accepted remaining risk from review {source['id']} "
+                      f"on {head} against {base}. Findings remain on record.\n\n" + next_step)
+        else:
+            require(body == f"/review-options {head}", "Stale review options")
+            scope = {p for item in items[:state["plan_review"]["through"]] for p in item["scope"]}
+            prompt = instructions(pr, head, base, scope)
+            if reviewed_base != base:
+                prompt = (prompt.split("**Accept remaining")[0] + "Main moved. Refresh review before accepting risk.\n\n"
+                          + "Approved paths: " + prompt.split("Approved paths: ")[-1])
+        refreshed, _ = thread(api, state, comment)
+        require(latest(refreshed, head) == (source, reviewed_base), "Review changed")
+        require(api(f"/git/ref/heads/{branch}")["object"]["sha"] == head and
+                api("/git/ref/heads/main")["object"]["sha"] == base, "Review superseded")
+        api(f"/issues/{pr}/comments", "POST", body=prompt)
+        return {}
+    if body.startswith(("/fix-review", "/review-loop", "/resume-review", "/handoff-review")):
         from .repair import assignment
         from .draft import authenticated
         _, _, items, _ = authenticated(api, repo, env["GITHUB_SHA"], pr, head,
@@ -182,7 +211,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         prompt = operation_question.question(api, env["GITHUB_SHA"], head, state, items)
         prior = any(c["user"]["type"] == "Bot" and c["user"]["login"] == "github-actions[bot]"
                     and c["id"] < cid and c["created_at"] == c["updated_at"]
-                    and c["body"] == prompt for c in comments)
+                    and (c["body"] == prompt or (c["body"].startswith("Owner comment ")
+                         and c["body"].endswith("\n\n" + prompt))) for c in comments)
         if refresh and prior:
             return {}
         if not refresh and prior and f"**Approve milestone {n}**" in prompt:

@@ -48,10 +48,18 @@ def context(api, env, event):
                 and comment["author_association"] == "OWNER" and comment["user"]["type"] == "User"
                 and comment["user"]["login"].lower() == owner
                 and comment["created_at"] == comment["updated_at"], "Owner comment required")
-        thread(api, state, comment)
+        from .manual_review import HANDOFF, FINDING
+        comments, _ = thread(api, state, comment)
+        manual = HANDOFF.fullmatch(comment["body"])
         resume = RESUME.fullmatch(comment["body"])
         run = int(env["GITHUB_RUN_ID"])
-        if resume:
+        if manual:
+            steps = state["repairs"][-1:]
+            require(steps and steps[0]["run"] == run and steps[0].get("cycle") == 1
+                    and steps[0]["parent"] == manual[1] and steps[0]["outcome"] == "PASSED",
+                    "Wrong handoff")
+            packet["manual"] = manual[2]
+        elif resume:
             steps = state["repairs"][-1:]
             require(len(state["repairs"]) >= 2 and steps[0]["run"] == run and steps[0].get("cycle") == 1
                     and steps[0]["parent"] == resume[1] and steps[0]["outcome"] == "PASSED"
@@ -61,7 +69,15 @@ def context(api, env, event):
         else:
             steps = history(state, run, LOOP.fullmatch(comment["body"]))
         require(steps and state["activity"] == "verify", "Unverified loop draft")
+        source = next(c for c in comments if c["id"] == steps[-1]["repair"])
+        require(source["user"]["login"] == "github-actions[bot]" and source["user"]["type"] == "Bot"
+                and source["created_at"] == source["updated_at"], "Review changed")
+        packet["previous"] = [dict(id=i, severity=s, tree=t, path=p, line=int(line), detail=detail)
+                              for i, (s,t,p,line,detail) in enumerate(FINDING.findall(source["body"]), 1)]
+        packet["source_review"] = source["id"]
+        packet["corrected_files"] = accepted[-1]["files"]
         packet.update(cycle=len(steps), through=state["plan_review"]["through"])
+    packet.setdefault("through", state["plan_review"]["through"])
     raw = json.dumps(packet)
     require(len(raw) <= 90000 and not SECRET.search(raw), "Unsafe review packet")
     return packet
@@ -96,7 +112,12 @@ def workspace(root, packet):
 def render(packet, raw):
     require(len(raw.encode()) <= 12000, "Oversized report")
     result = _json(raw)
-    fields(result, "summary", "findings")
+    fields(result, "summary", "findings", "resolved")
+    previous = {f["id"] for f in packet.get("previous", [])}
+    resolved = result["resolved"]
+    require(type(resolved) is list and all(number(i) in previous for i in resolved)
+            and len(set(resolved)) == len(resolved), "Invalid resolutions")
+    accounted = set(resolved)
     findings = result["findings"]
     require(type(findings) is list and len(findings) <= 10 and not SECRET.search(json.dumps(result, ensure_ascii=False)),
             "Unsafe report")
@@ -106,13 +127,22 @@ def render(packet, raw):
     lines = ["### Independent Codex review",
              f"Draft \x60{packet['head']}\x60 against main \x60{packet['base']}\x60.",
              clean(result["summary"])]
+    if previous:
+        lines.append(f"Compared with review {packet['source_review']} in original list order. "
+                     "Reported resolved: " + (", ".join(map(str, resolved)) or "none") + ".")
     for finding in findings:
-        fields(finding, "severity", "tree", "path", "line", "detail")
+        fields(finding, "severity", "tree", "path", "line", "detail", "prior")
+        prior = finding["prior"]
+        require(type(prior) is int and (prior == 0 or prior in previous - accounted), "Unknown prior finding")
+        if prior:
+            accounted.add(prior)
         require(finding["tree"] in ("base", "head") and evidence_path(finding["path"])
                 and finding["severity"] in ("blocker", "major", "minor")
                 and number(finding["line"]) <= 1000000, "Invalid finding")
         lines.append(f"- **{finding['severity']}** \x60{finding['tree']}/{finding['path']}#L{finding['line']}\x60 "
-                     + clean(finding["detail"]))
+                     + clean(finding["detail"])
+                     + ((f" (previous item {prior})" if prior else " (new)") if previous else ""))
+    require(accounted == previous, "Unaccounted prior finding")
     lines.append("Advisory source review only. No tests, edits, approvals or operations were performed by the reviewer.")
     return "\n\n".join(lines)
 
@@ -121,28 +151,48 @@ def publish(api, env, packet, ticket, raw, now):
     require(ticket["context"] == digest(packet) and now < ticket["expires"], "Stale review")
     ledger = ticket["ledger"]
     require(re.fullmatch("[a-f0-9]{40}", ledger), "Invalid review ledger")
-    row = _read(api, env["GITHUB_REPOSITORY"].lower(), ledger, PATH)["reservations"][-1]
+    from .autonomy_pool import usage
+    rows = _read(api, env["GITHUB_REPOSITORY"].lower(), ledger, PATH)["reservations"]
+    row = rows[-1]
+    remaining = usage(rows, row["expires"], row["limit"])["remaining"]
     require(row["purpose"] == "review" and row["run"] == int(env["GITHUB_RUN_ID"])
             and row["expires"] == ticket["expires"] and all(row[k] == packet[k] for k in ("head","base","pr","issue")),
             "Wrong review reservation")
     require(row.get("cycle") == packet.get("cycle"), "Mismatched pass")
     body = render(packet, raw)
+    body += f"\n\nAt review reservation, {remaining} model calls remained in the shared window."
     again = False
+    findings = _json(raw)["findings"]
+    through = packet.get("through", len(packet["plan"]))
+    scope = {p for item in packet["plan"][:through] for p in item["scope"]}
+    if findings:
+        from .manual_review import instructions
+        body += "\n\n" + instructions(packet["pr"], packet["head"], packet["base"], scope)
     if "cycle" in packet:
         from .repair import marker
-        scope = {p for item in packet["plan"][:packet["through"]] for p in item["scope"]}
-        findings = _json(raw)["findings"]
         actionable = any(f["tree"] == "head" and f["path"] in scope
                          and f["severity"] in ("major", "blocker") for f in findings)
         cycle = packet["cycle"]
-        again = cycle == 1 and actionable and not packet.get('recovery')
+        previous = {f["id"] for f in packet["previous"] if f["tree"] == "head"
+                    and f["path"] in scope and f["severity"] in ("major", "blocker")}
+        open_ids = {f["prior"] for f in findings if f["severity"] != "minor"}
+        stalled = not (previous - open_ids)
+        again = cycle == 1 and remaining >= 2 and actionable and not stalled and not (packet.get("recovery") or packet.get("manual"))
         reason = ("A second correction is eligible, subject to budget and authorization." if again else
-                  "Pass limit reached. Owner review required." if actionable else
+                  "No progress on prior serious findings. Owner review required." if stalled and actionable else
+                  "Pass limit reached. Owner review required." if actionable and cycle == 2 else
+                  "Insufficient allowance for another correction and review." if actionable else
                   "Stopped. No in-scope blocker or major finding remains.")
-        if packet.get("recovery"):
+        if packet.get("manual"):
+            body += f"\n\n**Owner handoff reviewed** at \x60{packet['manual']}\x60. No further attempts scheduled."
+        elif packet.get("recovery"):
             body += "\n\n**Recovery reviewed.** No further attempts scheduled."
         else:
             body += f"\n\n**Correction pass {cycle} of 2.** {reason}\n\n{marker(row['run'], cycle)}"
+    if len(body.encode()) > 16000 and "**Finish locally" in body:
+        start = body.rindex("Approved paths: ")
+        end = body.find("\n\n**", start)
+        body = body[:start] + "See the approved milestone paths in the task plan." + (body[end:] if end >= 0 else "")
     live = api(f"/pulls/{packet['pr']}")
     require(api("/git/ref/heads/main")["object"]["sha"] == packet["base"]
             and live["state"] == "open" and live["draft"] and live["base"]["ref"] == "main"

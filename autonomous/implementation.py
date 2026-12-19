@@ -98,15 +98,20 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
                    targets=targets(api, head, item["scope"]), **context)
     require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
             "Unsafe or oversized request")
+    if item.get("manual"):
+        from .manual_review import proposal
+        manual_answer = proposal(api, head, request)
     if preflight:
         preflight(request)
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         require(authorize_run(api, env, state, head, items) == repair,
                 "Review changed")
     receipt = reserve(api, env, state, head, n, clock(), repair=item.get("repair"),
-                      cycle=item.get("cycle"), interrupted=item.get("interrupted"))
+                      cycle=item.get("cycle"), interrupted=item.get("interrupted"), manual=item.get("manual"))
     live(api, state, head)
     require(clock() + 480 <= receipt["reservation"]["expires"], "Insufficient time for worker")
+    if item.get("manual"):
+        request["manual_answer"] = manual_answer
     return dict(request, scope=receipt["reservation"], ledger=receipt["ledger"])
 
 
@@ -236,6 +241,8 @@ def main(mode, env):
         request = claim(api, env, env["HEAD_SHA"], env["PROPOSAL"],
                         int(env["PR"]), int(env["ISSUE"]), env["CHECK"], preflight=preflight)
         if request is not None:
+            if "manual_answer" in request:
+                output("manual_answer", request.pop("manual_answer"))
             output("request", request)
             with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
                 print("head=" + request["scope"]["head"], file=stream)

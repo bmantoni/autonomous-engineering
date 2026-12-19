@@ -63,15 +63,16 @@ def sensitive(name, data):
     return False
 
 
-def materialize(source, head, project):
+def materialize(source, head, project, *, staged=False):
     """Copy only tracked regular blobs. Abort on filters, links or checkout drift."""
     def git(*args):
         return subprocess.check_output(["git", "-C", source, *args])
 
     require(re.fullmatch("[a-f0-9]{40}", head) and git("rev-parse", "HEAD").decode().strip() == head,
             "Unexpected task checkout")
+    revision = git("write-tree").decode().strip() if staged else head
     project.mkdir()
-    for row in filter(None, git("ls-tree", "-rz", head).split(b"\0")):
+    for row in filter(None, git("ls-tree", "-rz", revision).split(b"\0")):
         meta, raw = row.split(b"\t", 1)
         mode, kind, sha = meta.split()
         name = raw.decode()
@@ -79,9 +80,10 @@ def materialize(source, head, project):
         require(kind == b"blob" and mode in (b"100644", b"100755")
                 and not name.startswith("/") and "\\" not in name
                 and not any(p.casefold() in (".", "..", ".git") for p in name.split("/"))
-                and src.is_file() and src.resolve() == source.resolve() / name,
+                and not Path(name).drive and ":" not in name
+                and (staged or (src.is_file() and src.resolve() == source.resolve() / name)),
                 "Unsupported task tree entry")
-        data = src.read_bytes()
+        data = git("cat-file", "blob", sha.decode()) if staged else src.read_bytes()
         require(not sensitive(name, data), "Sensitive file in task tree")
         require(hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() == sha.decode(),
                 "Task checkout bytes differ from Git")
