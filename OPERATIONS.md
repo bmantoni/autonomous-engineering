@@ -45,7 +45,7 @@ To use your own build, write a single ordinary file to the path in `AE_RESULT`. 
 
 ## What registration enables today
 
-The owner reviews the proposed operation in the plan. To run it, the owner first merges the task record and reviewed project files onto `main`, then previews and approves the exact request in GitHub Actions. A plan approval or PR reply cannot start it. AE records one attempt per issue and operation name, so use ordinary CI for repeated checks during development.
+The owner reviews the proposed operation in the plan. The owner previews and approves the exact request on main. The task checkpoint must be merged first unless an isolated local candidate check is explicitly enabled. A plan approval or PR reply cannot start it. AE records one attempt per issue and operation name for main and one per revision pair for candidates, so use ordinary CI for repeated checks during development.
 
 ## Agent-assisted setup
 
@@ -94,12 +94,21 @@ Supply two reviewed project scripts. Both read the JSON environment variable `WO
 1. `.engineering/execute.py` runs the approved task and receives any required service credential. Select a fixed adapter by `order.operation`. Use `order.inputs` with `order.revision` and the exact `order.limits`. Refuse to start if the approval expired or the job cannot stay within the time, unit and cost ceilings. Run once and wait for completion. For local operations write to `AE_RESULT`. For service jobs store the output under the approval digest and run ID. Exit nonzero on failure or uncertainty. For remote jobs, use the digest as the service idempotency key and enforce limits at the service. A runner timeout cannot stop independent remote work.
 2. `.engineering/verify.py` runs on a fresh runner without the execution credential. Read `AE_RESULT` for a local job or find the service result by approval and run, check its provenance and every declared condition, and hash the verified bytes. Give this job separate read-only access if needed. Append a single line to `GITHUB_OUTPUT` with `evidence=` followed by compact JSON containing `approval` (digest), `run` (integer), `sha256` (64 lowercase hex digits) and `checks` (exact map of check names to booleans). Only all-true checks qualify. The project verifier is trusted to perform real checks. AE validates the report and binding.
 
+## Checking a pinned draft
+
+Use this optional path for local checks of public data with zero provider cost. Provider and deployment gates stay on main. Standard adoption manages the two engineering callers. The project owns its operation workflow and must opt in independently.
+
+1. On trusted main, list the allowed catalog names in `.engineering/candidate-operations.json`, for example `["package-check"]`. Supply a reviewed `.engineering/execute.py` that writes a single JSON object of at most 4096 bytes to AE_RESULT. Include the candidate SHA in the report. Verify the report and candidate binding independently from main. Declare hash-pinned wheels in the main verification policy if necessary.
+2. In the main-only owner-dispatched project workflow, add an optional string input `candidate_sha`. Pin all controller checkouts to the installed AE revision. Claim, execution and record need issue and pull-request read access. Keep only claim and record capable of repository writes.
+3. For a candidate order, check out main at the approved revision into `project`, AE into `controller` and the exact order candidate SHA into `candidate-source`. Disable credential persistence. In the local job run `python -B -m autonomous.candidate` from controller with WORK, OPERATION_MODE=local, read-only GH_TOKEN and a fresh AE_RESULT file path. Skip the normal host execution steps. Never run candidate scripts on the host. The sandbox uses the main adapter, draft source, no network, no secrets and a temporary filesystem. Treat the resulting JSON as untrusted. Use a separate runner with main-only verification and the existing artifact digest protocol.
+4. Preview as below with the full draft SHA. AE checks the original owner approval, signed receipts, exact draft head, prerequisites, current main revision and matching operation declaration. Approve the digest only after inspecting both SHAs, inputs, limits and checks. A moved draft or main requires a new preview. A successful receipt stays on a candidate-specific branch and never updates the PR or promotes a release.
+
 ## Preview and authorize
 
-1. Review and merge the task checkpoint onto main with explicit merge approval. Keep the original owner-authored issue unchanged, open and labeled `autonomous`. The task must be ready for review or waiting at the next named project operation milestone after verified prerequisites. A draft alone cannot supply executable project code.
+1. For main execution, review and merge the task checkpoint onto main with explicit merge approval. For a candidate, follow the isolated procedure above. Keep the original owner-authored issue unchanged, open and labeled `autonomous`. The task must be ready for review or waiting at the next named project operation milestone after verified prerequisites. Only the isolated local path accepts candidate code.
 2. As owner, dispatch **Project operation** on main. Enter the issue number, operation (for example `export`), parameters (for example `{"count":2,"format":"csv","fast":false}`), a Unix expiry within 24 hours and `preview`. Inspect the order printed by the claim job. Preview makes no claim and releases no provider credential.
 3. To authorize that one request, dispatch again with the same inputs and replace `preview` with its 64-character approval digest. Any revision, task, operation, input, limit, check or expiry change requires a new preview. The digest identifies the order. GitHub authenticates the owner. Replies and plan approval cannot substitute for this dispatch.
-4. Follow the receipt link in the run summary. AE creates `operations/issue-N/NAME` from the reviewed revision with a task-side `operations/NAME.json` receipt. The task snapshot and main stay unchanged. A confirmed claim allows the project job to start after another eligibility check. The record job can finish after approval expiry.
+4. Follow the receipt link in the run summary. AE creates `operations/issue-N/NAME` from the reviewed revision with a task-side `operations/NAME.json` receipt. The task snapshot and main stay unchanged. A confirmed claim allows the project job to start after another eligibility check. Candidate verification must finish before expiry.
 
 ## Recovery
 

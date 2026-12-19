@@ -248,3 +248,9 @@ The optional extended profile applies to one independent check. Earlier worker-s
 ### Operation questions
 
 The trusted notification job checks the signed publication and inspects the next unfinished milestone. The owner can also refresh the question for an exact draft SHA through the review caller. Recovery rechecks signed receipts, verified files, approval, issue and draft. A matching catalog entry supplies the operation description and limits. A scope acknowledgment produces only a PR comment. It never extends the approved milestone range or dispatches work.
+
+### Independent review and pre-merge evidence
+
+The shared draft authenticator replays signed accepted and failed handoffs, verifies prior file identities and checks the active owner grant. The live main ref pins project policy. The common ancestor determines the cumulative patch. Treating the PR base field as current policy can silently use an older revision.
+
+An owner dispatch can reserve one review slot per issue, PR, head and main pair. Review is advisory. Local operations have a separate preview and digest protocol with an explicit main allowlist. The runner exports tracked regular files and overlays the trusted adapter directory. Candidate output is untrusted and checked independently on main. Each candidate receipt is scoped to both revisions. It leaves the approved prefix unchanged.

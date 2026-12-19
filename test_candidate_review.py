@@ -12,6 +12,7 @@ from unittest.mock import patch
 import yaml
 
 import test_collaboration
+import test_operations
 from autonomous import candidate, code_review, operations
 from autonomous.autonomy_pool import usage
 
@@ -32,8 +33,15 @@ class Draft(unittest.TestCase):
                           sender=dict(type="User", login="org"),
                           inputs=dict(mode="code-review", pr="18", head=self.head))
         self.allowed = ["probe"]
+        self.writer = test_operations.Operations()
+        self.writer.setUp()
+        self.writer.files[self.main] = {}
 
     def api(self, path, *args, **kw):
+        if "candidate_sha" in self.event["inputs"] and (path.startswith(("/git/ref/heads/operations/", "/git/refs", "/git/commits", "/git/trees"))
+                or path.startswith("/commits/") and path[9:] in self.writer.commits
+                or path.startswith("/contents/") and "/operations/probe.json?" in path):
+            return self.writer.api(path, *args, **kw)
         if path.startswith("/contents/.engineering/candidate-operations.json?"):
             raw = json.dumps(self.allowed).encode()
             return dict(type="file", encoding="base64", size=len(raw),
@@ -69,6 +77,37 @@ class Draft(unittest.TestCase):
                 code_review.context(self.api, dict(self.env, **change), self.event)
         self.assertEqual(len(self.chat.flow.chain.ledger.records()), 1)
 
+    def approved_candidate(self):
+        self.event["inputs"] = dict(issue="11", operation="probe", parameters="{}",
+                                    candidate_sha=self.head, expires="1700003600", approval="preview")
+        now = lambda: 1700000000
+        preview = operations.start(self.api, self.env, self.event, now)
+        self.event["inputs"]["approval"] = preview["approval"]
+        work = operations.start(self.api, self.env, self.event, now)
+        self.env.update(OPERATION_MODE="local", ARTIFACT_SHA256="f"*64, EXECUTION="success",
+                        VERIFY="success", EVIDENCE=json.dumps(dict(approval=preview["approval"],
+                        sha256="f"*64, run=310, checks=dict(health=True))))
+        operations.confirm(self.api, self.env, self.event, work, now)
+        with self.assertRaisesRegex(ValueError, "Already claimed"):
+            operations.start(self.api, self.env, self.event, now)
+        return work, now
+
+    def test_verified_candidate_receipt_does_not_advance_draft(self):
+        work, now = self.approved_candidate()
+        sha = operations.finish(self.api, self.env, self.event, work, now)
+        receipt = json.loads(self.writer.files[sha][work["path"]])
+        self.assertEqual(receipt["status"], "VERIFIED")
+        self.assertEqual(receipt["order"]["candidate_sha"], self.head)
+        self.assertEqual(self.chat.task.head, self.head)
+
+    def test_superseded_candidate_is_not_verified(self):
+        work, now = self.approved_candidate()
+        self.chat.task.pull["head"]["sha"] = "0"*40
+        with self.assertRaisesRegex(ValueError, "Wrong draft"):
+            operations.confirm(self.api, self.env, self.event, work, now)
+        with self.assertRaisesRegex(ValueError, "Operation failed"):
+            operations.finish(self.api, self.env, self.event, work, now)
+
     def test_local_candidate_preview(self):
         args = self.event["inputs"] = dict(issue="11", operation="probe", parameters="{}",
                                             candidate_sha=self.head, expires="1700003600", approval="preview")
@@ -95,6 +134,20 @@ class Draft(unittest.TestCase):
 
 
 class Isolation(unittest.TestCase):
+    def test_review_workspace_covers_fork_and_integration(self):
+        def export(source, revision, dest):
+            dest.mkdir()
+            (dest / "app.py").write_text("new" if revision == "draft" else "old")
+            if revision == "main":
+                (dest / "build.py").write_text("package")
+        packet = dict(common="fork", base="main", head="draft", accepted=[dict(files=["app.py"])])
+        with tempfile.TemporaryDirectory() as tmp, patch.object(code_review, "prepare", export):
+            code_review.workspace(Path(tmp), packet)
+            root = Path(tmp) / "review"
+            self.assertIn("+new", (root / "changes.diff").read_text())
+            self.assertEqual((root / "base/build.py").read_text(), "package")
+            self.assertEqual(json.loads((root / "request.json").read_text()), packet)
+
     def test_operation_process(self):
         spawn = subprocess.Popen
         work = dict(order=dict(candidate_sha="a"*40, expires=int(time.time())+100, gate="local",

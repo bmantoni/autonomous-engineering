@@ -60,7 +60,7 @@ def workspace(root, packet):
         for rel in sorted(paths):
             old, new = dest / "common" / rel, dest / "head" / rel
             def lines(p):
-                return p.read_text(encoding="utf8").splitlines(True) if p.exists() else []
+                return [s+"\n" for s in p.read_text(encoding="utf8").splitlines()] if p.exists() else []
             stream.writelines(difflib.unified_diff(lines(old), lines(new), "common/"+str(rel), "head/"+str(rel)))
     (dest / "request.json").write_text(json.dumps(packet, indent=2), encoding="utf8")
 
@@ -98,8 +98,10 @@ def publish(api, env, packet, ticket, raw, now):
             and row["expires"] == ticket["expires"] and all(row[k] == packet[k] for k in ("head","base","pr","issue")),
             "Wrong review reservation")
     body = render(packet, raw)
+    live = api(f"/pulls/{packet['pr']}")
     require(api("/git/ref/heads/main")["object"]["sha"] == packet["base"]
-            and api(f"/pulls/{packet['pr']}")["head"]["sha"] == packet["head"], "Review superseded")
+            and live["state"] == "open" and live["draft"] and live["base"]["ref"] == "main"
+            and live["head"]["sha"] == packet["head"], "Review superseded")
     api(f"/issues/{packet['pr']}/comments", "POST", body=body)
 
 

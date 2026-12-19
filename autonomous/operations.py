@@ -54,7 +54,7 @@ def request(api, env, event, now):
         with tempfile.TemporaryDirectory() as root:
             _, _, snapshot = _load(api, Path(root), repo, issue, candidate)
         doc, base, items, _ = authenticated(api, repo, sha, snapshot["state"]["pr"], candidate)
-        require(doc == snapshot and boundary(doc["state"], items)
+        require(doc == snapshot and doc["state"]["issue"] == issue and boundary(doc["state"], items)
                 and parse(read_file(api, PATH, candidate, 32000)).get(name) == spec,
                 "Candidate is not at a matching operation boundary")
     else:
@@ -166,7 +166,7 @@ def finish(api, env, event, work, clock=time.time):
             fields(evidence["checks"], *order["checks"])
             require(all(x is True for x in evidence["checks"].values()), "Verification failed")
             record.update(status="VERIFIED", evidence=evidence)
-        except (ValueError, TypeError, RecursionError):
+        except (ValueError, TypeError, RecursionError, RuntimeError):
             record["verification"] = "invalid-evidence"
     sha = write(api, work["path"], parent, record)
     api(ref, "PATCH", sha=sha, force=False)

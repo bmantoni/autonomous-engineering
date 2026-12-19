@@ -264,6 +264,14 @@ On failure a test runner can print lines such as `AE_TEST failure tests.test_exa
 
 ### When the next milestone needs a project operation
 
-After the last approved edit passes, AE checks the next planned milestone against both the draft and current project catalogs. For a matching operation it asks the owner about that operation’s scope, inputs, checks and limits on the draft PR. An explicit reply such as `Approve milestone 3` records scope agreement in the discussion. The task stays paused. Merging the reviewed checkpoint and approving the exact operation in GitHub Actions remain separate decisions.
+After the last approved edit passes, AE checks the next planned milestone against both the draft and current project catalogs. For a matching operation it asks the owner about that operation’s scope, inputs, checks and limits on the draft PR. An explicit reply such as `Approve milestone 3` records scope agreement in the discussion. The task stays paused. An enabled local operation can run on a pinned draft after an exact owner dispatch. Provider operations still require the reviewed checkpoint on main.
 
 If an older installation left a generic completion message, the owner can post `/next-step FULL_DRAFT_SHA` to request the current question without spending a call or changing the draft.
+
+### Independent review before merging
+
+When an approved group of milestones is verified, the owner can run **Review engineering plans** on main, select **code-review**, enter the open draft PR number and full draft SHA, and leave the comment field blank. This spends one shared budget slot. There is no automatic paid retry for the same PR, draft and main revision.
+
+A fresh read-only Codex agent reviews the cumulative diff, fork point, current main and draft alongside the issue, acceptance criteria, saved answers, plan and verified handoffs. It looks for cross-file problems including packaging, workflow pins, integration and missing tests. Review is limited to eligible text files. A separate publisher rechecks the pinned revisions before posting advisory findings on the PR. This does not count as a GitHub approval, test pass or merge.
+
+For pre-merge operations see [checking a pinned draft](OPERATIONS.md#checking-a-pinned-draft).
