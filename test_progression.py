@@ -33,7 +33,7 @@ class Progression(unittest.TestCase):
         if path == "/git/ref/heads/main":
             return dict(object=dict(sha=self.env["GITHUB_SHA"]))
         if path.startswith("/issues/18/comments?"):
-            return [self.f.comment] + ([self.resume_comment] if hasattr(self, "resume_comment") else [])
+            return [self.f.comment] + getattr(self, "reviews", []) + ([self.resume_comment] if hasattr(self, "resume_comment") else [])
         if path == "/issues/comments/701":
             return self.resume_comment
         if path.startswith("/git/trees/"):
@@ -83,6 +83,67 @@ class Progression(unittest.TestCase):
             head, state = plan_review.process(self.api, Path(tmp), self.env, event, self.f.now)
         self.assertEqual(head, self.task.head)
         return state
+
+    def correction(self):
+        self.env.update(AUTONOMY_BUDGET=f"4:{END}")
+        self.step()
+        self.step()
+        self.policy = self.policy["milestones"][-1]
+        self.env.update(GITHUB_RUN_ID="204", ANCHOR=self.task.head)
+        self.resume_comment = dict(self.f.comment, id=701, body=f"/fix-review {self.task.head} 699")
+        self.event.write_text(json.dumps(dict(self.f.event, comment=self.resume_comment)))
+        self.reviews = [dict(self.f.comment, id=699, user=dict(type="Bot", login="github-actions[bot]"),
+                             body=f"### Independent Codex review\n\nDraft `{self.task.head}` against main "
+                                  f"`{'b'*40}`.\n\n- **major** incorrect value")]
+
+    def test_correction_routes_once_and_rejects_failed_edits(self):
+        from autonomous import collaboration
+        self.correction()
+        with tempfile.TemporaryDirectory() as tmp:
+            result = collaboration.route(self.api, Path(tmp), self.env,
+                                         json.loads(self.event.read_text()), self.f.now)
+        self.assertEqual(result["slots"], [1])
+        self.assertEqual(result["anchor"], self.task.head)
+        self.publish_correction("mismatch")
+        self.assertEqual(self.chain.files()["main.py"], "value = 2\n")
+        with self.assertRaises(ValueError):
+            self.claim()
+
+    def test_repair_publishes_and_replays_without_advancing(self):
+        self.correction()
+        self.publish_correction("passed")
+        from autonomous.draft import authenticated
+        doc, _, _, accepted = authenticated(self.api, "org/project", self.env["GITHUB_SHA"], 18, self.task.head)
+        self.assertEqual(len(doc["state"]["handoffs"]), 2)
+        self.assertEqual(accepted[-1]["repair"], 699)
+        self.assertEqual(self.chain.files()["main.py"], "value = 3\n")
+        with self.assertRaises(ValueError):
+            self.claim()
+
+    def publish_correction(self, status):
+        request = self.claim()
+        self.assertEqual(request["milestone"]["findings"], self.reviews[0]["body"])
+        self.assertEqual(request["scope"]["repair"], 699)
+        with self.assertRaises(ValueError):
+            self.claim()
+        raw = json.dumps(dict(summary="Correct value", blockers=[],
+                              edits=[dict(path="main.py", before="value = 2", after="value = 3")]))
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "main.py").write_text("value = 2\n", newline="\n")
+            hand = implementation.handoff(project, request, raw)
+            report = independent.verify(project, self.check, request, raw, hand, lambda *_: status)
+        verified_publication.publish(self.api, self.env, request, raw, hand, report)
+
+    def test_untrusted_or_stale_findings_never_debit(self):
+        self.correction()
+        original = self.reviews[0]
+        for change in [dict(updated_at="edited"), dict(user=dict(type="User", login="visitor")),
+                       dict(body=original["body"].replace(self.task.head, "a"*40)), dict(id=698)]:
+            self.reviews = [dict(original, **change)]
+            with self.assertRaises(ValueError):
+                self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 2)
 
     def test_approval_to_review_ready(self):
         first, second = self.step(), self.step()

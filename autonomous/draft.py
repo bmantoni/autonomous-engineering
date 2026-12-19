@@ -27,5 +27,5 @@ def authenticated(api, repo, revision, pr, head):
             and len(state["handoffs"]) == state["plan_review"]["through"], "Incomplete approval")
     policy = Review(repo, issue, state["plan_review"]["head"])
     replayed, items, accepted = recover(api, policy, head, pr, revision)
-    require(replayed == state and len(accepted) == len(state["handoffs"]), "Incomplete replay")
+    require(replayed == state and len(accepted) == len(state["handoffs"]) + len(state.get("repairs", [])), "Incomplete replay")
     return doc, path, items, accepted

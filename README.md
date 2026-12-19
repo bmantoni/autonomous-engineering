@@ -275,3 +275,9 @@ When an approved group of milestones is verified, the owner can run **Review eng
 A fresh read-only Codex agent reviews the cumulative diff, fork point, current main and draft alongside the issue, acceptance criteria, saved answers, plan and verified handoffs. It looks for cross-file problems including packaging, workflow pins, integration and missing tests. Review is limited to eligible text files. A separate publisher rechecks the pinned revisions before posting advisory findings on the PR. This does not count as a GitHub approval, test pass or merge.
 
 For pre-merge operations see [checking a pinned draft](OPERATIONS.md#checking-a-pinned-draft).
+
+### Correcting independent review findings
+
+After reviewing the bot's findings, the owner can comment `/fix-review FULL_DRAFT_SHA REVIEW_COMMENT_ID` on the same draft. The ID is the number after `#issuecomment-` in the review link. This requests one worker for all findings and consumes one execution slot. Only the completed, approved edit and test milestones contribute files. The current shared verification policy must allow them all. Projects with separate policies per milestone cannot use a combined correction.
+
+AE publishes edits only after verification passes. The original milestones stay complete. A failed check records a receipt and blocks the task for manual investigation. There is no automatic retry. Request a fresh independent review on the new SHA before authorizing a separate project operation.

@@ -21,6 +21,7 @@ def load_policy(api, revision, request):
             and entry["type"] == "blob" and entry["size"] <= 32000, "Missing trusted policy")
     policy = _json(read_blob(api, entry).decode())
     if set(policy) == {"milestones"}:
+        require("repair" not in request.get("milestone", {}), "Repairs require a shared verification policy")
         index = number(request.get("number", 1)) - 1
         stages = policy["milestones"]
         require(type(stages) is list and index < len(stages) <= 16, "Missing milestone policy")
@@ -49,26 +50,28 @@ def publish(api, env, request, raw, handoff, report):
             "Unexpected publication run")
     head, n = row["head"], number(row["milestone"])
     review = Review(repo, issue, row["proposal"])
-    guard = None
+    guard = repair = None
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         from .progression import authorize_run, recover, select
         state, items, accepted = recover(api, review, head, row["pr"], env["GITHUB_SHA"])
+        repair = authorize_run(api, env, state, head, items)
         def guard():
-            authorize_run(api, env, state, head)
-        guard()
-        require(n == select(state, items) == row["stage"] == request["number"]
+            require(authorize_run(api, env, state, head, items) == repair, "Review changed")
+        expected = state["plan_review"]["through"] if repair else select(state, items)
+        require(row.get("repair") == (repair or {}).get("repair") and n == expected == row["stage"] == request["number"]
                 and request["accepted"] == accepted, "Wrong milestone")
     else:
         require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and n == 1, "Unexpected manual run")
         state, items = reviewed_plan(api, review, head, row["pr"])
+    item = repair or items[n-1]
     decision = state["plan_review"]
     require(row["comment"] == decision["comment"] and row["through"] == decision["through"]
-            and request["requirements"] == state["requirements"] and request["milestone"] == items[n-1]
-            and "edit" in items[n-1]["capabilities"], "Review changed")
+            and request["requirements"] == state["requirements"] and request["milestone"] == item
+            and "edit" in item["capabilities"], "Review changed")
     rows = reservation(api, repo, request)
     policy = load_policy(api, env["GITHUB_SHA"], request)
     originals = {}
-    require(request["targets"] == targets(api, head, items[n-1]["scope"], originals=originals),
+    require(request["targets"] == targets(api, head, item["scope"], originals=originals),
             "Edit authority changed")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

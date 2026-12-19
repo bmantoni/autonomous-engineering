@@ -261,3 +261,7 @@ After the first five milestones passed, the bot asked for a new plan even though
 ### 2026-12-19 · Integration review before merge
 
 A passing milestone suite missed a renderer import absent from its deployment image and a project operation pinned to a controller that could not replay the current history. The independent reviewer now sees the whole change and the current integration environment. The pre-merge runner keeps candidate code offline and separates the main-owned adapter, verification and receipt. Local fixtures exercised stale revisions and duplicate authorization. Hosted review and candidate execution still require separate owner dispatches.
+
+### 2026-12-19 · Closing the review loop
+
+The first live review found three integration and validation gaps after automated checks passed. The controller could retry a failed milestone but could not correct verified work. We added a single owner-requested correction across approved files, with separate evidence to keep the next operation pending. Local tests cover publication, failure, replay and rejected review sources. Live correction remains to be tested.
