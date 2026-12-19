@@ -1,7 +1,7 @@
 """Read-only checkpoint discovery for local inspection."""
 from pathlib import Path
 
-from .store import TaskStore, markdown
+from .store import TaskStore, matches_report
 
 
 def select(root, issue, repository=None):
@@ -26,6 +26,6 @@ def select(root, issue, repository=None):
 
 def tracker_matches(task, state):
     try:
-        return task.tracker.read_text(encoding="utf-8") == markdown(state)
+        return matches_report(state, task.tracker.read_text(encoding="utf-8"))
     except (FileNotFoundError, UnicodeDecodeError):
         return False

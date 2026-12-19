@@ -73,8 +73,28 @@ def failure(head, milestone, report):
     return "\n\n".join(lines)
 
 
-def message(head, items, state, briefing=""):
-    """Never echo free-form replies or model-generated text as instructions."""
+def overview(items, notes):
+    """Keep the decision visible. Retain longer advice without cutting sentences."""
+    visible, extra = [], []
+
+    def section(key, label, *, highlight=False):
+        values = notes.get(key, [])
+        if highlight and values and len(values[0]) <= 240:
+            visible.append("> " + values[0])
+            values = values[1:]
+        if values:
+            extra.append(f"**{label}**\n\n" + "\n".join("> " + v for v in values))
+
+    section("changes", "Summary", highlight=True)
+    visible.append("\n".join(f"{i}. {item['title']}" for i, item in enumerate(items, 1)))
+    section("recommendations", "Recommendation", highlight=True)
+    section("handoffs", "Inputs and access")
+    section("deferred", "Later decisions")
+    return visible, extra
+
+
+def message(head, items, state, briefing=None):
+    """Keep the approval request separate from validated advisory text."""
     lines = [f"<!-- ae-review {head} -->"]
     if state["status"] == "CANCELLED":
         return lines[0] + "\nStopped at your request."
@@ -82,16 +102,19 @@ def message(head, items, state, briefing=""):
         return lines[0] + "\nVerification failed. Please inspect the receipt in the task progress report. No retry will run."
     if state["status"] == "BLOCKED" or state.get("plan_review", {}).get("changes"):
         return lines[0] + "\nWork is blocked. Review the checkpoint. Changed scope requires a new proposal and approval."
-    lines.append("Execution is paused.")
-    if briefing:
-        lines.append(briefing)
+    extra = []
+    if briefing is not None:
+        visible, extra = overview(items, briefing)
+        lines.extend(visible)
     answers = state.get("answers", {})
     pending = list(pending_questions(items, state).items())
     if answers:
         lines.append("Recorded answers for questions " + ", ".join(answers) + ".")
     if pending:
-        lines.append("What should we decide before the next milestone? You can answer in your own words.")
-        lines.extend(f"{i}. {q}" for i, q in pending[:3])
+        if len(pending) == 1:
+            lines.append(pending[0][1])
+        else:
+            lines.append("\n".join(f"{i}. {q}" for i, q in pending[:3]))
     elif answers:
         lines.append("Answers recorded. The owner can select reconsider in Review engineering plans to request a new proposal within budget.")
     elif state.get("plan_review") and len(state.get("handoffs", [])) == state["plan_review"]["through"]:
@@ -103,12 +126,12 @@ def message(head, items, state, briefing=""):
         limit = next(n for n, i in enumerate(items) if i["approval"] != "review"
                      or not {"edit", "test"} <= set(i.get("capabilities", [])))
         prefix = "the first milestone" if limit == 1 else f"the first {limit} milestones"
-        lines.append(f"Automatic implementation stops before milestone {limit+1}. "
-                     + (f"Should I implement {prefix} within budget? Approval can start paid workers and draft commits."
-                        if limit else "What should change before implementation?"))
+        lines.append(f"Should I implement {prefix} within budget and stop before milestone {limit+1}?"
+                     if limit else "The first step needs a separate decision. What would you like to change?")
     else:
-        lines.append("Should I implement the plan? Reply **Looks good, go ahead** or specify the first few milestones. "
-                     "Approval can use the shared budget and commit verified changes to this draft.")
+        lines.append("Should I implement this plan? I'll use the shared budget and commit verified changes to this draft.")
+    if extra:
+        lines.append("<details><summary>More context</summary>\n\n" + "\n\n".join(extra) + "\n\n</details>")
     return "\n\n".join(lines)
 
 

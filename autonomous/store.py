@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -58,7 +59,12 @@ def _event(action, data, next_action):
                 data=data, next=next_action)
 
 
-def markdown(s):
+def matches_report(state, report):
+    """Signed drafts may still contain the pre-disclosure layout."""
+    return report == markdown(state) or report == markdown(state, legacy=True)
+
+
+def markdown(s, *, legacy=False):
     def safe(value):
         # Escape HTML and table delimiters. Markdown is for display only.
         return " ".join(str(value).splitlines()).replace("&", "&amp;").replace(
@@ -83,14 +89,28 @@ def markdown(s):
                   f"Expires {deadline} · Paid retries 0"]
         for entry in s["feedback"]:
             lines += ["", f"Comment {entry['comment']} · {safe(entry['decision'])}"]
-    lines += ["", "## Original request", "", safe(s["requirements"]),
-              "", "## Acceptance criteria", ""]
-    lines.extend(f"{i}. {safe(c)}" for i, c in enumerate(s["criteria"], 1))
+    request = ["", "## Original request", "", safe(s["requirements"]),
+               "", "## Acceptance criteria", ""]
+    request.extend(f"{i}. {safe(c)}" for i, c in enumerate(s["criteria"], 1))
+    details = []
+    marker = " \u2014 Depends on "
+    compact = not legacy and any(marker in m["title"] for m in s["milestones"])
+    if not compact:
+        lines += request
     lines += ["", "## Milestones", "", "| # | Work | Criterion | Status | Evidence |",
               "| --- | --- | --- | --- | --- |"]
     for i, m in enumerate(s["milestones"], 1):
-        evidence = " · ".join(e["action"] + " — " + safe(e["detail"]) for e in m["evidence"])
-        lines.append(f"| {i} | {safe(m['title'])} | {m['criterion']} | {m['status']} | {evidence} |")
+        evidence = " \u00b7 ".join(e["action"] + " \u2014 " + safe(e["detail"]) for e in m["evidence"])
+        title = m["title"]
+        if compact and marker in title:
+            title, _, detail = title.partition(marker)
+            body = re.sub(r" (Check|Risk|Review|Scope|Evidence|Questions|Capabilities|Operation): ",
+                          r"\n\n\1: ", safe(detail))
+            details.extend(["", f"<details><summary>Milestone {i} details</summary>", "",
+                            "Depends on " + body, "", "</details>"])
+        lines.append(f"| {i} | {safe(title)} | {m['criterion']} | {m['status']} | {evidence} |")
+    if compact:
+        lines += details + ["", "<details><summary>Request and acceptance criteria</summary>"] + request + ["", "</details>"]
     if "consultation" in s:
         c = s["consultation"]
         lines += ["", "## Planning answers", "", "Execution scope unchanged.", ""]

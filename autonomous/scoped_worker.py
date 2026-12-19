@@ -11,7 +11,7 @@ from .execution_pool import reserve
 from .intake import authorize
 from .plan_review import checkpoint, decision
 from .planner import read_file, signed
-from .store import TaskStore, markdown
+from .store import TaskStore, matches_report
 
 
 def digest(value):
@@ -123,7 +123,7 @@ def reviewed_plan(api, policy, head, pr, *, current=None):
         require(doc["events"][:-1] == original.inspect()["events"] and review
                 and review["head"] == policy.proposal and review["changes"] is None
                 and policy.milestone <= number(review["through"])
-                and markdown(state) == read_file(api, path + "/progress.md", head, 200000)
+                and matches_report(state, read_file(api, path + "/progress.md", head, 200000))
                 and json.loads(read_file(api, path + "/proposal.json", head, 24000))
                 == {"milestones": items}, "Inconsistent review")
         decision(f"/approve-plan {policy.proposal} through {review['through']}", policy.proposal, items)
