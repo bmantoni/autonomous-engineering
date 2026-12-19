@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 2733adb3c4d5b94141ec186c3eaa3ea2bb020786
+          ref: 6f2497e33d53d9ef576df9fec56aa54dd0badf58
           path: controller
           persist-credentials: false
       - id: reserve
@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 2733adb3c4d5b94141ec186c3eaa3ea2bb020786
+          ref: 6f2497e33d53d9ef576df9fec56aa54dd0badf58
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 2733adb3c4d5b94141ec186c3eaa3ea2bb020786
+          ref: 6f2497e33d53d9ef576df9fec56aa54dd0badf58
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -193,7 +193,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 2733adb3c4d5b94141ec186c3eaa3ea2bb020786
+          ref: 6f2497e33d53d9ef576df9fec56aa54dd0badf58
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -230,7 +230,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 2733adb3c4d5b94141ec186c3eaa3ea2bb020786
+          ref: 6f2497e33d53d9ef576df9fec56aa54dd0badf58
           path: controller
           persist-credentials: false
       - id: writer

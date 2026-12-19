@@ -179,7 +179,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
             return {}
         if not refresh and prior and f"**Approve milestone {n}**" in prompt:
             prompt = (f"Your reply approves the scope of milestone {n} only. The draft is still open. "
-                      "The operation still requires a separate merge, preview and exact owner approval.")
+                      "Execution requires a separate preview and exact owner approval. Only enabled local checks can run before merge.")
         thread(api, state, comment)
         require(api(f"/git/ref/heads/{branch}")["object"]["sha"] == head, "Draft advanced")
         api(f"/issues/{pr}/comments", "POST", body=prompt)

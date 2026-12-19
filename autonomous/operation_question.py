@@ -55,6 +55,8 @@ def question(api, revision, head, state, items):
         f"Reply here with **Approve milestone {n}** or describe what should change. "
         "Your reply records your decision on this PR. It cannot merge the draft or start the operation.",
         "",
-        "Execution requires a separate merge of the reviewed checkpoint into `main`, "
-        "then an owner preview and approval of the exact request in GitHub Actions."
+        ("For an enabled local check, preview the pinned draft in GitHub Actions before approving "
+         "the exact request. Otherwise a separate merge and owner dispatch are required."
+         if spec["approval"] == "local" else
+         "Execution requires a separate merge and owner approval of the exact preview in GitHub Actions.")
     ])

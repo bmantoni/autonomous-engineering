@@ -257,3 +257,7 @@ A conditional integration test exposed a gap between local tooling and the indep
 ### 2026-12-18 · Ask about the decision that comes next
 
 After the first five milestones passed, the bot asked for a new plan even though the reviewed plan already identified an operation. The notification now presents that decision and its limits directly. We kept scope agreement in the PR separate from the exact execution approval so the reviewer can discuss the operation before merging any code.
+
+### 2026-12-19 · Integration review before merge
+
+A passing milestone suite missed a renderer import absent from its deployment image and a project operation pinned to a controller that could not replay the current history. The independent reviewer now sees the whole change and the current integration environment. The pre-merge runner keeps candidate code offline and separates the main-owned adapter, verification and receipt. Local fixtures exercised stale revisions and duplicate authorization. Hosted review and candidate execution still require separate owner dispatches.

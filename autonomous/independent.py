@@ -21,10 +21,7 @@ def validate(policy, request):
     prior = policy.get("accept_history", [])
     require(type(prior) is list and len(prior) <= 16 and all(
         re.fullmatch("[0-9a-f]{40}", sha) for sha in prior), "Invalid historical revision")
-    wheels = policy.get("wheels", [])
-    require(type(wheels) is list and len(wheels) <= 16 and all(
-        re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}==[0-9][a-zA-Z0-9.]{0,39} --hash=sha256:[a-f0-9]{64}", w)
-        for w in wheels), "Expected pinned binary wheels with SHA-256 hashes")
+    validate_wheels(policy.get("wheels", []))
     paths, checks = policy["editable"], policy["checks"]
     require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) for p in paths)
             and len(set(paths)) == len(paths) and set(request["targets"]) <= set(paths),
@@ -95,8 +92,15 @@ def materialize(source, head, project):
         dest.chmod(0o755 if mode == b"100755" else 0o644)
 
 
+def validate_wheels(wheels):
+    require(type(wheels) is list and len(wheels) <= 16 and all(
+        re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}==[0-9][a-zA-Z0-9.]{0,39} --hash=sha256:[a-f0-9]{64}", w)
+        for w in wheels), "Expected pinned binary wheels with SHA-256 hashes")
+
+
 def build_image(wheels):
     """Build from stdin with no repository context, credentials or candidate code."""
+    validate_wheels(wheels)
     if not wheels:
         return IMAGE
     image = "ae-tests-" + uuid.uuid4().hex

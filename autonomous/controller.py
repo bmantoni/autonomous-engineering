@@ -88,7 +88,7 @@ def transition(s, action, d):
         d = d.copy()
         stats = d.pop("usage")
         fields(stats, "expires", "limit", "remaining", "counts")
-        fields(stats["counts"], *PURPOSES)
+        fields(stats["counts"], *PURPOSES, *(["review"] if "review" in stats["counts"] else []))
         require(number(stats["expires"]) <= 9999999999 and number(stats["limit"]) <= 100
                 and all(type(n) is int and n >= 0 for n in stats["counts"].values())
                 and type(stats["remaining"]) is int and stats["remaining"] >= 0

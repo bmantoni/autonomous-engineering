@@ -21,7 +21,9 @@ WORKFLOW = ".github/workflows/project-operation.yml"
 
 def request(api, env, event, now):
     args = event["inputs"]
-    fields(args, "issue", "operation", "parameters", "expires", "approval")
+    fields(args, "issue", "operation", "parameters", "expires", "approval",
+           *(["candidate_sha"] if "candidate_sha" in args else []))
+    candidate = args.get("candidate_sha", "")
     require(re.fullmatch("[1-9][0-9]{0,9}", args["issue"]) and re.fullmatch(NAME, args["operation"])
             and re.fullmatch("[0-9]{10}", args["expires"]), "Malformed request")
     repo, issue = identity(env["GITHUB_REPOSITORY"], int(args["issue"]))
@@ -42,15 +44,30 @@ def request(api, env, event, now):
     declaration(spec, values)
     expires = int(args["expires"])
     require(now < expires <= now + 86400, "Approval must expire within 24 hours")
-    with tempfile.TemporaryDirectory() as root:
-        _, base, doc = _load(api, Path(root), repo, issue, sha)
+    if candidate:
+        from .draft import authenticated
+        from .operation_question import boundary
+        require(spec["approval"] == "local" and re.fullmatch("[a-f0-9]{40}", candidate),
+                "Only pinned local operations are eligible")
+        allowed = _json(read_file(api, ".engineering/candidate-operations.json", sha, 4096))
+        require(type(allowed) is list and name in allowed, "Candidate operation not enabled on main")
+        with tempfile.TemporaryDirectory() as root:
+            _, _, snapshot = _load(api, Path(root), repo, issue, candidate)
+        doc, base, items, _ = authenticated(api, repo, sha, snapshot["state"]["pr"], candidate)
+        require(doc == snapshot and doc["state"]["issue"] == issue and boundary(doc["state"], items)
+                and parse(read_file(api, PATH, candidate, 32000)).get(name) == spec,
+                "Candidate is not at a matching operation boundary")
+    else:
+        with tempfile.TemporaryDirectory() as root:
+            _, base, doc = _load(api, Path(root), repo, issue, sha)
     state = doc["state"]
     live = api(f"/issues/{issue}")
     authorize(repo, owner, "issues", issue, live)
     require(live["title"] + "\n\n" + live["body"] == state["requirements"]
             and state["pr"] and state["branch"] == f"task/issue-{issue}", "Task changed")
-    if state["status"] != "READY_FOR_REVIEW":
+    if not candidate and state["status"] != "READY_FOR_REVIEW":
         items = validate(read_file(api, base + "/proposal.json", sha, 24000), len(state["criteria"]))
+    if state["status"] != "READY_FOR_REVIEW":
         done = len(state.get("handoffs", []))
         require(state["status"] == "WAITING_FOR_INPUT" and state["activity"] in ("ask", "verify")
                 and [m["title"] for m in state["milestones"]] == [milestone_title(i) for i in items]
@@ -61,6 +78,8 @@ def request(api, env, event, now):
     order = dict(repository=repo, issue=issue, pr=state["pr"], task=doc["checksum"], revision=sha,
                  operation=name, purpose=spec["purpose"], gate=spec["approval"], inputs=values, limits=spec["limits"], checks=spec["checks"],
                  owner=owner, expires=expires)
+    if candidate:
+        order.update(candidate_sha=candidate, milestone=done + 1)
     return order, base + "/operations/" + name + ".json"
 
 
@@ -73,7 +92,10 @@ def write(api, path, parent, record):
 
 
 def branch(order):
-    return f"operations/issue-{order['issue']}/{order['operation']}"
+    ref = f"operations/issue-{order['issue']}/{order['operation']}"
+    if "candidate_sha" in order:
+        return ref + "-candidate-" + digest([order["revision"], order["candidate_sha"]])
+    return ref
 
 
 def start(api, env, event, clock=time.time):
@@ -130,6 +152,9 @@ def finish(api, env, event, work, clock=time.time):
     record.update(status="FAILED", finished=int(clock()), execution=env["EXECUTION"], verification=env["VERIFY"])
     if env["EXECUTION"] == env["VERIFY"] == "success":
         try:
+            if "candidate_sha" in order:
+                current, path = request(api, env, event, int(clock()))
+                require(current == order and path == work["path"], "Stale candidate result")
             raw = env.get("EVIDENCE", "")
             require(len(raw.encode()) <= 8192, "Oversized evidence")
             evidence = _json(raw)
@@ -141,7 +166,7 @@ def finish(api, env, event, work, clock=time.time):
             fields(evidence["checks"], *order["checks"])
             require(all(x is True for x in evidence["checks"].values()), "Verification failed")
             record.update(status="VERIFIED", evidence=evidence)
-        except (ValueError, TypeError, RecursionError):
+        except (ValueError, TypeError, RecursionError, RuntimeError):
             record["verification"] = "invalid-evidence"
     sha = write(api, work["path"], parent, record)
     api(ref, "PATCH", sha=sha, force=False)
