@@ -5,7 +5,7 @@ from datetime import datetime
 
 from .controller import MAX_REPLY, identity, number, require
 from .intake import authorize, criteria, publish
-from .planner import milestone_title, read_file, signed, validate
+from .planner import failure, milestone_title, read_file, signed, validate
 from .store import TaskStore, markdown
 
 
@@ -40,21 +40,60 @@ def checkpoint(api, root, repo, issue, pr, head):
         head = entry["parent"]
     question = re.fullmatch(r"Review proposed plan from run ([1-9][0-9]*)\. What should change\?",
                             history[-1]["data"].get("reason", ""))
+    recovered = history[2]["action"] == "block" if len(history) > 2 else False
+    prefix = ["create", "attach_pr"] + (["block", "resume"] if recovered else [])
     require(question and s["pr"] == pr and s["branch"] == f"task/issue-{issue}"
             and [e["action"] for e in history] ==
-            ["create", "attach_pr"] + ["plan"] * (len(history)-3) + ["ask"]
+            prefix + ["plan"] * len(items) + ["ask"]
             and len(s["milestones"]) == len(items)
             and all(m["title"] == milestone_title(i) and m["criterion"] == i["criterion"]
                     for m, i in zip(s["milestones"], items))
             and markdown(s) == read_file(api, path + "/progress.md", current, 200000),
             "Proposal and checkpoint must agree")
     claim = signed(api, head, f"Checkpoint planning for issue #{issue}")
-    initial = signed(api, claim, f"Reserve one planning call for issue #{issue}, run {question[1]}")
+    if recovered:
+        require(history[2]["data"]["reason"] == failure(int(question[1])), "Wrong failed run")
+        claim = signed(api, claim, f"Checkpoint planning for issue #{issue}")
+    intake_chain(api, issue, claim, int(question[1]))
+    return task, s, items
+
+
+def intake_chain(api, issue, claim, run):
+    initial = signed(api, claim, f"Reserve one planning call for issue #{issue}, run {run}")
     message = f"Checkpoint intake for issue #{issue}"
     base = signed(api, signed(api, initial, message), message)
     require(api(f"/compare/{base}...main?per_page=1")["status"] in ("identical", "ahead"),
             "Intake base must be on main")
-    return task, s, items
+    return base, initial
+
+
+def recover_proposal(api, root, env, event, now, task, doc, head, comment):
+    """Owner-supplied plan data is untrusted. Never reserve, approve or schedule here."""
+    from .autonomy_pool import report_for
+    from .planner import propose, publish_result
+
+    state = doc["state"]
+    repo, issue = task.key
+    body = comment["body"].replace("\r\n", "\n")
+    match = re.fullmatch(r"/recover-proposal ([a-f0-9]{40}) ([1-9][0-9]{0,19})\n~~~json\n(.+)\n~~~",
+                         body, re.S)
+    require(match and match[1] == head, "Expected the exact failed draft and fenced proposal")
+    run = int(match[2])
+    require(state["status"] == "BLOCKED" and state["pending"] == failure(run)
+            and [e["action"] for e in doc["events"]] == ["create", "attach_pr", "block"],
+            "Expected failed initial planning for this run")
+    claim = signed(api, head, f"Checkpoint planning for issue #{issue}")
+    base, initial = intake_chain(api, issue, claim, run)
+    stats = report_for(api, repo, issue, run, initial)
+    task.apply(3, "resume", reason=f"Owner supplied proposal in comment {comment['id']}",
+               next_action="Revalidate against the original intake")
+    briefing = propose(task, match[3], run, api=api, base=base, usage=stats, recovered=True)
+    current = envelope(api, env, event, now)
+    require(current[3] == head, "Draft changed during recovery")
+    unchanged(state, current[5], current[6])
+    return publish_result(api, task, root, head, state["branch"], task.directory / "proposal.json",
+                          repo, state["pr"], run, stats,
+                          "Recovered from the owner reply without a new model call.\n\n" + briefing)
 
 
 def envelope(api, env, event, now):

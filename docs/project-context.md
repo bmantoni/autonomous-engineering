@@ -274,3 +274,9 @@ Interrupted recovery is distinct from a failed verification. A fresh owner comme
 The reviewer receives the preceding review ID, ordered findings and verified changed paths. Each prior index must occur exactly once across resolved and still-open items. The model judges semantic correspondence. The controller checks coverage, scope, severity, progress, available allowance and pass limits. A manual return or recovery stops after one review. Owner risk acceptance binds the current unedited review, draft and main on the PR. It changes no deployment grant or test result.
 
 A handoff is an immutable direct child selected by the owner. Trusted code compares both complete file trees and reconstructs bounded text edits from verified blobs. The publisher repeats the comparison before recording a verified correction. The task branch receives a controller commit and signed evidence, never the imported commit itself. Manual ledger rows consume zero model calls and still prevent duplicate claims. Upgrade all ledger readers together.
+
+## Initial planning recovery
+
+Only a fresh owner comment on the exact blocked draft can recover an initial proposal. The controller authenticates the failed publication, reservation and intake commits, checks the ledger and validates the supplied JSON against the original source revision. Recovery appends resume, plan and ask events in one publication. Review replay expects the extra signed checkpoint and matching failed run. No ticket or execution schedule is emitted.
+
+The planner targets 100 characters for titles, 300 for verification and 200 for risks. Hard limits allow 20 percent extra for these descriptions. The controller preserves the full text and rejects longer descriptions with field-specific diagnostics. Scope, evidence, approval, payload and safety checks still apply.

@@ -16,10 +16,16 @@ from .planning_context import SECRET, evidence, evidence_path, read_blob, safe_p
 from .autonomy_pool import allowance, reserve, summary, report_for
 
 
-def line(value, limit):
-    require(type(value) is str and value == value.strip() and 0 < len(value) <= limit
-            and value.isprintable() and not any(c in value for c in "<>@[]`|")
-            and "://" not in value, "Unsafe or empty plan text")
+class PlanTextError(ValueError):
+    """Only controller-generated field names and counts may reach public diagnostics."""
+
+
+def line(value, limit, field="plan text"):
+    if type(value) is str and len(value) > limit:
+        raise PlanTextError(f"{field} has {len(value)} characters (maximum {limit})")
+    if not (type(value) is str and value and value == value.strip() and value.isprintable()
+            and not any(c in value for c in "<>@[]`|") and "://" not in value):
+        raise PlanTextError(f"{field} is empty, padded or contains unsupported formatting")
     return value
 
 
@@ -28,7 +34,7 @@ GATES = {*OPERATION_GATES, "destructive"}
 CAPABILITIES = GATES | {"inspect", "edit", "test"}
 
 
-def details(item, sources):
+def details(item, sources, index):
     require(not SECRET.search(json.dumps(item)), "Possible credential in proposal")
     for key, limit in zip(DETAILS, (6, 4, 3, 6)):
         values = item[key]
@@ -43,8 +49,8 @@ def details(item, sources):
         require(set(item["evidence"]) <= sources, "Unknown evidence")
         if not item["evidence"]:
             require(item["approval"] == "clarify", "Missing evidence")
-    for question in item["questions"]:
-        line(question, 200)
+    for n, question in enumerate(item["questions"], 1):
+        line(question, 200, f"Milestone {index} question {n}")
     require(bool(item["questions"]) == (item["approval"] == "clarify"), "Question needs clarification gate")
     caps = set(item["capabilities"])
     require(caps and caps <= CAPABILITIES, "Unknown capability")
@@ -72,7 +78,8 @@ def validate(raw, count, *, sources=None, operations=None):
         if extended and isinstance(item, dict) and "operation" in item:
             extra += ("operation",)
         fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval", *extra)
-        title = line(item["title"], 100).casefold()
+        # Keep a small margin above the prompt targets. Never truncate instructions.
+        title = line(item["title"], 120, f"Milestone {index} title").casefold()
         require(title not in titles, "Duplicate title")
         titles.add(title)
         criterion = number(item["criterion"])
@@ -81,13 +88,13 @@ def validate(raw, count, *, sources=None, operations=None):
         deps = item["depends_on"]
         require(type(deps) is list and all(type(d) is int and 0 < d < index for d in deps)
                 and len(set(deps)) == len(deps), "Expected distinct earlier dependencies")
-        line(item["verification"], 300)
-        line(item["risk"], 200)
+        line(item["verification"], 360, f"Milestone {index} verification")
+        line(item["risk"], 240, f"Milestone {index} risk")
         require(item["approval"] in ("review", *OPERATION_GATES, "destructive", "clarify"),
                 "Unknown review category")
         require(extended or item["approval"] != "local", "Local operation needs a declaration")
         if extended:
-            details(item, sources)
+            details(item, sources, index)
             operation = item.get("operation", "")
             require(isinstance(operation, str), "Invalid operation")
             require("local" not in item["capabilities"] or item["approval"] == "local",
@@ -125,7 +132,7 @@ def unpack_proposal(raw):
         values = notes[key]
         require(type(values) is list and len(values) <= 4, "Too many briefing entries")
         if values:
-            parts.append(f"**{title}**\n\n" + "\n".join("> " + line(v, 600) for v in values))
+            parts.append(f"**{title}**\n\n" + "\n".join("> " + line(v, 600, title) for v in values))
     require(notes["changes"], "Missing plan summary")
     return json.dumps(plan, ensure_ascii=False, separators=(",", ":")), "\n\n".join(parts)
 
@@ -141,9 +148,9 @@ def milestone_title(item):
     return title
 
 
-def propose(task, raw, run, *, api, base, **snapshot):
+def propose(task, raw, run, *, api, base, recovered=False, **snapshot):
     state = task.load()
-    require(state["revision"] == 2 and state["status"] == "PLANNING" and state["pr"],
+    require(state["revision"] == (4 if recovered else 2) and state["status"] == "PLANNING" and state["pr"],
             "Expected a fresh linked intake")
     entries = evidence(api, base)
     raw, briefing = unpack_proposal(raw)
@@ -190,6 +197,10 @@ def signed(api, sha, message):
             and commit["commit"]["message"].rstrip() == message and len(commit["parents"]) == 1,
             "Unexpected task commit")
     return commit["parents"][0]["sha"]
+
+
+def failure(run):
+    return f"Planning failed or invalid response in run {run}"
 
 
 def process(api, root, env, mode, now):
@@ -245,21 +256,28 @@ def process(api, root, env, mode, now):
     try:
         briefing = propose(task, env.get("ANSWER", ""), run, api=api, base=base, usage=stats)
         proposal = task.directory / "proposal.json"
-    except (ValueError, RecursionError):
+    except (ValueError, RecursionError) as error:
+        diagnostic = str(error) if isinstance(error, PlanTextError) else "Invalid or unverifiable proposal"
         require(task.load()["revision"] == 2, "Unexpected partial proposal")
-        task.apply(2, "block", usage=stats, reason=f"Planning failed or invalid response in run {run}",
-                   next_action="Inspect run and usage. No automatic retry.")
+        task.apply(2, "block", usage=stats, reason=failure(run),
+                   next_action=f"{diagnostic}. Inspect run and usage. No automatic retry.")
+    return publish_result(api, task, root, head, branch, proposal, repo, pid, run, stats,
+                          briefing if proposal else diagnostic)
+
+
+def publish_result(api, task, root, head, branch, proposal, repo, pid, run, stats, detail):
     sha = publish(api, task, root, head, branch, False, proposal=proposal)
     url = f"https://github.com/{repo}/blob/{sha}/{task.directory.relative_to(root).as_posix()}"
     if proposal:
         from .dialogue import message
         items = json.loads(proposal.read_bytes())["milestones"]
-        body = (message(sha, items, task.load(), briefing) +
+        body = (message(sha, items, task.load(), detail) +
                 f"\n\nReview the [milestones]({url}/progress.md) and [proposal]({url}/proposal.json).")
     else:
-        body = "Planning blocked. Inspect the run before considering another call."
+        body = f"Planning blocked. {detail}. Inspect the run before considering another call."
     api(f"/issues/{pid}/comments", "POST", body=body + "\n\n" + summary(stats) + f" [Run](https://github.com/{repo}/actions/runs/{run})")
-    require(proposal, "No acceptable proposal")
+    if not proposal:
+        raise ValueError(f"No acceptable proposal. {detail}")
     return {}
 
 

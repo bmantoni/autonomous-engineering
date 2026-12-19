@@ -315,3 +315,16 @@ Offline checks run without network access as an unprivileged user with read-only
 Trusted test runners may extend a diagnostic with a recognized exception type and optional test line, for example `AE_TEST error tests.test_job.Case.test_run PermissionError L42`. See `diagnostic_lines` in `autonomous/independent.py` for allowed values. Keep exception messages, local paths, test data and tracebacks out of diagnostics.
 
 If a recovery reserves a slot and the workflow fails before publishing a receipt, the draft SHA stays unchanged. After resolving the cause, the owner can post `/resume-review FULL_FAILED_DRAFT_SHA after RUN_ID`. Use the numeric ID from the failed Actions URL. The trusted claim job uses `actions: read` to confirm the named run failed. The ledger must match the latest interrupted attempt for this draft and review. The old reservation stays counted. The new request needs room for a worker and reviewer.
+
+## Recover a blocked initial proposal
+
+Inspect the failed publication step and budget ledger. If the original JSON is available and safe to publish, the repository owner can post this comment on the same draft. Replace both identifiers and the placeholder.
+
+```text
+/recover-proposal FULL_BLOCKED_HEAD_SHA ORIGINAL_RUN_ID
+~~~json
+PASTE_JSON_OBJECT_HERE
+~~~
+```
+
+The reply is public on public repositories. Never paste logs, secrets or private inputs. AE checks the signed history, original reservation, current issue and cited files. The owner supplies the JSON, so compare it with the original. AE cannot certify that it was copied verbatim. Recovery spends no new model calls and stops for owner review. If validation fails, the blocked draft stays unchanged.

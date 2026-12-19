@@ -150,6 +150,10 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
             and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
+    if body.startswith("/recover-proposal"):
+        from .plan_review import recover_proposal
+        require(not ticket, "Recovery cannot use a paid ticket")
+        return recover_proposal(api, root, env, event, now, task, doc, head, comment)
     from .manual_review import PROCEED, latest, instructions
     proceed = PROCEED.fullmatch(body)
     if proceed or body.startswith(("/proceed-review", "Proceed despite findings on", "/review-options")):
