@@ -169,9 +169,20 @@ class Isolation(unittest.TestCase):
             self.assertEqual(json.loads(out.read_bytes()), {})
 
     def test_workflow(self):
-        jobs = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())["jobs"]
+        jobs = yaml.safe_load(Path(".github/workflows/reusable-code-review.yml").read_text())["jobs"]
         self.assertIn("code-review", jobs["review_claim"]["if"])
         self.assertEqual(jobs["reviewer"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["reviewer"]["steps"][-1]["with"]["permission-profile"], ":read-only")
         self.assertNotIn("OPENAI_API_KEY", str(jobs["post_review"]))
         self.assertNotIn("contents: write", str(jobs["reviewer"]))
+
+    def test_bounded_jobs_use_verified_heads(self):
+        jobs = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())["jobs"]
+        for name, prior in [("first_review", "execute"), ("final_review", "final_correction")]:
+            self.assertEqual(jobs[name]["uses"], "./.github/workflows/reusable-code-review.yml")
+            self.assertEqual(jobs[name]["with"]["head"], "${{ needs." + prior + ".outputs.head }}")
+            self.assertIn("needs." + prior + ".result == 'success'", jobs[name]["if"])
+        self.assertIn("/review-loop ", jobs["first_review"]["if"])
+        self.assertIn("needs.first_review.outputs.followup != ''", jobs["final_correction"]["if"])
+        self.assertEqual(jobs["final_correction"]["permissions"]["pull-requests"], "read")
+        self.assertFalse(any("final_review" in str(job.get("needs")) for job in jobs.values()))

@@ -150,12 +150,12 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     cid, body = comment["id"], comment["body"]
     require(state["pr"] == pr and state["branch"] == branch and cid > max(state["processed"], default=0)
             and body.strip() and not SECRET.search(body), "Invalid or duplicate reply")
-    if body.startswith("/fix-review"):
+    if body.startswith(("/fix-review", "/review-loop")):
         from .repair import assignment
         from .draft import authenticated
         _, _, items, _ = authenticated(api, repo, env["GITHUB_SHA"], pr, head)
         comments, _ = thread(api, state, comment)
-        assignment(state, items, head, comment, comments)
+        assignment(state, items, head, comment, comments, run=int(env["GITHUB_RUN_ID"]))
         return dict(schedule(head, state), slots=[1])
     retry = state["activity"] == "fail" and not state.get("repairs") and body == f"/resume-plan {head}"
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:

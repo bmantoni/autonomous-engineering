@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .controller import identity, replay, require
+from .controller import receipt_name, identity, replay, require
 
 
 class Conflict(RuntimeError):
@@ -72,7 +72,7 @@ def markdown(s):
         lines += ["", f"Attention — {safe(s['pending'] or s['reason'])}"]
     for repair in s.get("repairs", []):
         lines.extend(["", f"Review correction {repair['repair']} · {repair['outcome']} · "
-                      f"verification/{repair['milestone']}-{repair['run']}.json"])
+                      + receipt_name(repair)])
     if "usage" in s:
         from .autonomy_pool import summary
         lines += ["", summary(s["usage"]) + " (at checkpoint)"]

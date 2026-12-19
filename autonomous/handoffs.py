@@ -41,6 +41,7 @@ def checkpoint_files(api, state, record):
         task.apply(state["revision"], "verify" if passed else "fail", next_action=step,
                    milestone=n, run=row["run"], parent=row["head"], outcome=outcome,
                    receipt=digest(record), usage=record["usage"],
+                   **({"cycle": row["cycle"]} if "cycle" in row else {}),
                    **({"repair": row["repair"]} if "repair" in row else {}),
                    **({"stage": row["stage"]} if "stage" in row else {}))
         require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000,

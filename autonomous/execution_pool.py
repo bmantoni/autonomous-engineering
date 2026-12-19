@@ -3,7 +3,7 @@ from .controller import identity, number, require
 from .autonomy_pool import BRANCH, PATH, MAX_BYTES, reserve as debit
 
 
-def reserve(api, env, state, head, milestone, now, *, repair=None):
+def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None):
     """Caller supplies a trusted replay after verifying review provenance and worker policy."""
     repo, issue = identity(env["GITHUB_REPOSITORY"], state["issue"])
     review = state.get("plan_review")
@@ -31,6 +31,8 @@ def reserve(api, env, state, head, milestone, now, *, repair=None):
         extra["stage"] = milestone
         if repair:
             extra["repair"] = number(repair)
+            if cycle is not None:
+                extra["cycle"] = number(cycle)
         failures = state.get("failures", [])
         if not repair and failures and failures[-1]["milestone"] == milestone:
             extra["retry_of"] = failures[-1]["run"]
