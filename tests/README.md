@@ -8,7 +8,7 @@ python -B -m unittest tests.test_controller
 python -B -m tests.check_collection
 ```
 
-The first command discovers the full suite. The second shows how to select a module. The last is a separate integration check that clones local Git history into a temporary directory and exercises the worker workflow's file collector.
+The first command discovers the full suite. The second shows how to select a module. The last is a separate integration check that clones local Git history into a temporary directory and exercises the archived worker's file collector. The [worker](fixtures/workflows/worker.yml) and [spike](fixtures/workflows/spike.yml) fixtures preserve the original validation code outside GitHub Actions. Treat both files as trusted executable test inputs.
 
 - Use a full checkout with the pinned trial commits available. If Git cannot resolve a fixture, see the [trial guides](../docs/trials/README.md) for the relevant task branch.
 - Container checks need Docker and the pinned Linux images. Some checks skip when Docker or symlink privileges are unavailable. Inspect the reasons with `python -B -m unittest discover -v`.

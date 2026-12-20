@@ -1,5 +1,7 @@
 # Engineering worker · #12
 
+> **Retired experiment.** Dispatch instructions and approvals below are historical. See the [trial archive](README.md) for source and tests or [install current AE](../../REUSABLE.md).
+
 [Implementation PR #23](https://github.com/bmantoni/autonomous-engineering/pull/23) · [Issue #22](https://github.com/bmantoni/autonomous-engineering/issues/22) · [Generated draft #24](https://github.com/bmantoni/autonomous-engineering/pull/24)
 
 This is a single-milestone trial. Its reviewed policy permits one new file,

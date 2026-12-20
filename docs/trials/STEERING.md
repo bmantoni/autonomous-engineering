@@ -1,5 +1,7 @@
 # Owner steering and budget controls · #14
 
+> **Retired experiment.** Dispatch instructions and approvals below are historical. See the [trial archive](README.md) for source and tests or [install current AE](../../REUSABLE.md).
+
 [Implementation #31](https://github.com/bmantoni/autonomous-engineering/pull/31) · [Issue #29](https://github.com/bmantoni/autonomous-engineering/issues/29) · [Draft #30](https://github.com/bmantoni/autonomous-engineering/pull/30)
 
 ## Scope

@@ -13,7 +13,7 @@ from tests.test_worker import GOOD, REPORT
 
 
 def main():
-    flow = yaml.safe_load(Path(".github/workflows/worker.yml").read_text())
+    flow = yaml.safe_load(Path("tests/fixtures/workflows/worker.yml").read_text())
     code = flow["jobs"]["implement"]["steps"][2]["run"]
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp) / "checkout"

@@ -1,5 +1,7 @@
 # Milestone continuation · #13
 
+> **Retired experiment.** Dispatch instructions and approvals below are historical. See the [trial archive](README.md) for source and tests or [install current AE](../../REUSABLE.md).
+
 [Workflow PR #27](https://github.com/bmantoni/autonomous-engineering/pull/27) · [Issue #25](https://github.com/bmantoni/autonomous-engineering/issues/25) · [Task PR #26](https://github.com/bmantoni/autonomous-engineering/pull/26)
 
 | Gate | Status |

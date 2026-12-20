@@ -1,5 +1,7 @@
 # Checkpoint CLI trial
 
+> **Retired experiment.** Dispatch instructions and approvals below are historical. See the [trial archive](README.md) for source and tests or [install current AE](../../REUSABLE.md).
+
 [Issue #15](https://github.com/bmantoni/autonomous-engineering/issues/15) uses [draft #33](https://github.com/bmantoni/autonomous-engineering/pull/33). The owner [selected strict validation](https://github.com/bmantoni/autonomous-engineering/pull/33#issuecomment-7694058149). Local Codex recorded that reply at revision 7 and prepared the command entry point and acceptance tests. The workflow rechecks the live comment. It does not interpret new replies or authorize spending from comments.
 
 ## Verified outcome

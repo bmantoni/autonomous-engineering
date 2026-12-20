@@ -1,5 +1,7 @@
 # Cross-run recovery trial · #5
 
+> **Retired experiment.** Dispatch instructions and approvals below are historical. See the [trial archive](README.md) for source and tests or [install current AE](../../REUSABLE.md).
+
 [Fixture PR #6](https://github.com/bmantoni/autonomous-engineering/pull/6) stays open.
 [Task state](https://github.com/bmantoni/autonomous-engineering/blob/task/5-recovery/TASK.md)
 lives on its branch. The integration PR contains trusted workflow code only.

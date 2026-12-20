@@ -220,18 +220,6 @@ boundaries](EXECUTION.md#owner-steering). A fresh reply can pause or stop work,
 request a revision or resume an existing approval. These tests simulate GitHub
 comments and model interpretation. For decisions after the approved prefix, use the separate consultation workflow below.
 
-## Review the execution trials
-
-The [trial index](docs/trials/README.md) maps each earlier experiment to its workflow and tests. Use the [adoption guide](REUSABLE.md) to install AE in another repository.
-
-- [Worker](docs/trials/WORKER.md) covers one proposed code change, isolated checks and publication.
-- [Continuation](docs/trials/CONTINUATION.md) covers two milestones and interruption recovery.
-- [Steering](docs/trials/STEERING.md) covers owner replies, expiration and invocation limits.
-
-For paid trials, restrict the `codex-spike` environment to main, store `OPENAI_API_KEY` there and confirm an external spend limit. Workflow timeouts and invocation counts cannot guarantee a dollar ceiling. A review-ready checkpoint still requires human review and explicit merge approval.
-
-For the current hosted path, see the [feature specs](docs/README.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](docs/trials/TRACKER.md) and [cross-run recovery](docs/trials/RECOVERY.md).
-
 ## Hosted milestone execution
 
 A project can pin the [read-only preflight](.github/workflows/reusable-preflight.yml) and
