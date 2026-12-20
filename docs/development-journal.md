@@ -1,5 +1,11 @@
 # Development journal
 
+## December 20, 2026 · Checking the count in an owner approval
+
+In a [live review](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50658549582), the owner approved all five milestones and confirmed a recommended approach. AE asked for approval again. Replaying the text with a correct model decision still failed. The controller treated any number outside a prefix such as “first two” as a competing limit. The [shorter reply](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50659875244) started execution on the same plan.
+
+The proposal itself gives us the number to check. A plain counted approval can take the same path as “I approve the plan”. When a reply adds context, validate the model's proposed boundary against the stated total and the proposal. Keep other numbers visible so a second limit cannot silently disappear. The regression tests use simulated interpretations. The original run used the previous controller.
+
 ## December 17, 2026 · Building a package without deploying it
 
 A build can produce a release candidate that deserves owner approval even when it uses no paid service. We added a local operation category with zero provider spend. The build and verifier run separately. A retained package is an output for review. Publishing it remains a separate decision.

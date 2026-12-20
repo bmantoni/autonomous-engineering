@@ -80,6 +80,14 @@ def matches_scope(body, through, count, review):
         value = value[:prefix.start()] + value[prefix.end():]
     else:
         limit = count
+        # Consume one matching total only for a new full-plan approval.
+        # Leave any other numbers visible to the ambiguity check below.
+        if not review and through == count and not re.search(
+                r"\b(?:but|after|before|pending|provided|excluding|without|once)\b", value):
+            value = re.sub(dialogue.counted_plan(count), " ", value, count=1)
+    # An unrecognized total (even outside the supported range) needs clarification.
+    if re.search(r"\ball (?!the )[\w-]+ milestones?\b", value):
+        return False
     if re.search(r"\b(?:first|last|only|through|except|skip|second|third|" + numbers + r")\b", value):
         return False
     if review:

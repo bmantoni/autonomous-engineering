@@ -37,6 +37,8 @@ The [reply controller](../autonomous/collaboration.py) matches a new top-level o
 | Pause or resume | Preserve verified files and the approved boundary. A pause can prevent publication while a reserved call remains consumed. |
 | Change approved scope | Stop for a new plan. Automatic replanning applies to unapproved proposals. |
 
+For a five-milestone plan, “I approve all five milestones” and “Approve all 5 milestones” need no interpretation call. If you add context, AE can ask the model to interpret your intent. The controller checks that the stated total and proposed approval both cover the current plan. A conflicting count or another milestone limit requires clarification. A counted approval cannot extend an earlier grant or bypass a separate operation gate.
+
 For a lost reply, distinguish [retrying interpretation](../REUSABLE.md#retry-an-owner-reply) from [reconsidering recorded answers](../REUSABLE.md#reconsider-recorded-answers). A proposal briefing offers advice. Only the validated decision can schedule work.
 
 ## Automatic milestone continuation

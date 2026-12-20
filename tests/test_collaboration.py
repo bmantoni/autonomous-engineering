@@ -504,6 +504,41 @@ class Discussion(unittest.TestCase):
         return self.run_event(ticket=request["ticket"], answer=json.dumps(
             dict(intent=intent, answers=[], through=through)))
 
+    def test_counted_full_plan_requires_exact_count(self):
+        for count, word in enumerate(dialogue.WORDS, 1):
+            for token in (word, str(count)):
+                body = f"Yes, I approve all {token} milestones."
+                self.assertEqual(dialogue.control(body, count, False), ("approve", count))
+                self.assertNotEqual(dialogue.control(body, count + 1, False)[0], "approve")
+                self.assertNotEqual(dialogue.control(body, count, True)[0], "approve")
+        self.budget()
+        self.assertEqual(self.reply("Approve all 2 milestones")["slots"], [1, 2])
+        self.assertIsNone(self.flow.chain.ledger.head)
+        self.assertEqual(self.flow.step()["number"], 1)
+
+    def test_counted_approval_with_context(self):
+        self.budget()
+        body = "Yes, I approve all five milestones. Let's proceed with the recommended approach."
+        self.assertTrue(chat.matches_scope(body, 5, 5, None))
+        self.assertFalse(chat.matches_scope(body, 5, 5, {"through": 1}))
+        request = self.reply(body.replace("five", "two"))
+        self.assertEqual(self.resolve(request)["slots"], [1, 2])
+        self.assertEqual(self.flow.step()["number"], 1)
+
+    def test_counted_approval_cannot_override_scope(self):
+        self.budget(12)
+        for body, end in [("I approve all three milestones.", 2),
+                          ("I approve all seventeen milestones.", 2),
+                          ("All 2 milestones look good.", 1),
+                          ("Approve all two milestones if tests pass.", 2),
+                          ("Approve all two milestones after my review.", 2),
+                          ("Approve all two milestones except the last.", 2),
+                          ("Approve all two milestones, through milestone 1.", 1),
+                          ("Approve all two milestones and deploy.", 2)]:
+            with self.subTest(body=body):
+                self.assertFalse(self.resolve(self.reply(body), end))
+                self.assertNotIn("plan_review", self.state())
+
     def test_interpreted_approval_and_resume_rediscover_scope(self):
         self.budget()
         request = self.reply("I think we're good to start, although I'm a little concerned about performance.")

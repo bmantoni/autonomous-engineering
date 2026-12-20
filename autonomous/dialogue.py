@@ -8,6 +8,12 @@ from .owner_feedback import interpret
 WORDS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen".split()
 
 
+def counted_plan(count):
+    """Match only the full size of the current proposal."""
+    total = f"{count}|{WORDS[count - 1]}" if 1 <= count <= len(WORDS) else str(count)
+    return rf"\ball (?:{total}) milestones?\b"
+
+
 def control(body, count, approved):
     """Recognize common unqualified controls without a model call."""
     value = " ".join(body.lower().replace("’", "'").split()).rstrip(".!")
@@ -23,6 +29,8 @@ def control(body, count, approved):
         return ("clarify", None) if value.startswith(("resume", "continue")) else ("approve", count)
     if not approved:
         if value in ("approve", "approved", "i approve the plan", "approve the plan"):
+            return "approve", count
+        if re.fullmatch(r"(?:i )?approve " + counted_plan(count), value):
             return "approve", count
         prefix = re.fullmatch(r"(?:let's do|do|approve|go ahead with) (?:the )?first ([a-z]+|[0-9]{1,2}) milestones?", value)
         if prefix:
