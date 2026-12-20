@@ -1,4 +1,4 @@
-"""Exercise the actual workflow validators locally with synthetic model outputs."""
+"""Exercise the archived workflow validators locally with synthetic model outputs."""
 from contextlib import chdir
 import os
 import tempfile
@@ -10,7 +10,7 @@ import yaml
 
 class SpikeWorkflow(unittest.TestCase):
     def test_checkpoint_sequence(self):
-        jobs = yaml.load(Path(".github/workflows/spike.yml").read_text(encoding="utf-8-sig"), Loader=yaml.BaseLoader)["jobs"]
+        jobs = yaml.load(Path("tests/fixtures/workflows/spike.yml").read_text(encoding="utf-8-sig"), Loader=yaml.BaseLoader)["jobs"]
         with tempfile.TemporaryDirectory() as directory, chdir(directory):
 
             seed = 12345
