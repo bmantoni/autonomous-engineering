@@ -4,6 +4,14 @@
 
 The owner should be able to return after a week and answer four questions. What has been verified? What remains? What is blocked? What happens next, and does it need my approval?
 
+## What the completion comment means
+
+At the end of an approved group, the controller links the draft diff and the latest verified run. It reports the completed count, names the checks from the signed receipt and shows the budget at that checkpoint. A partial approval stops at the next milestone. A pending question or registered operation keeps its own decision prompt.
+
+When the whole plan passes, the final implementation agent can recommend one concrete check or decision that falls outside hosted verification. This uses its existing call. The controller quotes the suggestion separately from verified results. It falls back to the plan's risk when advice is absent or unsuitable, including older receipts and manual handoffs. Advice carries no execution authority.
+
+Compare the draft with the issue criteria. Check any environment-specific behavior before merging. The comment gives the exact inputs for an optional independent review, or suggests manual review when the budget is empty. No review, deployment, merge or spending starts from the notice.
+
 ## Where to look
 
 | Question | Record | Maintained by |

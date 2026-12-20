@@ -203,7 +203,7 @@ def isolated(project):
 def candidate(project, request, raw):
     require(len(raw.encode()) <= ANSWER_LIMIT and not raw.startswith("\ufeff"), "Invalid response size")
     response = _json(raw)
-    fields(response, "summary", "edits", "blockers")
+    fields(response, "summary", "edits", "blockers", *(["next_step"] if "next_step" in response else []))
     blockers = response["blockers"]
     require(type(blockers) is list and len(blockers) <= 4 and
             all(text(s).isprintable() and len(s) <= 400 for s in [response["summary"], *blockers])

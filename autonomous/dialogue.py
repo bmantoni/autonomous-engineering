@@ -118,6 +118,64 @@ def overview(items, notes):
     return visible, extra
 
 
+def public_suggestion(value):
+    """Omit unusable advice without rejecting an otherwise valid implementation."""
+    from .planner import line, PlanTextError
+    from .planning_context import SECRET
+    try:
+        line(value, 300)
+    except PlanTextError:
+        return None
+    if SECRET.search(value) or re.search(r"[/\\]|#[0-9]|\bwww\.", value, re.I):
+        return None
+    return value
+
+
+def completion(head, items, state, record):
+    """Distinguish verified work, advisory guidance and actions the owner controls."""
+    from .operation_question import prose
+    repo = "https://github.com/" + state["repository"]
+    done = len(state["handoffs"])
+    total = len(items)
+    pr = state["pr"]
+    run = state["handoffs"][-1]["run"]
+    checks = ", ".join(prose(c["name"]) for c in record["report"]["checks"])
+    lines = [f"<!-- ae-review {head} -->",
+             f"**{done} of {total} milestones verified** · [View changes]({repo}/pull/{pr}/files)",
+             f"Latest milestone · {prose(items[done-1]['title'])}\n\n"
+             f"[Checks passed]({repo}/actions/runs/{run}) · {checks}"]
+    if done < total:
+        lines.append(f"Approval stops here. Milestone {done+1} is still pending — "
+                     + prose(items[done]["title"]) + ".")
+        pending = pending_questions(items, state)
+        if pending:
+            lines.append("**Owner decision**\n\n" + "\n".join("> " + prose(q) for q in list(pending.values())[:3]))
+        else:
+            lines.append("Review the remaining scope before authorizing more work. "
+                         "Continuing this run cannot extend the approval.")
+    else:
+        lines.append("**Next** · Review the draft against the acceptance criteria "
+                     f"in [issue #{state['issue']}]({repo}/issues/{state['issue']}).")
+        advice = public_suggestion(record.get("next_step"))
+        if advice:
+            lines.append("**Suggested follow-up from the implementation agent**\n\n> " + prose(advice))
+        else:
+            lines.append("**From the plan** · Check what the hosted tests may have missed.\n\n> "
+                         + prose(items[-1]["risk"]))
+        lines.append("Verification leaves independent code review and the merge decision to the owner.")
+    stats = record.get("usage")
+    if stats:
+        lines.append(f"{stats['remaining']} of {stats['limit']} calls remained at verification.")
+    if stats and not stats["remaining"]:
+        lines.append("Review the changes manually or renew the budget before requesting an independent review.")
+        return "\n\n".join(lines)
+    lines.append(f"For an independent review (one budgeted call), open "
+                 f"[Review engineering plans]({repo}/actions/workflows/plan-review.yml) on main. "
+                 f"Select `code-review`, enter PR `{pr}` and draft SHA `{head}`, "
+                 "and leave the comment field blank.")
+    return "\n\n".join(lines)
+
+
 def message(head, items, state, briefing=None):
     """Keep the approval request separate from validated advisory text."""
     lines = [f"<!-- ae-review {head} -->"]
@@ -143,7 +201,7 @@ def message(head, items, state, briefing=None):
     elif answers:
         lines.append("Answers recorded. The owner can select reconsider in Review engineering plans to request a new proposal within budget.")
     elif state.get("plan_review") and len(state.get("handoffs", [])) == state["plan_review"]["through"]:
-        lines.append("The approved milestones are complete. What should change before a new plan is reviewed?")
+        lines.append("The approved milestones are complete. Review the verified draft before proceeding.")
     elif state.get("plan_review"):
         lines.append("Work is paused. Should I continue within the existing approval, request changes or stop?")
     elif any(i["approval"] != "review" or not {"edit", "test"} <= set(i.get("capabilities", []))
