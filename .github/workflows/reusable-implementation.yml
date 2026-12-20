@@ -24,8 +24,7 @@ on:
         required: true
         type: string
     secrets:
-      OPENAI_API_KEY:
-        required: false
+      OPENAI_API_KEY: {required: false}
     outputs:
       head:
         value: ${{ jobs.publish.outputs.head }}

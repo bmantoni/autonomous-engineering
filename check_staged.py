@@ -26,7 +26,8 @@ def check(head, base):
         if "script" in spec:
             name = spec.pop("script")
             require("python" not in spec and re.fullmatch(r"[a-zA-Z0-9_-]+\.py", name), "Invalid script")
-            spec["python"] = f"EDITABLE = {policy['editable']!r}\n" + git(
+            variable = "PROTECTED" if "protected" in policy else "EDITABLE"
+            spec["python"] = f"{variable} = {policy[variable.lower()]!r}\n" + git(
                 "show", base + ":.engineering/" + name).decode()
     independent.validate(policy, dict(targets=paths, milestone=dict(capabilities=["test"])))
     with tempfile.TemporaryDirectory() as tmp:

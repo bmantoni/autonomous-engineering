@@ -2,8 +2,7 @@ name: Collect owner planning answers
 on:
   workflow_call:
     secrets:
-      OPENAI_API_KEY:
-        required: true
+      OPENAI_API_KEY: {required: true}
 permissions: {}
 jobs:
   receive:

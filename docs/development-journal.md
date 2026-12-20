@@ -334,3 +334,12 @@ The lesson for future changes is to put each control where it can answer a speci
 ## 2026-12-20 - Retiring the first hosted experiments
 
 The first worker and steering trials used fixed task branches and owner prompts. Two obsolete comment listeners still created skipped runs on unrelated conversations. We retired seven workflow definitions after checking callers and closed trial PRs. The collector and checkpoint tests read two of those definitions as code, so we kept their exact versions as [test fixtures](../tests/README.md). The [trial archive](trials/README.md) links to the remaining source at a fixed revision. Retiring an entry point can preserve its regression coverage without keeping its live trigger.
+
+
+## 2026-12-20 - Running our own checks as an adopter
+
+[Two hosted intake runs](https://github.com/bmantoni/autonomous-engineering/issues/101) produced one draft, one progress comment and the same checkpoint. Both skipped planning. Preparing for implementation exposed three problems that passing local tests did not reveal.
+
+The verifier scans every tracked blob. It read a following YAML field as a credential value in seven workflow declarations, and two tests contained synthetic assignments. We kept the detector intact, used equivalent inline declarations and built the test inputs at runtime. The parsed workflow documents matched their originals.
+
+The local staged checker assumed every script used an editable list. It now supplies the same policy variable as hosted verification. The offline runner also lacks Git history and nested Docker. We isolated those host-dependent tests by exact ID so new portable tests remain discoverable. A Windows rehearsal passed both checks. A live Linux run is still needed to verify the container build and resource limits.
