@@ -281,8 +281,52 @@ class Discussion(unittest.TestCase):
         self.flow.step()
         with tempfile.TemporaryDirectory() as tmp:
             chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
-        self.assertIn("approved milestones are complete", self.comments[-1]["body"])
+        self.assertIn("1 of 2 milestones verified", self.comments[-1]["body"])
+        self.assertIn("Milestone 2 is still pending", self.comments[-1]["body"])
+        self.assertIn(item(2)["title"], self.comments[-1]["body"])
         self.assertFalse(self.reply("Yes, continue"))
+
+    def test_completion_from_verified_worker(self):
+        self.budget()
+        self.reply("Approve")
+        self.flow.step()
+        self.flow.step(next_step="Check the exported package on the target device before release.")
+        before = self.task.head
+        with tempfile.TemporaryDirectory() as tmp:
+            chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
+        message = self.comments[-1]["body"]
+        for phrase in ("2 of 2 milestones verified", "check-2", "target device", "code-review",
+                       "PR `18`", before, "2 of 4 calls", "issue #11"):
+            self.assertIn(phrase, message)
+        self.assertNotIn("new plan", message)
+        self.assertEqual(self.task.head, before)
+        self.assertEqual(len(self.flow.chain.ledger.records()), 2)
+
+    def test_completion_at_limit_offers_manual_review(self):
+        self.budget(2)
+        self.reply("Approve")
+        self.flow.step()
+        self.flow.step(next_step="Visit https://example.com")
+        with tempfile.TemporaryDirectory() as tmp:
+            chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
+        body = self.comments[-1]["body"]
+        self.assertIn("0 of 2 calls", body)
+        self.assertIn("manually", body)
+        self.assertNotIn("example.com", body)
+        self.assertNotIn("code-review", body)
+
+    def test_completion_legacy_and_invalid_advice(self):
+        for value in (None, {}, "x"*301, "@owner", "Go to https://example.org", "a\\b", "a\\nb",
+                      "/merge", "token=abcdefghijk", "See #123"):
+            self.assertIsNone(dialogue.public_suggestion(value))
+        self.budget()
+        self.reply("Approve")
+        self.flow.step()
+        self.flow.step()
+        with tempfile.TemporaryDirectory() as tmp:
+            chat.notify(self.api, Path(tmp), dict(self.env, PR="18", ISSUE="11"))
+        self.assertIn("From the plan", self.comments[-1]["body"])
+        self.assertNotIn("new plan", self.comments[-1]["body"])
 
     def test_whole_approval_and_prefix(self):
         self.assertEqual(self.reply("Looks good, go ahead!")["slots"], [1, 2])

@@ -1,5 +1,11 @@
 # Development journal
 
+## December 20, 2026 · What should the owner do after the last worker?
+
+[All five steps passed](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/93#issuecomment-7893820800), yet the notice asked about a new plan. The meaningful next steps were source review and a real platform check. Both found problems that the hosted tests missed. The reviewer found two filesystem race risks. The native check rejected valid input and exposed errors in the documented test setup.
+
+Use the worker's existing context to suggest one remaining check, and the controller's receipt to say exactly what passed. Keep the two visibly separate. A suggestion cannot prove the check ran or grant the next action. An approved prefix should instead identify what is waiting. The approach adds no inference call and preserves the existing operation prompts.
+
 ## December 20, 2026 · A successful recovery can still miss the notice
 
 The [first dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50672044365) recorded the interruption but returned success without posting. A [second dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50672215743) restored the notice without another reservation. A test returning the previous PR head immediately after the branch update reproduced the symptom. The live response was not logged, so this is a likely explanation. Carry the confirmed commit into notification and verify the live branch still points there.

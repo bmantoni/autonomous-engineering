@@ -400,6 +400,16 @@ def notify(api, root, env, *, recorded_head=None):
     elif operation_question.boundary(state, items):
         body = operation_question.question(api, env["GITHUB_SHA"], head, state, items)
         require(api(f"/git/ref/heads/{state['branch']}")["object"]["sha"] == head, "Draft advanced")
+    elif (state.get("automatic") and state["activity"] == "verify"
+          and len(state["handoffs"]) == state["plan_review"]["through"]):
+        from .controller import receipt_name
+        path = f"{base}/{receipt_name(step)}"
+        record = _json(read_file(api, path, head, 32000))
+        report = record["report"]
+        require(digest(record) == step["receipt"] and report["outcome"] == "PASSED"
+                and report["checks"] and all(c["status"] == "passed" for c in report["checks"])
+                and all(h["outcome"] == "PASSED" for h in state["handoffs"]), "Wrong completion receipt")
+        body = dialogue.completion(head, items, state, record)
     else:
         body = dialogue.message(head, items, state)
     api(f"/issues/{pr}/comments", "POST", body=body)

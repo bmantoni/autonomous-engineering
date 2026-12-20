@@ -104,6 +104,12 @@ def publish(api, env, request, raw, handoff, report):
     require(digest(report) == digest(trusted), "Result does not match candidate")
     record = dict(report=trusted, scope=row, ledger=request["ledger"], policy_revision=env["GITHUB_SHA"],
                   usage=usage(rows, row["expires"], row["limit"]))
+    if trusted["outcome"] == "PASSED" and not repair and n == len(items):
+        from .dialogue import public_suggestion
+        suggestion = public_suggestion(_json(raw).get("next_step"))
+        if suggestion:
+            # Advisory only. Bind to the signed checkpoint, outside the test report.
+            record["next_step"] = suggestion
     return commit_record(api, state, record, files if trusted["outcome"] == "PASSED" else {}, guard=guard)
 
 

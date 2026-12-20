@@ -65,12 +65,12 @@ class Progression(unittest.TestCase):
         return implementation.claim(self.api, self.env, self.env["ANCHOR"], self.f.head,
                                     18, 11, "none", lambda: getattr(self, "now", NOW), preflight=preflight)
 
-    def step(self, status="passed"):
+    def step(self, status="passed", **advice):
         request = self.claim()
         n = request["number"]
         self.assertEqual(self.check["checks"][0]["name"], f"check-{n}")
         before = self.chain.files().get("main.py", "")
-        raw = json.dumps(dict(summary="Proposed change", blockers=[],
+        raw = json.dumps(dict(summary="Proposed change", blockers=[], **advice,
                               edits=[dict(path="main.py", before=before, after=f"value = {n}\n")]))
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
