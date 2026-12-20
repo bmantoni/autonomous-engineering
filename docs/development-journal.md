@@ -1,5 +1,11 @@
 # Development journal
 
+## December 20, 2026 · Review the workflow the owner will use
+
+[A review](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/93#issuecomment-7893999776) emphasized two concurrent directory substitution scenarios. Both assumed a malicious process could modify a private working directory. Meanwhile a real run failed on a valid input and the documented example could not complete. Asking for every plausible hardening measure made the more consequential defects harder to see.
+
+Start with the owner's acceptance criteria and ordinary use. Require evidence of a relevant trust boundary or regression before treating a concern as a defect. Keep unresolved material risks visible. Reconsidering a finding can mean explaining why the operating assumptions rule it out. The controller still checks the full prior list.
+
 ## December 20, 2026 · What should the owner do after the last worker?
 
 [All five steps passed](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/93#issuecomment-7893820800), yet the notice asked about a new plan. The meaningful next steps were source review and a real platform check. Both found problems that the hosted tests missed. The reviewer found two filesystem race risks. The native check rejected valid input and exposed errors in the documented test setup.

@@ -173,6 +173,10 @@ class Isolation(unittest.TestCase):
         self.assertIn("code-review", jobs["review_claim"]["if"])
         self.assertEqual(jobs["reviewer"]["permissions"], {"contents": "read"})
         self.assertEqual(jobs["reviewer"]["steps"][-1]["with"]["permission-profile"], ":read-only")
+        prompt = jobs["reviewer"]["steps"][-1]["with"]["prompt"]
+        for principle in ("acceptance criteria", "documented operating model", "observable impact",
+                          "Zero findings is valid", "demonstrably inapplicable", "Keep credible unresolved"):
+            self.assertIn(principle, prompt)
         self.assertNotIn("OPENAI_API_KEY", str(jobs["post_review"]))
         self.assertNotIn("contents: write", str(jobs["reviewer"]))
 

@@ -4,6 +4,14 @@
 
 The goal is an informed decision about a specific change. A fresh reviewer can find something new on every pass. Repeating until no one has a suggestion can spend the entire allowance on polish and obscure the original risk.
 
+## Decide what deserves a finding
+
+Start with the assigned outcome. Trace a realistic user path against the acceptance criteria for completed work and check integration with the current base. For each finding, name a supported scenario, the failure and its impact. An unverified assumption can be a useful check in the summary. A review with no findings is a valid result.
+
+For security issues, establish who controls the input, what access they already have and what extra harm the change enables. A trusted single-user tool still needs to reject malformed data and prevent accidental overwrites. A shared service can require stronger isolation. Do not invent a deployment model or let a document override explicit requirements.
+
+Reserve blocker for an unusable core path or imminent serious harm, major for material failures in supported use and minor for smaller actionable defects. Reassess earlier findings against evidence. Explain whether each closed concern was fixed or proved inapplicable. The controller still requires every prior finding to be accounted for.
+
 ## Choose a path after review
 
 | Situation | Owner choice | Outcome |
