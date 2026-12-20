@@ -58,7 +58,7 @@ class Draft(unittest.TestCase):
         with self.assertRaises(ValueError):
             code_review.claim(self.api, dict(self.env, GITHUB_RUN_ID="314"), packet, self.chat.flow.now)
         raw = json.dumps(dict(summary="Inspect packaging.", resolved=[], findings=[
-            dict(prior=0, severity="major", tree="base", path="build.py", line=12, detail="Missing import.")]))
+            dict(prior=0, basis="trace", severity="major", tree="base", path="build.py", line=12, detail="Missing import.")]))
         code_review.publish(self.api, self.env, packet, ticket, raw, self.chat.flow.now)
         self.assertIn("base/build.py#L12", self.chat.comments[-1]["body"])
         self.assertEqual(self.head, self.chat.task.head)
@@ -69,6 +69,26 @@ class Draft(unittest.TestCase):
         self.chat.task.pull["head"]["sha"] = "a"*40
         with self.assertRaises(ValueError):
             code_review.publish(self.api, self.env, packet, ticket, raw, self.chat.flow.now)
+
+    def test_uncertain_major_and_minor_never_request_correction(self):
+        from autonomous.manual_review import FINDING
+        packet = code_review.context(self.api, self.env, self.event)
+        now = self.chat.flow.now
+        ticket = code_review.claim(self.api, self.env, packet, now)
+        raw = json.dumps(dict(summary="Supported use checks out.", resolved=[], findings=[
+            dict(prior=0, basis="uncertain", severity="major", tree="head", path="main.py",
+                 line=1, detail="Check the platform command on the target machine."),
+            dict(prior=0, basis="trace", severity="minor", tree="head", path="main.py",
+                 line=2, detail="Clarify the message.")]))
+        code_review.publish(self.api, self.env, packet, ticket, raw, now)
+        body = self.chat.comments[-1]["body"]
+        self.assertIsNone(FINDING.search(body))
+        self.assertIn("No correction requested", body)
+        self.assertNotIn("/handoff", body)
+        self.assertNotIn("**major**", body)
+        self.assertIn("Check the platform", body)
+        with self.assertRaisesRegex(ValueError, "Invalid review basis"):
+            code_review.render(packet, raw.replace("uncertain", "guessed"))
 
     def test_owner_and_current_revision_required(self):
         for change in (dict(GITHUB_ACTOR="other"), dict(GITHUB_RUN_ATTEMPT="2"),
@@ -177,16 +197,27 @@ class Isolation(unittest.TestCase):
         for principle in ("acceptance criteria", "documented operating model", "observable impact",
                           "Zero findings is valid", "demonstrably inapplicable", "Keep credible unresolved"):
             self.assertIn(principle, prompt)
+        schema = json.loads(jobs["reviewer"]["steps"][-1]["with"]["output-schema"])
+        item = schema["properties"]["findings"]["items"]
+        self.assertIn("basis", item["required"])
+        self.assertEqual(set(item["properties"]["basis"]["enum"]), {"recorded", "trace", "uncertain"})
+        for phrase in ("whole change in one pass", "regressions introduced by the fix", "use uncertain"):
+            self.assertIn(phrase, prompt)
         self.assertNotIn("OPENAI_API_KEY", str(jobs["post_review"]))
         self.assertNotIn("contents: write", str(jobs["reviewer"]))
 
     def test_bounded_jobs_use_verified_heads(self):
         jobs = yaml.safe_load(Path(".github/workflows/reusable-plan-review.yml").read_text())["jobs"]
-        for name, prior in [("first_review", "execute"), ("final_review", "final_correction")]:
-            self.assertEqual(jobs[name]["uses"], "./.github/workflows/reusable-code-review.yml")
-            self.assertEqual(jobs[name]["with"]["head"], "${{ needs." + prior + ".outputs.head }}")
-            self.assertIn("needs." + prior + ".result == 'success'", jobs[name]["if"])
+        first = jobs["first_review"]
+        self.assertEqual(first["uses"], "./.github/workflows/reusable-code-review.yml")
+        self.assertEqual(first["with"]["head"], "${{ needs.execute.outputs.head }}")
+        self.assertIn("needs.execute.result == 'success'", first["if"])
         self.assertIn("/review-loop ", jobs["first_review"]["if"])
-        self.assertIn("needs.first_review.outputs.followup != ''", jobs["final_correction"]["if"])
-        self.assertEqual(jobs["final_correction"]["permissions"]["pull-requests"], "read")
-        self.assertFalse(any("final_review" in str(job.get("needs")) for job in jobs.values()))
+        self.assertNotIn("final_correction", jobs)
+        self.assertNotIn("final_review", jobs)
+        self.assertNotIn("/handoff-fix", jobs["first_review"]["if"])
+        self.assertIn("/handoff-review ", jobs["first_review"]["if"])
+        for name in ("reusable-plan", "reusable-plan-review"):
+            text = Path(f".github/workflows/{name}.yml").read_text()
+            self.assertIn("shortest supported user journey", text)
+            self.assertIn("Defer optional hardening", text)

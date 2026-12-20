@@ -1,5 +1,11 @@
 # Development journal
 
+## December 20, 2026 · Make review optional in practice
+
+[AE #108](https://github.com/bmantoni/autonomous-engineering/issues/108) followed a trial where each correction revealed another [predicted failure](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/93#issuecomment-7894692660). A missing property was real. The predicted failure did not reproduce in either installed shell. We had also written a broader requirement than the owner needed. Each local handoff incurred a review call, even when the owner could verify the fix directly.
+
+[PR #109](https://github.com/bmantoni/autonomous-engineering/pull/109) changes issue drafting, initial planning and replanning together. Ask what can fail in the actual setting. Review related issues together, separate optional checks from corrections and limit each requested loop to one pair. Owners can now return a local fix for verification alone. We retain independent verification and keep serious evidence visible. Future trials should measure unnecessary follow-ups and missed defects alongside cost.
+
 ## December 20, 2026 · Review the workflow the owner will use
 
 [A review](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/93#issuecomment-7893999776) emphasized two concurrent directory substitution scenarios. Both assumed a malicious process could modify a private working directory. Meanwhile a real run failed on a valid input and the documented example could not complete. Asking for every plausible hardening measure made the more consequential defects harder to see.

@@ -179,7 +179,7 @@ class Progression(unittest.TestCase):
     def publish_correction(self, status):
         request = self.claim()
         self.last_request = request
-        self.assertEqual(request["milestone"]["findings"], self.reviews[-1]["body"].split("\n\n**Finish locally")[0])
+        self.assertEqual(request["milestone"]["findings"], self.reviews[-1]["body"].split("\n\n**Finish locally")[0].split("\n\n<details>")[0])
         self.assertEqual(request["scope"]["repair"], self.reviews[-1]["id"])
         with self.assertRaises(ValueError):
             self.claim()
@@ -213,21 +213,34 @@ class Progression(unittest.TestCase):
         packet = code_review.context(remote, self.env, json.loads(self.event.read_text()))
         ticket = code_review.claim(remote, self.env, packet, NOW)
         raw = json.dumps(dict(summary="Checked.", resolved=[] if prior else [f["id"] for f in packet["previous"]], findings=[dict(prior=prior,
-            severity=severity, tree="head", path=path, line=1, detail="Incorrect value.")]))
+            basis="trace", severity=severity, tree="head", path=path, line=1, detail="Incorrect value.")]))
         return code_review.publish(remote, self.env, packet, ticket, raw, NOW)
+
+    def test_worker_receives_only_material_findings_from_mixed_review(self):
+        self.loop()
+        self.reviews[0]["body"] += "\n\n**For owner judgment. No retry or acknowledgment required.**\n\n- Check an assumption."
+        request = self.claim()
+        self.assertIn("incorrect", request["milestone"]["findings"])
+        self.assertNotIn("Check an assumption", request["milestone"]["findings"])
 
     def test_stalled_review_stops_and_offers_local_handoff(self):
         self.loop()
         self.publish_correction("passed")
         self.assertIsNone(self.review_pass(prior=1))
         body = self.reviews[-1]["body"]
-        for text in ("No progress", "/handoff-review", "/proceed-review", "check_staged.py",
+        for text in ("No further attempts", "/handoff-fix", "/handoff-review", "/proceed-review", "check_staged.py",
                      "git fetch origin main refs/pull/18/head", "previous item 1"):
             self.assertIn(text, body)
 
     def test_owner_handoff_replays_with_only_review_charged(self):
+        self.owner_handoff(True)
+
+    def test_verification_only_handoff_with_no_paid_slots_left(self):
+        self.owner_handoff(False)
+
+    def owner_handoff(self, review):
         from autonomous import collaboration, draft, autonomy_pool
-        self.loop(3)
+        self.loop(3 if review else 2)
         sha = "9"*40
         parent = self.task.head
         self.task.commits[sha] = "new-tree"
@@ -238,7 +251,7 @@ class Progression(unittest.TestCase):
                 return dict(sha=sha, parents=[dict(sha=parent)])
             return api(path, *args, **kwargs)
         self.api = remote
-        self.resume_comment["body"] = f"/handoff-review {parent} {sha}"
+        self.resume_comment["body"] = ("/handoff-review" if review else "/handoff-fix") + f" {parent} {sha}"
         event = dict(self.f.event, comment=self.resume_comment)
         self.event.write_text(json.dumps(event))
         with tempfile.TemporaryDirectory() as tmp:
@@ -260,9 +273,14 @@ class Progression(unittest.TestCase):
             verified_publication.publish(self.api, self.env, request, raw.replace("3", "4"), hand, report)
         verified_publication.publish(self.api, self.env, request, raw, hand, report)
         self.assertEqual(self.chain.files()["main.py"], "value = 3\n")
-        self.assertIsNone(self.review_pass(prior=1))
-        self.assertIn("Owner handoff reviewed", self.reviews[-1]["body"])
-        stats = autonomy_pool.usage(self.chain.ledger.records(), END, 3)
+        if review:
+            self.assertIsNone(self.review_pass(prior=1))
+            self.assertIn("Owner handoff reviewed", self.reviews[-1]["body"])
+        else:
+            with self.assertRaisesRegex(ValueError, "Verification only"):
+                self.review_pass(prior=1)
+            self.assertEqual(len(self.chain.ledger.records()), 3)
+        stats = autonomy_pool.usage(self.chain.ledger.records(), END, 3 if review else 2)
         self.assertEqual((stats["remaining"], stats["counts"]["execution"]), (0, 2))
         draft.authenticated(self.api, "org/project", self.env["GITHUB_SHA"], 18, self.task.head)
 
@@ -288,15 +306,32 @@ class Progression(unittest.TestCase):
         self.assertIn("accepted remaining risk from review 699", messages[0])
         self.assertEqual(len(self.chain.ledger.records()), 2)
 
+    def legacy_second_pass(self):
+        # Previous releases issued a marker for a second pass. Keep testing replay.
+        from autonomous.repair import marker
+        self.assertIsNone(self.review_pass())
+        self.assertNotIn("ae-loop", self.reviews[-1]["body"])
+        self.reviews[-1]["body"] += "\n\n" + marker(204, 1)
+
+    def test_new_major_cannot_chain_another_pair(self):
+        self.loop()
+        self.publish_correction("passed")
+        self.assertIsNone(self.review_pass())
+        self.assertIn("No further attempts", self.reviews[-1]["body"])
+        self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
+        with self.assertRaisesRegex(ValueError, "Unrelated review"):
+            self.claim()
+        self.assertEqual(len(self.chain.ledger.records()), 4)
+
     def test_bounded_loop_replays_both_repairs(self):
         from autonomous.draft import authenticated
         self.loop()
         self.publish_correction("passed")
-        self.assertEqual(self.review_pass(), 702)
+        self.legacy_second_pass()
         self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
         self.publish_correction("passed")
         self.assertIsNone(self.review_pass("blocker"))
-        self.assertIn("Pass limit reached", self.reviews[-1]["body"])
+        self.assertIn("No further attempts", self.reviews[-1]["body"])
         self.env.update(ANCHOR=self.task.head, FOLLOWUP="703")
         with self.assertRaisesRegex(ValueError, "Unexpected correction pass"):
             self.claim()
@@ -309,7 +344,7 @@ class Progression(unittest.TestCase):
     def test_followup_requires_original_loop_and_current_review(self):
         self.loop()
         self.publish_correction("passed")
-        self.assertEqual(self.review_pass(), 702)
+        self.legacy_second_pass()
         self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
         self.reviews[-1]["body"] = self.reviews[-1]["body"].replace("ae-loop 204", "ae-loop 205")
         with self.assertRaisesRegex(ValueError, "Unrelated review"):
@@ -328,7 +363,7 @@ class Progression(unittest.TestCase):
         from autonomous import collaboration, draft
         self.loop(7)
         self.publish_correction("passed")
-        self.assertEqual(self.review_pass(), 702)
+        self.legacy_second_pass()
         self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
         diagnostic = "error tests.demo PermissionError L10"
         self.publish_correction(dict(status="nonzero-exit", diagnostics=[diagnostic]))
@@ -397,7 +432,7 @@ class Progression(unittest.TestCase):
         self.publish_correction("passed")
         self.assertIsNone(self.review_pass("minor"))
         self.env.update(ANCHOR=self.task.head, FOLLOWUP="702")
-        with self.assertRaisesRegex(ValueError, "No in-scope"):
+        with self.assertRaisesRegex(ValueError, "Missing matching findings"):
             self.claim()
 
     def test_out_of_scope_does_not_continue(self):

@@ -4,6 +4,10 @@
 
 A second agent should be able to take over without the first agent's chat history. A reviewer should be able to disagree with the implementer. Use a fresh run for each role and pass the smallest durable record that explains what was authorized, what changed and how to check it.
 
+## Plan for actual use
+
+Start with who will use the change, where they will use it and the result they can observe. For each safeguard, explain a realistic failure and its consequence. A personal tool might need to prevent accidental overwrites. A public service may also need to isolate users. Preserve explicit requirements and existing guardrails. Keep optional hardening out of the acceptance criteria. Cover the ordinary path and related edge cases together in the smallest useful milestone. Apply the same standard when revising a plan.
+
 ## What crosses each boundary
 
 | Participant | Reads | Hands forward |
