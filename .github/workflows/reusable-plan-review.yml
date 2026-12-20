@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
+          ref: e079425b2cce2cafcbf4fb4b3b3f777892412414
           persist-credentials: false
       - id: decision
         name: Validate and route the current owner reply
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
+          ref: e079425b2cce2cafcbf4fb4b3b3f777892412414
           persist-credentials: false
       - id: resolve
         run: python -B -m autonomous.collaboration
@@ -156,7 +156,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
+          ref: e079425b2cce2cafcbf4fb4b3b3f777892412414
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -285,7 +285,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
+          ref: e079425b2cce2cafcbf4fb4b3b3f777892412414
           persist-credentials: false
       - run: python -B -m autonomous.reproposal
         env:
@@ -320,6 +320,37 @@ jobs:
       head: ${{ needs.record.outputs.anchor || needs.review.outputs.anchor }}
       check: none
       publish: true
+  recover:
+    needs: [review, record, execute]
+    if: >-
+      always() && github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      ((github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'recover') ||
+       (github.event_name == 'issue_comment' && needs.review.result == 'success' &&
+        needs.execute.result != 'skipped' && !startsWith(github.event.comment.body, '/fix-review ') &&
+        !startsWith(github.event.comment.body, '/review-loop ') && !startsWith(github.event.comment.body, '/resume-review ') &&
+        !startsWith(github.event.comment.body, '/handoff-review ')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: plan-review-${{ github.event.issue.number || github.event.inputs.pr }}
+    permissions:
+      actions: read
+      contents: write
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bmantoni/autonomous-engineering
+          ref: e079425b2cce2cafcbf4fb4b3b3f777892412414
+          persist-credentials: false
+      - run: python -B -m autonomous.interruption
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.execute.result }}
+          PR: ${{ github.event.issue.number || github.event.inputs.pr }}
+          ISSUE: ${{ needs.record.outputs.issue || needs.review.outputs.issue }}
   notify:
     needs: [review, record, execute, final_correction]
     if: >-
@@ -335,7 +366,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
+          ref: e079425b2cce2cafcbf4fb4b3b3f777892412414
           persist-credentials: false
       - run: python -B -m autonomous.collaboration
         env:
