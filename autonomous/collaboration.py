@@ -205,7 +205,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     failed = state["activity"] == "fail" and state["status"] == "BLOCKED" and not state.get("repairs")
     if body.startswith("/handoff-milestone"):
         require(failed and manual and manual[1] == head and not ticket, "Expected the failed draft head")
-    retry = failed and (manual or body == f"/resume-plan {head}")
+    natural = failed and dialogue.retry_message(body)
+    retry = failed and (manual or natural or body == f"/resume-plan {head}")
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:
         return {}
     review = state.get("plan_review")
@@ -248,7 +249,9 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         return {}
     qid = question(comments, head, cid)
     choice, through = dialogue.control(body, len(items), bool(review))
-    if manual:
+    if natural:
+        require(qid and not ticket, "Reply to the latest failure notice")
+    if manual or natural:
         choice = "resume"
     if body.startswith("/resume-plan "):
         require(review and body == f"/resume-plan {head}", "Wrong resume head")
@@ -306,7 +309,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         elif not review or not single or len(state.get("handoffs", [])) >= review["through"]:
             choice = "clarify"
     updated = task.apply(state["revision"], "dialogue", parent=head, comment=cid, digest=digest(body),
-                         intent=choice, answers=indices, reply=body if indices or manual else None, **extra,
+                         intent=choice, answers=indices, reply=body if indices or manual or natural else None, **extra,
                          next_action="Recheck authorization before continuing." if choice == "resume"
                          else "Review the latest owner discussion on the draft.")
     require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000,
@@ -371,7 +374,24 @@ def notify(api, root, env):
         path = f"{base}/verification/{step['milestone']}-{step['run']}.json"
         record = _json(read_file(api, path, head, 32000))
         require(digest(record) == step["receipt"], "Changed failure receipt")
+        recent = api(f"/issues/{pr}/comments?per_page=100&sort=created&direction=desc")
+        if question(recent, head, 2**63):
+            return
         body = dialogue.failure(head, step["milestone"], record["report"])
+        from .autonomy_pool import summary
+        done = step["milestone"] - 1
+        preserved = (f"Milestones 1–{done} remain verified. " if done > 1 else
+                     "Milestone 1 remains verified. " if done else "")
+        body += (f"\n\n{preserved}"
+                 f"[Workflow run](https://github.com/{repo}/actions/runs/{step['run']})"
+                 f"\n\n{summary(record['usage'])} at checkpoint."
+                 "\n\n**To continue** reply **Try again** in a new PR comment. This requests one new "
+                 "implementation attempt, then later approved milestones can continue within budget. "
+                 "For guidance, add a blank line followed by `Guidance: …`. No automatic retry."
+                 f"\n\nFor a local fix, branch from `{head}`, push one child commit within the approved paths "
+                 f"and reply `/handoff-milestone {head} FIX_SHA` with the full commit ID. "
+                 "AE verifies it without a generation call."
+                 f"\n\n<details><summary>Exact retry command</summary>\n\n`/resume-plan {head}`\n\n</details>")
     elif operation_question.boundary(state, items):
         body = operation_question.question(api, env["GITHUB_SHA"], head, state, items)
         require(api(f"/git/ref/heads/{state['branch']}")["object"]["sha"] == head, "Draft advanced")

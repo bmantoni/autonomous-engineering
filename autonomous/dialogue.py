@@ -58,9 +58,25 @@ def pending_questions(items, state):
             if str(n) not in state.get("answers", {})}
 
 
+def retry_message(body):
+    """An explicit retry, optionally followed by a separate guidance paragraph."""
+    command, _, guidance = body.strip().replace("\r\n", "\n").partition("\n\n")
+    return (re.fullmatch(r"(?:please )?(?:try again|retry|retry this milestone)[.!]?", command, re.I)
+            and (not guidance or (guidance.startswith("Guidance: ") and len(guidance) <= 800)))
+
+
 def failure(head, milestone, report):
     """Quote untrusted explanations as inert text, separate from check results."""
     lines = [f"<!-- ae-review {head} -->", f"Milestone {milestone} stopped. No edits were published."]
+    if report.get("interruption"):
+        reason = {
+            "claim": "The worker stopped during setup.",
+            "model": "The implementation worker did not finish.",
+            "check": "AE could not accept the worker handoff. A safety or format check may have rejected the response before independent verification.",
+            "verify": "Independent verification did not finish.",
+            "publish": "Publication did not finish.",
+        }.get(report["interruption"], "The worker stopped before recording a result.")
+        return "\n\n".join(lines + [reason])
     if report["blocked"]:
         lines.append("The worker reported a blocker.")
         for reason in report.get("blockers", []):
@@ -76,8 +92,6 @@ def failure(head, milestone, report):
             detail.append(hints[status])
         detail.extend("  - \u0060" + d + "\u0060" for d in check.get("diagnostics", []))
         lines.append("\n".join(detail))
-    lines.append("No automatic retry. After addressing the cause, the owner can retry within the "
-                 f"original approval and remaining budget with \u0060/resume-plan {head}\u0060.")
     return "\n\n".join(lines)
 
 
@@ -162,7 +176,8 @@ def transition(state, data):
         command = "/resume-plan " + data["parent"]
         if data["reply"] is not None:
             match = MILESTONE.fullmatch(data["reply"])
-            require(match and match[1] == data["parent"], "Wrong milestone handoff")
+            require((match and match[1] == data["parent"]) or retry_message(data["reply"]),
+                    "Wrong milestone handoff")
             command = data["reply"]
         failed = state["handoffs"][-1]
         require(choice == "resume" and failed.get("stage") == failed["milestone"]

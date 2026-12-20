@@ -1,5 +1,11 @@
 # Development journal
 
+## December 20, 2026 · A rejected handoff left the owner guessing
+
+[The fourth worker](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50659875244) used its reservation. The scanner read a call returning a cleanup confirmation as a credential literal. The handoff stopped before verification, so the notifier had no receipt and the owner saw no next step. We reproduced the match and distinguished unquoted calls from literal values.
+
+An owner should be able to supervise from GitHub alone. Reconcile the signed reservation against the live task, preserve verified work and report the failed phase without echoing candidate code. Separate recording failure from spending again. Simulated runs covered a late recovery, a duplicate notification and a fresh owner retry with guidance. Hosted cancellation can still interrupt the reporter itself, so owners also need a free way to restore a missing notice.
+
 ## December 20, 2026 · Checking the count in an owner approval
 
 In a [live review](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50658549582), the owner approved all five milestones and confirmed a recommended approach. AE asked for approval again. Replaying the text with a correct model decision still failed. The controller treated any number outside a prefix such as “first two” as a competing limit. The [shorter reply](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50659875244) started execution on the same plan.

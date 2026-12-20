@@ -384,6 +384,84 @@ class Discussion(unittest.TestCase):
         self.assertEqual(self.state()["usage"]["counts"]["execution"], 2)
         self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
 
+    def test_interrupted_worker_and_guided_retry(self):
+        from autonomous import interruption
+        self.budget()
+        self.reply("I approve the plan")
+        self.flow.step()
+        request = self.flow.claim()
+        run = request["scope"]["run"]
+        base = self.base
+        def remote(path, *args, **kwargs):
+            if path.startswith(f"/actions/runs/{run}/attempts/1/jobs"):
+                return {"jobs": [{"name": "review / Approved worker 2 / check", "conclusion": "failure"}]}
+            return base(path, *args, **kwargs)
+        self.base = remote
+        env = dict(self.env, PR="18", ISSUE="11")
+        with self.assertRaises(ValueError):
+            interruption.main(self.api, dict(env, GITHUB_ACTOR="stranger"))
+        interruption.main(self.api, env)
+        self.assertEqual(self.state()["status"], "BLOCKED")
+        self.assertEqual(len(self.flow.chain.ledger.records()), 2)
+        self.assertIn("handoff", self.comments[-1]["body"])
+        self.assertIn("Try again", self.comments[-1]["body"])
+        count = len(self.comments)
+        interruption.main(self.api, env)
+        self.assertEqual(len(self.comments), count)
+        self.assertEqual(self.reply("Try again.\n\nGuidance: Check edge cases.")["slots"], [1])
+        result = self.flow.step()
+        self.assertEqual(result["scope"]["retry_of"], run)
+        self.assertIn("Check edge cases", result["retry_guidance"])
+        self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
+
+    def test_manual_reconciliation_requires_exact_head_and_failed_run(self):
+        from autonomous import interruption
+        self.budget()
+        self.reply("Approve")
+        request = self.flow.claim()
+        run = request["scope"]["run"]
+        base = self.base
+        prior = dict(id=run, event="issue_comment", head_branch="main", actor=dict(login="org"),
+                     run_attempt=1, status="in_progress", conclusion=None)
+        def remote(path, *args, **kwargs):
+            if path == f"/actions/runs/{run}":
+                return prior
+            if path.startswith(f"/actions/runs/{run}/attempts/1/jobs"):
+                return {"jobs": []}
+            return base(path, *args, **kwargs)
+        self.base = remote
+        env = dict(self.env, PR="18", GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ID="801")
+        def dispatch(head):
+            self.flow.event.write_text(json.dumps(dict(inputs=dict(pr="18", mode="recover", head=head))))
+            interruption.main(self.api, env)
+        with self.assertRaises(ValueError):
+            dispatch("0"*40)
+        with self.assertRaises(ValueError):
+            dispatch(self.task.head)
+        prior.update(status="completed", conclusion="failure")
+        dispatch(self.task.head)
+        count = len(self.comments)
+        dispatch(self.task.head)
+        self.assertEqual(len(self.comments), count)
+        self.assertEqual(self.reply("Try again")["slots"], [1, 2])
+        self.assertEqual(self.flow.step()["number"], 1)
+
+    def test_natural_retry_requires_current_notice(self):
+        self.budget()
+        self.reply("Approve")
+        self.flow.step("mismatch")
+        with self.assertRaises(ValueError):
+            self.reply("Try again")
+        self.assertFalse(self.reply("Try again if cheap"))
+        self.assertEqual(self.state()["status"], "BLOCKED")
+
+    def test_secret_detection_in_edits(self):
+        from autonomous.planning_context import SECRET
+        self.assertIsNone(SECRET.search("token = inputs.cleanup(job).confirmation"))
+        for value in ("token = abcdefghijk", "token = 'abcdefghi('", "api_key=sk-0123456789abcdefgh",
+                      "token = inputs.cleanup(password='abcdefghijk')", "Bearer abcdefghijklm"):
+            self.assertTrue(SECRET.search(value))
+
     def test_retry_continues_original_prefix(self):
         self.budget()
         self.reply("Looks good, go ahead")

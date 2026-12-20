@@ -17,7 +17,7 @@ SENSITIVE = re.compile(r"secret|credential|password|passwd|private[_-]?key|api[_
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-|hf_)[\w-]{16,}"
     r"|(?:AKIA|ASIA)[A-Z0-9]{16}|://[^/\s]+:[^/\s]+@|Bearer\s+[\w.-]{12,}"
-    r"""|(?:password|passwd|token|secret|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9_./+=-]{8,}""", re.I)
+    r"""|(?:password|passwd|token|secret|api[_-]?key)["']?\s*[:=](?!\s*[a-z_]\w*(?:\.[a-z_]\w*)*\()\s*["']?[a-z0-9_./+=-]{8,}""", re.I)
 
 
 def safe_path(path):

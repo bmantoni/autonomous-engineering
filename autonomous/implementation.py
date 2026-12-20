@@ -92,6 +92,11 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
         n = 1
     from .manual_review import implementation_item
     item = repair or implementation_item(state, items[n-1])
+    if state["activity"] == "dialogue" and state.get("failures") and not repair:
+        from .dialogue import retry_message
+        reply = (state["dialogue"][-1].get("reply") or "").replace("\r\n", "\n")
+        if retry_message(reply) and "\n\n" in reply:
+            context["retry_guidance"] = reply.partition("\n\n")[2]
     caps = set(item.get("capabilities", []))
     require("edit" in caps and caps <= {"inspect", "edit", "test"}
             and (check == "none" or "test" in caps), "Missing approved capabilities")
