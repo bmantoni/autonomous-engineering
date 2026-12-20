@@ -2,9 +2,6 @@ name: Propose one reviewed multi-file change
 on:
   workflow_call:
     inputs:
-      followup:
-        type: string
-        default: ''
       issue:
         required: true
         type: string
@@ -69,7 +66,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           path: controller
           persist-credentials: false
       - id: reserve
@@ -79,7 +76,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AUTONOMY_BUDGET: ${{ vars.AUTONOMY_BUDGET }}
           HEAD_SHA: ${{ inputs.head }}
-          FOLLOWUP: ${{ inputs.followup }}
           ANCHOR: ${{ inputs.head }}
           PROPOSAL: ${{ inputs.proposal }}
           ISSUE: ${{ inputs.issue }}
@@ -100,7 +96,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -120,7 +116,7 @@ jobs:
           rm -rf -- controller source
           git init -q project
       - id: worker
-        if: "!startsWith(github.event.comment.body, '/handoff-review ') && needs.claim.outputs.manual_answer == '' && !fromJSON(needs.claim.outputs.request).scope.manual"
+        if: "!startsWith(github.event.comment.body, '/handoff-review ') && !startsWith(github.event.comment.body, '/handoff-fix ') && needs.claim.outputs.manual_answer == '' && !fromJSON(needs.claim.outputs.request).scope.manual"
         uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
         with:
           permission-profile: ':read-only'
@@ -185,7 +181,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -221,7 +217,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -258,7 +254,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           path: controller
           persist-credentials: false
       - id: writer
@@ -269,6 +265,5 @@ jobs:
           ANSWER: ${{ needs.model.outputs.answer }}
           HANDOFF: ${{ needs.check.outputs.handoff }}
           REPORT: ${{ needs.verify.outputs.report }}
-          FOLLOWUP: ${{ inputs.followup }}
           ANCHOR: ${{ inputs.head }}
           GH_TOKEN: ${{ github.token }}
