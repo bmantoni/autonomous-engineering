@@ -77,7 +77,7 @@ def reconcile(api, root, env):
         require(not manual, "Use review recovery for a correction")
         return
     if state["activity"] == "fail":
-        return state["handoffs"][-1]["run"] if manual else None
+        return (state["handoffs"][-1]["run"], issue, head) if manual else None
     if not manual and state["status"] == "READY_FOR_REVIEW":
         return
     found = attempt(api, state, head)
@@ -110,19 +110,18 @@ def reconcile(api, root, env):
                   checks=[dict(name="worker", status="incomplete")], files={})
     record = dict(scope=row, ledger=ledger, report=report, usage=stats, policy_revision=env["GITHUB_SHA"])
     live(api, state, head)
-    commit_record(api, state, record, {})
-    return run
+    result = commit_record(api, state, record, {})
+    return run, issue, result["commit"]
 
 
 def main(api, env):
     from .collaboration import notify
     with tempfile.TemporaryDirectory() as tmp:
-        run = reconcile(api, Path(tmp), env)
-    if run:
-        pr = int(env["PR"])
-        issue = api(f"/pulls/{pr}")["head"]["ref"].split("-")[-1]
+        result = reconcile(api, Path(tmp), env)
+    if result:
+        run, issue, head = result
         with tempfile.TemporaryDirectory() as tmp:
-            notify(api, Path(tmp), dict(env, ISSUE=issue, GITHUB_RUN_ID=str(run)))
+            notify(api, Path(tmp), dict(env, ISSUE=issue, GITHUB_RUN_ID=str(run)), recorded_head=head)
 
 
 if __name__ == "__main__":

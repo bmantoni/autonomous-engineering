@@ -331,17 +331,22 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     return {}
 
 
-def notify(api, root, env):
+def notify(api, root, env, *, recorded_head=None):
     """Ask about the next decision only after a receipt from this run."""
     pr, issue = int(env["PR"]), int(env["ISSUE"])
     repo = env["GITHUB_REPOSITORY"].lower()
     pull = api(f"/pulls/{pr}")
-    head = pull["head"]["sha"]
+    # The PR snapshot can lag the confirmed ref write. Still verify the signed
+    # checkpoint and require the live task ref to match before commenting.
+    head = recorded_head or pull["head"]["sha"]
     require(pull["state"] == "open" and pull["draft"] and pull["base"]["ref"] == "main"
             and pull["head"]["repo"]["full_name"].lower() == repo
             and pull["head"]["ref"] == f"task/issue-{issue}", "Wrong task draft")
     _, base, doc = _load(api, root, repo, issue, head)
     state = doc["state"]
+    if recorded_head:
+        require(state["activity"] == "fail" and state["status"] == "BLOCKED"
+                and state["handoffs"][-1]["run"] == int(env["GITHUB_RUN_ID"]), "Wrong recovered failure")
     if state["activity"] not in ("verify", "fail") or state["status"] not in (
             "WAITING_FOR_INPUT", "BLOCKED", "READY_FOR_REVIEW"):
         return
