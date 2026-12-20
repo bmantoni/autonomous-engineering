@@ -121,6 +121,9 @@ def _check(rows):
                             "Expected latest interrupted correction on this exact draft")
                     key += ("after", r["interrupted"])
             if retry:
+                if "manual" in r:
+                    names.append("manual")
+                    require(re.fullmatch("[a-f0-9]{40}", r["manual"]), "Invalid manual retry")
                 names.append("retry_of")
                 require("stage" in r and key in keys and run not in chains, "Invalid retry")
                 key += (number(r["retry_of"]),)

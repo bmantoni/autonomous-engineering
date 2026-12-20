@@ -68,7 +68,8 @@ def publish(api, env, request, raw, handoff, report):
     else:
         require(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and n == 1, "Unexpected manual run")
         state, items = reviewed_plan(api, review, head, row["pr"])
-    item = repair or items[n-1]
+    from .manual_review import implementation_item
+    item = repair or implementation_item(state, items[n-1])
     decision = state["plan_review"]
     require(row["comment"] == decision["comment"] and row["through"] == decision["through"]
             and request["requirements"] == state["requirements"] and request["milestone"] == item

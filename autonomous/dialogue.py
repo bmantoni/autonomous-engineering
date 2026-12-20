@@ -149,11 +149,17 @@ def transition(state, data):
                   and previous[0]["digest"] == data["digest"])
     recovering = state["activity"] == "fail" and state["status"] == "BLOCKED"
     if recovering:
+        from .manual_review import MILESTONE
         from .scoped_worker import digest
+        command = "/resume-plan " + data["parent"]
+        if data["reply"] is not None:
+            match = MILESTONE.fullmatch(data["reply"])
+            require(match and match[1] == data["parent"], "Wrong milestone handoff")
+            command = data["reply"]
         failed = state["handoffs"][-1]
         require(choice == "resume" and failed.get("stage") == failed["milestone"]
                 and failed["outcome"] != "PASSED"
-                and data["digest"] == digest("/resume-plan " + data["parent"]),
+                and data["digest"] == digest(command),
                 "Explicit recovery at the failed head required")
         state.setdefault("failures", []).append(state["handoffs"].pop())
     require((recovering or (state["activity"] in ("ask", "plan_review", "verify", "dialogue", "reproposal")
@@ -171,7 +177,7 @@ def transition(state, data):
         from .scoped_worker import digest
         require(isinstance(data["reply"], str) and len(data["reply"]) <= MAX_REPLY
                 and digest(data["reply"]) == data["digest"], "Missing answer text")
-    else:
+    elif not recovering:
         require(data["reply"] is None, "Unexpected reply text")
     for i in answers:
         require(str(i) not in state.setdefault("answers", {}), "Conflicting answer")

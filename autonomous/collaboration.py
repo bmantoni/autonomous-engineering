@@ -192,7 +192,12 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         comments, _ = thread(api, state, comment)
         assignment(state, items, head, comment, comments, accepted=accepted, run=int(env["GITHUB_RUN_ID"]))
         return dict(schedule(head, state), slots=[1])
-    retry = state["activity"] == "fail" and not state.get("repairs") and body == f"/resume-plan {head}"
+    from .manual_review import MILESTONE
+    manual = MILESTONE.fullmatch(body)
+    failed = state["activity"] == "fail" and state["status"] == "BLOCKED" and not state.get("repairs")
+    if body.startswith("/handoff-milestone"):
+        require(failed and manual and manual[1] == head and not ticket, "Expected the failed draft head")
+    retry = failed and (manual or body == f"/resume-plan {head}")
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:
         return {}
     review = state.get("plan_review")
@@ -235,6 +240,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
         return {}
     qid = question(comments, head, cid)
     choice, through = dialogue.control(body, len(items), bool(review))
+    if manual:
+        choice = "resume"
     if body.startswith("/resume-plan "):
         require(review and body == f"/resume-plan {head}", "Wrong resume head")
         choice = "resume"
@@ -277,10 +284,21 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
             choice = "clarify"
         elif retry:
             require(review and single, "Conflicting recovery instructions")
+            if manual:
+                from .implementation import targets
+                from .manual_review import proposal
+                n = state["handoffs"][-1]["milestone"]
+                require(n <= review["through"], "Outside approval")
+                item = dict(items[n-1], manual=manual[2])
+                # Validate the child before writing the resume checkpoint.
+                candidate = dict(number=n, milestone=item, targets=targets(api, head, item["scope"]))
+                from .verified_publication import load_policy
+                load_policy(api, env["GITHUB_SHA"], candidate)
+                proposal(api, head, candidate)
         elif not review or not single or len(state.get("handoffs", [])) >= review["through"]:
             choice = "clarify"
     updated = task.apply(state["revision"], "dialogue", parent=head, comment=cid, digest=digest(body),
-                         intent=choice, answers=indices, reply=body if indices else None, **extra,
+                         intent=choice, answers=indices, reply=body if indices or manual else None, **extra,
                          next_action="Recheck authorization before continuing." if choice == "resume"
                          else "Review the latest owner discussion on the draft.")
     require(task.path.stat().st_size <= 200000 and task.tracker.stat().st_size <= 200000,

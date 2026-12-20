@@ -9,6 +9,7 @@ from .controller import number, require
 from .implementation import candidate, targets
 
 
+MILESTONE = re.compile(r"/handoff-milestone ([a-f0-9]{40}) ([a-f0-9]{40})")
 HANDOFF = re.compile(r"/handoff-review ([a-f0-9]{40}) ([a-f0-9]{40})")
 PROCEED = re.compile(r"(?:/proceed-review|Proceed despite findings on) ([a-f0-9]{40}) ([a-f0-9]{40})")
 HEADER = re.compile(r"### Independent Codex review\n\nDraft `([a-f0-9]{40})` against main `([a-f0-9]{40})`\.")
@@ -84,7 +85,19 @@ def edits(path, old, new):
     return changes
 
 
+def implementation_item(state, item):
+    """Only the first worker after a signed failed-step handoff may import it."""
+    if state["activity"] == "dialogue":
+        entry = state["dialogue"][-1]
+        match = MILESTONE.fullmatch(entry.get("reply") or "")
+        if match and entry["intent"] == "resume":
+            require(match[1] == entry["parent"], "Wrong handoff base")
+            return dict(item, manual=match[2], manual_parent=match[1])
+    return item
+
+
 def proposal(api, head, request):
+    head = request["milestone"].get("manual_parent", head)
     sha = request["milestone"]["manual"]
     require(re.fullmatch("[a-f0-9]{40}", sha), "Invalid fix SHA")
     commit = api("/git/commits/" + sha)

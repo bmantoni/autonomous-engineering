@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: cb125f006a79529a6c466ee1f479edbb7c720420
+          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
           persist-credentials: false
       - id: claim
         env:
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: cb125f006a79529a6c466ee1f479edbb7c720420
+          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -125,7 +125,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: cb125f006a79529a6c466ee1f479edbb7c720420
+          ref: 93dd9d55e81c1e0ceed39bed6a92f3ff2910ab5e
           persist-credentials: false
       - id: post
         env:

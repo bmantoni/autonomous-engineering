@@ -90,15 +90,13 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
                 "Expected manual dispatch with a known check")
         state, items = reviewed_plan(api, policy, head, number(pr))
         n = 1
-    item = repair or items[n-1]
+    from .manual_review import implementation_item
+    item = repair or implementation_item(state, items[n-1])
     caps = set(item.get("capabilities", []))
     require("edit" in caps and caps <= {"inspect", "edit", "test"}
             and (check == "none" or "test" in caps), "Missing approved capabilities")
     request = dict(requirements=state["requirements"], milestone=item, check=check,
                    targets=targets(api, head, item["scope"]), **context)
-    if item.get("manual"):
-        from .manual_review import proposal
-        manual_answer = proposal(api, head, request)
     if preflight:
         preflight(request)
     if "path_policy" in item:
@@ -106,6 +104,9 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
                 "Flexible execution requires trusted preflight")
     require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
             "Unsafe or oversized request")
+    if item.get("manual"):
+        from .manual_review import proposal
+        manual_answer = proposal(api, head, request)
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         require(authorize_run(api, env, state, head, items, accepted) == repair,
                 "Review changed")

@@ -351,3 +351,9 @@ The reply is public on public repositories. Never paste logs, secrets or private
 The draft opens with the proposed outcome, numbered steps and a recommendation when useful. Answer the current question in your own words. If the plan is ready, you can approve it or select just the first few steps. Approval can spend budget and publish verified edits to the draft.
 
 Open **More context** for supporting advice. In the progress report, expand a milestone for its checks, risks, files and permissions. The full proposal remains available for inspection.
+
+## Hand off a failed implementation milestone
+
+Start a local branch at the failed draft head. Commit one fix within that milestone's approved paths and push the branch to the same repository. Keep the signed draft untouched. The owner can comment on the draft with `/handoff-milestone FAILED_HEAD_SHA FIX_COMMIT_SHA` using both full commit IDs.
+
+AE checks the direct parent and exact changed files, reconstructs the edits and runs independent verification. The import consumes no model call. If it passes, subsequent approved milestones can use the original budget. A failed check stops the chain. Use `/resume-plan FAILED_HEAD_SHA` instead to request a paid reimplementation.
