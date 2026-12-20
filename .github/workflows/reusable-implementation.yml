@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f5f5c90d2bdb6ed1760428de89083336a972cc50
+          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
           path: controller
           persist-credentials: false
       - id: reserve
@@ -100,7 +100,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f5f5c90d2bdb6ed1760428de89083336a972cc50
+          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -127,7 +127,7 @@ jobs:
           safety-strategy: drop-sudo
           working-directory: ${{ github.workspace }}/project
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          output-schema: '{"type":"object","additionalProperties":false,"required":["summary","blockers","edits"],"properties":{"summary":{"type":"string"},"blockers":{"type":"array","items":{"type":"string"}},"edits":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","before","after"],"properties":{"path":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}}}}}}'
+          output-schema: '{"type":"object","additionalProperties":false,"required":["summary","blockers","edits","next_step"],"properties":{"next_step":{"type":"string"},"summary":{"type":"string"},"blockers":{"type":"array","items":{"type":"string"}},"edits":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","before","after"],"properties":{"path":{"type":"string"},"before":{"type":"string"},"after":{"type":"string"}}}}}}'
           prompt: |
             Implement only the assigned milestone by returning exact text edits as JSON.
             If milestone.findings is present, correct all supported findings within the supplied
@@ -157,6 +157,13 @@ jobs:
             in the summary. Each edit has a path, an exact unique before substring and its replacement
             after. Edits apply in sequence. Use empty before only to create a missing target.
             No deletions of files or renames. Return at most 24 edits and 48000 UTF-8 bytes total.
+            When remaining is empty, use next_step for one useful owner check or decision
+            after this work. Read the full requirements, the changes and test_context.
+            Prioritize acceptance criteria outside hosted coverage. Say what to check and
+            how to recognize success. If no specific follow-up is needed, return an empty
+            string. Also return an empty string on intermediate steps and corrections.
+            Use public plain text on one line under 300 characters. No commands, paths,
+            URLs, credentials, private details, approval requests or claims of verification.
             Give a single-line summary and up to four single-line blockers, 400 characters each.
             Choose reasonable reversible details within scope using project conventions and
             document assumptions in the summary. Return blockers=[] for a viable proposal.
@@ -178,7 +185,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f5f5c90d2bdb6ed1760428de89083336a972cc50
+          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -214,7 +221,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f5f5c90d2bdb6ed1760428de89083336a972cc50
+          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -251,7 +258,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: f5f5c90d2bdb6ed1760428de89083336a972cc50
+          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
           path: controller
           persist-credentials: false
       - id: writer
