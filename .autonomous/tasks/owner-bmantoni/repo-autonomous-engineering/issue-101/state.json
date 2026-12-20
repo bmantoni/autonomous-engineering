@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "checksum": "4ecb385ee4bd519d0508da62ffead0fdd1298e363db526d1a296a7128d91047e",
+  "events": [
+    {
+      "at": "2026-12-20T12:12:54.190395+00:00",
+      "action": "create",
+      "data": {
+        "repository": "bmantoni/autonomous-engineering",
+        "issue": 101,
+        "branch": "task/issue-101",
+        "requirements": "Verify AE’s own issue intake without model calls\n\nExercise the standard Engineering intake workflow on this repository after #100. Dispatch manually on main twice, leaving planning and credential checks off. Keep this issue unlabeled and unchanged between runs. This test authorizes intake only. No paid model calls, implementation, operations or draft merge.\n\n## Acceptance criteria\n- [ ] The first dispatch creates one task branch, draft PR and linked progress report for this issue.\n- [ ] The second dispatch reuses the same draft, head and progress comment.\n- [ ] Both runs skip planning and leave the task awaiting a plan.",
+        "criteria": [
+          "The first dispatch creates one task branch, draft PR and linked progress report for this issue.",
+          "The second dispatch reuses the same draft, head and progress comment.",
+          "Both runs skip planning and leave the task awaiting a plan."
+        ]
+      },
+      "next": "Open a draft PR and attach its number."
+    }
+  ],
+  "state": {
+    "repository": "bmantoni/autonomous-engineering",
+    "issue": 101,
+    "requirements": "Verify AE’s own issue intake without model calls\n\nExercise the standard Engineering intake workflow on this repository after #100. Dispatch manually on main twice, leaving planning and credential checks off. Keep this issue unlabeled and unchanged between runs. This test authorizes intake only. No paid model calls, implementation, operations or draft merge.\n\n## Acceptance criteria\n- [ ] The first dispatch creates one task branch, draft PR and linked progress report for this issue.\n- [ ] The second dispatch reuses the same draft, head and progress comment.\n- [ ] Both runs skip planning and leave the task awaiting a plan.",
+    "branch": "task/issue-101",
+    "pr": null,
+    "criteria": [
+      "The first dispatch creates one task branch, draft PR and linked progress report for this issue.",
+      "The second dispatch reuses the same draft, head and progress comment.",
+      "Both runs skip planning and leave the task awaiting a plan."
+    ],
+    "status": "PLANNING",
+    "milestones": [],
+    "decisions": [],
+    "processed": [],
+    "pending": null,
+    "suspended": null,
+    "active": null,
+    "revision": 1,
+    "activity": "create",
+    "updated": "2026-12-20T12:12:54.190395+00:00",
+    "next": "Open a draft PR and attach its number."
+  }
+}
