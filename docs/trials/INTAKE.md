@@ -1,5 +1,7 @@
 # Issue intake · #11
 
+> **Historical intake trial.** AE now uses the [standard caller](../../REUSABLE.md). Use the [current intake check](../../README.md#try-intake-without-a-model-call) instead of the trial dispatch instructions.
+
 [Requirements](https://github.com/bmantoni/autonomous-engineering/issues/11) · [Roadmap](https://github.com/bmantoni/autonomous-engineering/issues/9)
 
 | Milestone | Status |

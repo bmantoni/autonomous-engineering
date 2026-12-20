@@ -6,9 +6,19 @@ Start with a personally owned GitHub.com repository whose default branch is `mai
 
 ## Set up with a coding agent
 
-Give the agent a trusted AE checkout and your project checkout. Use the following request.
+Give your agent a trusted AE checkout and your project checkout. Replace the paths in this request.
 
-> Read REUSABLE.md, the project instructions and current workflow configuration. On a project branch, check whether AE is already installed. Prepare an install or upgrade of both standard callers from the reviewed AE commit. Preserve existing project policies and report any drift before overwriting changes. Run the installer check and show me the diff and remaining GitHub settings. Identify verification needs. If the project wants AE to coordinate a separately approved task such as packaging a release or deploying it, follow the optional OPERATIONS.md setup guide and propose project-specific limits for my review. Keep credentials out of the repository and stop before merging, dispatching or spending.
+```text
+Install Autonomous Engineering from ./autonomous-engineering into ./project.
+Read the AE adoption guide (REUSABLE.md), the project's AGENTS.md and existing
+workflows. Work on a clean project branch. Show the AE source commit.
+Use autonomous.adopt check first. Stop on a conflict. For a clean change,
+use install or upgrade as appropriate, then check again. Keep both callers
+unmodified and preserve project policies. Flag duplicate triggers.
+Show the diff, required GitHub settings, action pins and a no-model intake
+test plan. Propose project-specific verification checks separately.
+Do not read credentials, change settings, merge, dispatch or spend.
+```
 
 For a project that needs only a build or package, start with the [local ZIP example](OPERATIONS.md#try-a-local-package). It skips provider setup and uses two additional pinned GitHub artifact actions.
 
@@ -16,19 +26,24 @@ The [operation setup guide](OPERATIONS.md#agent-assisted-setup) includes a read-
 
 ## Install on a review branch
 
-Use Python 3.11+ and Git. Review the AE checkout and its two examples before running code. Keep a full local history so the installer can verify earlier versions. Run these commands from the AE root, replacing `../project` with your local project checkout. Use a clean topic branch in that repository.
+Use Python 3.11+ and Git. If you need the framework, run `git clone https://github.com/bmantoni/autonomous-engineering.git` next to your project and enter `autonomous-engineering`. Review the AE checkout and its two examples before running code. Keep a full local history so the installer can verify earlier versions. Run these commands from the AE root, replacing `../project` with your local project checkout. Use a clean topic branch in that repository.
 
 ```sh
 git -C ../project switch -c adopt-ae
 git rev-parse HEAD
 python -B -m autonomous.adopt check ../project
+```
+
+On a fresh project, expect exit 1 with **Would install**. Continue only for that result. For **Current**, skip installation. For **Would upgrade**, follow [upgrades](#recovery-and-upgrades). Resolve any conflict before writing.
+
+```sh
 python -B -m autonomous.adopt install ../project
 python -B -m autonomous.adopt check ../project
 git -C ../project add -- .engineering/ae.json .github/workflows/engineering.yml .github/workflows/plan-review.yml
 git -C ../project diff --cached
 ```
 
-The first check normally exits 1. Review the diff, commit on the topic branch and open a PR in the adopting repository. The tool writes working-tree files only. It does not stage, commit, push, call GitHub, configure secrets or reserve paid work.
+Expect the second check to exit 0. Check for existing workflows that already process the same labels or PR replies. Review the diff, commit on the topic branch and open a PR in the adopting repository. The tool writes working-tree files only. It does not stage, commit, push, call GitHub, configure secrets or reserve paid work.
 
 - **check** exits 0 for matching callers, 1 when a clean install or upgrade is available, and 2 for a conflict or error. It never writes. It compares local commits and cannot discover new remote releases.
 - **install** adds missing callers and records existing matching examples without rewriting them. On a project with older copies, first use `install --revision FULL_SHA ../project` at their original AE revision. Review unexpected local differences manually. There is no force option.
@@ -40,11 +55,19 @@ Use `--revision` with any command to select the examples from a specific reviewe
 
 ## Configure GitHub
 
-1. Allow the pinned reusable workflows and their actions in the adopter's Actions policy. Enable GitHub Actions to create pull requests. No model key or budget is needed for intake.
-2. For a free acceptance check, leave planning approval unchecked and manually dispatch **Engineering intake** twice against the same open issue with [unchecked acceptance criteria](docs/trials/INTAKE.md). Expect one task branch, draft PR and progress comment. Do not change the issue between attempts.
-3. The owner can also apply the `autonomous` label. With a configured repository `AUTONOMY_BUDGET`, this can spend a planning slot. Review [planning](PLANNING.md) and [budget settings](BUDGET.md) before enabling it. Use the protected main-only `engineering-planner` environment and the documented named secret. Keep credentials out of the configuration file.
+1. Under **Settings > Actions > General**, allow the workflows and actions pinned by your installation. Check the three full `uses` references in the installed callers, the nested implementation and code review workflows at the review pin, and the pinned `actions/checkout` step. For paid work also allow [Codex and its setup dependency](PLANNING.md#setup-and-approval). Enable GitHub Actions to create pull requests. No model key or budget is needed for intake.
+2. After merging the installation PR, [test intake without a model call](README.md#try-intake-without-a-model-call). A repeated dispatch should reuse the same draft and progress comment. Ordinary Actions usage may still incur charges.
+3. Create the `autonomous` label if missing. Apply it only when ready for automatic intake. With a configured repository `AUTONOMY_BUDGET`, this can spend a planning slot. Review [planning](PLANNING.md) and [budget settings](BUDGET.md) before enabling it. Use the protected main-only `engineering-planner` environment and the documented named secret. Keep credentials out of the configuration file.
 4. Before approving work, review [the verification policy](docs/verification.md) and commit `.engineering/verification.json` on main. Allow `bmantoni/autonomous-engineering/.github/workflows/reusable-implementation.yml` at the same revision as the review workflow. The installer leaves project policies untouched.
 5. Follow [plan review](README.md#record-a-plan-decision). Leave a new owner comment on the task draft. Approval can immediately consume execution slots. Before approval, feedback can reserve interpretation and replanning slots. The existing project-specific [worker trials](EXECUTION.md) need their own configuration and authorization.
+
+## How AE uses its own installer
+
+AE is also an adopting project. Its [intake](.github/workflows/engineering.yml), [review](.github/workflows/plan-review.yml) and [record](.engineering/ae.json) follow the same contract as any installation. The older intake-only listener was removed to avoid two workflows handling the same label.
+
+For upgrades use two separate checkouts. From a trusted AE source clone on the reviewed revision, run `python -B -m autonomous.adopt check ../ae-target` against the second checkout. If needed, upgrade on a branch there using the steps below. The installer rejects targeting its own directory. A framework PR can change the examples without changing the installed version. Review and adopt a released revision separately.
+
+The managed installation alone supports intake. Paid planning requires project credentials and an allowance. Verified execution also requires a reviewed project policy. Keep these decisions separate from the installer.
 
 ## Trust and permissions
 

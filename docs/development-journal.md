@@ -308,6 +308,10 @@ A four-step proposal produced fourteen briefing entries. The progress table repe
 
 Replaying the existing draft locally reproduced the previous report exactly and preserved all four verification descriptions in the compact layout. The preview uses hand-written summaries to exercise presentation without another model call. A future fresh plan will show how well the revised prompt works.
 
+## 2026-12-20 - Adopting AE in its own repository
+
+Using the framework checkout as both installer and target would bypass a real installation constraint. A separate local source clone at 380d445 prepared the same two callers and version record that another project receives. The first check identified a fresh install, the next verified the installed files and an immediate upgrade made no changes. Removing the older intake listener avoids duplicate handling of the same label. Hosted delivery and project-specific verification remain separate checks.
+
 ## 2026-12-20 · Letting a worker discover files
 
 An integration trial exposed two separate sources of friction. Predicting every file during planning constrained workers, while one project also used its writable list to select tests. Broadening edit access without reviewing the test harness could change test coverage.
