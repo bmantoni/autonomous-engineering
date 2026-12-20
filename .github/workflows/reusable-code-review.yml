@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
+          ref: cb125f006a79529a6c466ee1f479edbb7c720420
           persist-credentials: false
       - id: claim
         env:
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
+          ref: cb125f006a79529a6c466ee1f479edbb7c720420
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -104,6 +104,9 @@ jobs:
             keep it open. Summarize evidence. For new findings use prior 0. Without previous, use
             resolved [] and prior 0. Finish with a cumulative integration check, prioritizing new
             regressions and serious defects. Avoid unrelated cleanup and stylistic suggestions.
+            Compare actual changed files with the approved outcome and owner restrictions.
+            For steps with path_policy, paths are estimates. Flag unrelated edits, not
+            necessary changes discovered in other files.
             Return a single-line summary and at most ten findings in priority order. Cite paths
             relative to the named snapshot and positive line numbers. Explain impact and a remedy.
             Each text field at most 700 characters. Omit secrets, private data and raw logs.
@@ -122,7 +125,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
+          ref: cb125f006a79529a6c466ee1f479edbb7c720420
           persist-credentials: false
       - id: post
         env:
