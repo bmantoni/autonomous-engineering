@@ -1,5 +1,9 @@
 # Development journal
 
+## December 20, 2026 · A successful recovery can still miss the notice
+
+The [first dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50672044365) recorded the interruption but returned success without posting. A [second dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50672215743) restored the notice without another reservation. A test returning the previous PR head immediately after the branch update reproduced the symptom. The live response was not logged, so this is a likely explanation. Carry the confirmed commit into notification and verify the live branch still points there.
+
 ## December 20, 2026 · A rejected handoff left the owner guessing
 
 [The fourth worker](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50659875244) used its reservation. The scanner read a call returning a cleanup confirmation as a credential literal. The handoff stopped before verification, so the notifier had no receipt and the owner saw no next step. We reproduced the match and distinguished unquoted calls from literal values.

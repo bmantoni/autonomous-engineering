@@ -398,9 +398,18 @@ class Discussion(unittest.TestCase):
             return base(path, *args, **kwargs)
         self.base = remote
         env = dict(self.env, PR="18", ISSUE="11")
+        # Simulate GitHub returning the previous PR snapshot after the ref write.
+        previous = request["scope"]["head"]
+        def lagging(path, *args, **kwargs):
+            result = remote(path, *args, **kwargs)
+            if path == "/pulls/18" and self.task.head != previous:
+                return dict(result, head=dict(result["head"], sha=previous))
+            return result
+        self.base = lagging
         with self.assertRaises(ValueError):
             interruption.main(self.api, dict(env, GITHUB_ACTOR="stranger"))
         interruption.main(self.api, env)
+        self.base = remote
         self.assertEqual(self.state()["status"], "BLOCKED")
         self.assertEqual(len(self.flow.chain.ledger.records()), 2)
         self.assertIn("handoff", self.comments[-1]["body"])
