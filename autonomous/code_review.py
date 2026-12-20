@@ -54,6 +54,7 @@ def context(api, env, event):
         resume = RESUME.fullmatch(comment["body"])
         run = int(env["GITHUB_RUN_ID"])
         if manual:
+            require(comment["body"].startswith("/handoff-review "), "Verification only")
             steps = state["repairs"][-1:]
             require(steps and steps[0]["run"] == run and steps[0].get("cycle") == 1
                     and steps[0]["parent"] == manual[1] and steps[0]["outcome"] == "PASSED",

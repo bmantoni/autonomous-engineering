@@ -192,7 +192,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
                 api("/git/ref/heads/main")["object"]["sha"] == base, "Review superseded")
         api(f"/issues/{pr}/comments", "POST", body=prompt)
         return {}
-    if body.startswith(("/fix-review", "/review-loop", "/resume-review", "/handoff-review")):
+    if body.startswith(("/fix-review", "/review-loop", "/resume-review", "/handoff-review", "/handoff-fix")):
         from .repair import assignment
         from .draft import authenticated
         _, _, items, accepted = authenticated(api, repo, env["GITHUB_SHA"], pr, head,
@@ -361,7 +361,7 @@ def notify(api, root, env, *, recorded_head=None):
     if "repair" in step:
         body = (f"Review correction for comment {step['repair']} at `{head}`. "
                 f"Verification **{step['outcome']}**. "
-                + ("Ready for a new independent review." if step["outcome"] == "PASSED"
+                + ("Inspect the verified changes. Another independent review is optional." if step["outcome"] == "PASSED"
                    else "No proposed edits were published. Inspect the verification receipt."))
         if state["activity"] == "fail":
             from .controller import receipt_name

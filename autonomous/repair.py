@@ -93,7 +93,9 @@ def assignment(state, items, head, owner, comments, *, accepted=(), run=None, ba
                 <= {"inspect", "edit", "test"}, "Only approved edits can be corrected")
     extra = {}
     if manual:
-        extra.update(manual=manual[2], cycle=1)
+        extra.update(manual=manual[2])
+        if owner["body"].startswith("/handoff-review "):
+            extra["cycle"] = 1
     elif resume:
         extra.update(cycle=1, recovery_of=state["repairs"][-1]["receipt"])
         if resume[2]:
