@@ -348,6 +348,42 @@ class Discussion(unittest.TestCase):
                          ["failure tests.case.test_example"])
         self.assertEqual(self.flow.step()["prior_failed_checks"], [])
 
+    def test_import_failed_milestone_and_continue(self):
+        from autonomous import implementation, independent, verified_publication
+        self.budget()
+        self.reply("Looks good, go ahead")
+        self.flow.step("mismatch")
+        parent, fix = self.task.head, "9"*40
+        self.task.commits[fix] = "fix-tree"
+        files = self.task.trees["fix-tree"] = dict(self.flow.chain.files(), **{"main.py":"value = 1\n"})
+        base = self.base
+        def remote(path, *args, **kwargs):
+            if path == "/git/commits/" + fix:
+                return dict(sha=fix, parents=[dict(sha=parent)])
+            return base(path, *args, **kwargs)
+        self.base = remote
+        files["outside.py"] = "no"
+        with self.assertRaisesRegex(ValueError, "Outside approved"):
+            self.reply(f"/handoff-milestone {parent} {fix}")
+        self.assertEqual(self.task.head, parent)
+        del files["outside.py"]
+        self.assertEqual(self.run_event()["slots"], [1, 2])
+        request = self.flow.claim()
+        self.assertEqual(request["scope"]["manual"], fix)
+        self.assertIn("retry_of", request["scope"])
+        raw = json.dumps(request.pop("manual_answer"))
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            hand = implementation.handoff(project, request, raw)
+            report = independent.verify(project, self.flow.check, request, raw, hand, lambda *_: "passed")
+        verified_publication.publish(self.api, self.env, request, raw, hand, report)
+        self.assertEqual(self.flow.chain.files()["main.py"], "value = 1\n")
+        self.assertEqual(self.state()["usage"]["counts"]["execution"], 1)
+        next_step = self.flow.step()
+        self.assertNotIn("manual", next_step["scope"])
+        self.assertEqual(self.state()["usage"]["counts"]["execution"], 2)
+        self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
+
     def test_retry_continues_original_prefix(self):
         self.budget()
         self.reply("Looks good, go ahead")

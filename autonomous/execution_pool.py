@@ -50,6 +50,8 @@ def reserve(api, env, state, head, milestone, now, *, repair=None, cycle=None, i
         failures = state.get("failures", [])
         if not repair and failures and failures[-1]["milestone"] == milestone:
             extra["retry_of"] = failures[-1]["run"]
+            if manual:
+                extra["manual"] = manual
     return debit(api, env, issue, head, "execution", now, pr=state["pr"],
                  proposal=review["head"], comment=review["comment"],
                  through=review["through"], milestone=milestone, **extra)

@@ -294,3 +294,7 @@ The owner can replace an exact editable list with a shared protected list. Entri
 At preflight, the controller retrieves the current policy from main before reserving budget. The worker receives suggested targets and the project exclusions. Independent verification reconstructs edits from the pinned tree. Publication reloads the policy and checks the Git paths, modes and source blobs of every actual change against the approved head. The handoff, verified paths and reconstructed diff must agree. Correction and local handoff paths include earlier verified discoveries. Separate operation and merge approvals still apply.
 
 For script checks, protected mode supplies PROTECTED. Move any test selection based on EDITABLE to an independently reviewed test configuration before switching. Reviewers should check whether changes support the approved outcome. A path predicate cannot enforce semantic intent.
+
+## Owner fixes during execution
+
+A failed implementation step can accept a direct child of the failed head before review begins. The controller validates the handoff before resuming, binds the owner command to the signed dialogue, and checks the fix again at claim and publication. The ledger records both the failed run and manual commit. Only this step skips the model. Subsequent verified steps continue within the original approval. Manual imports remain restricted to the named milestone targets, including on flexible projects.

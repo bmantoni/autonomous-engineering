@@ -313,3 +313,7 @@ Replaying the existing draft locally reproduced the previous report exactly and 
 An integration trial exposed two separate sources of friction. Predicting every file during planning constrained workers, while one project also used its writable list to select tests. Broadening edit access without reviewing the test harness could change test coverage.
 
 Protected mode lets the controller enforce exclusions and verify the files actually changed. A simulated worker edited a fixture and added a test outside the suggested paths, then the next worker recovered the verified result. Separate tests rejected a changed exclusion list before budget reservation and preserved older approvals. Existing projects opt in through a reviewed policy change.
+
+## 2026-12-20 · Handing back a failed step
+
+A local fix passed offline tests while the draft remained blocked. A normal retry would discard that work. The existing review handoff could import a fix only after all milestones finished. We extended that mechanism to one failed milestone, retaining the original approval and preserving the failed verification receipt. A simulation rejected an extra file and exercised manual import followed by normal execution.
