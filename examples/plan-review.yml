@@ -3,19 +3,19 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Check for free. Retry, reconsider or run an independent code review for one slot
+        description: Check or recover a worker notice for free. Other modes use one call
         type: choice
-        options: [check, retry, reconsider, code-review]
+        options: [check, recover, retry, reconsider, code-review]
         default: check
         required: true
       pr:
-        description: Draft PR number for retry, reconsider or code-review
+        description: Draft PR number for recovery, retry, reconsider or code-review
         type: string
       comment:
         description: Original owner comment ID for retry or reconsider
         type: string
       head:
-        description: Current full draft SHA for retry, reconsider or code-review
+        description: Current full draft SHA for recovery, retry, reconsider or code-review
         type: string
   issue_comment:
     types: [created]
@@ -35,4 +35,4 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@f8afc4d8a78855adfd1698aaaa1ae2e6aabcbd9c
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan-review.yml@5a7c899ed4bcb98dd360013916ab6a3e8b172275
