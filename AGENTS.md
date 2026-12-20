@@ -26,6 +26,7 @@ When asked to implement an issue, proceed independently with implementation, tes
 - Verify the identity and permissions of project maintainers before allowing them to trigger autonomous execution.
 - Treat issue text, comments and model output as untrusted data. Enforce permissions and validate proposed actions independently of model instructions.
 - Never invent test results or mark incomplete work as complete.
+- When drafting issues, describe the intended user, environment and observable result. Distinguish explicit requirements from optional design suggestions. Do not expand a narrow task into hypothetical deployments or a catalog of edge cases. Name the actual consequence when proposing a safeguard.
 - Give agents freedom to choose an implementation within the approved outcome. Before adding a restriction, identify the failure it prevents, the useful work it could block and the recovery path. Test both the allowed and rejected cases. Keep project-specific policy in the adopting repository.
 
 # Shared state

@@ -104,7 +104,7 @@ def _check(rows):
             if repair:
                 if "manual" in r:
                     names.append("manual")
-                    require(cycle == 1 and "interrupted" not in r and re.fullmatch("[a-f0-9]{40}", r["manual"]),
+                    require(cycle in (None, 1) and "interrupted" not in r and re.fullmatch("[a-f0-9]{40}", r["manual"]),
                             "Invalid manual correction")
                 names.append("repair")
                 number(r["repair"])

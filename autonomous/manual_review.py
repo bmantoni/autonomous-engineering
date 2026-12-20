@@ -10,7 +10,7 @@ from .implementation import candidate, targets
 
 
 MILESTONE = re.compile(r"/handoff-milestone ([a-f0-9]{40}) ([a-f0-9]{40})")
-HANDOFF = re.compile(r"/handoff-review ([a-f0-9]{40}) ([a-f0-9]{40})")
+HANDOFF = re.compile(r"/handoff-(?:review|fix) ([a-f0-9]{40}) ([a-f0-9]{40})")
 PROCEED = re.compile(r"(?:/proceed-review|Proceed despite findings on) ([a-f0-9]{40}) ([a-f0-9]{40})")
 HEADER = re.compile(r"### Independent Codex review\n\nDraft `([a-f0-9]{40})` against main `([a-f0-9]{40})`\.")
 FINDING = re.compile(r"^- \*\*(blocker|major|minor)\*\* `(head|base)/([^`\n]+)#L([1-9][0-9]*)` (.+)$", re.M)
@@ -48,7 +48,7 @@ git push -u origin HEAD:refs/heads/{branch}
 git rev-parse HEAD
 ```
 
-Reply here with `/handoff-review {head} FIX_SHA` using the printed full SHA. AE checks the patch, verifies it independently, publishes passing edits and requests one review. No automatic follow-up edits.
+Use the printed full SHA for FIX_SHA. For verification only, reply with `/handoff-fix {head} FIX_SHA`. No model call. For verification and one paid review, reply with `/handoff-review {head} FIX_SHA`. Both options independently verify the patch and publish only passing edits. No automatic follow-up edits.
 
 **Accept remaining risk and continue** by replying `/proceed-review {head} {base}`. This acknowledges the latest findings for these revisions. It cannot bypass verification, start operations or merge.
 

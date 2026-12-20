@@ -54,6 +54,7 @@ def context(api, env, event):
         resume = RESUME.fullmatch(comment["body"])
         run = int(env["GITHUB_RUN_ID"])
         if manual:
+            require(comment["body"].startswith("/handoff-review "), "Verification only")
             steps = state["repairs"][-1:]
             require(steps and steps[0]["run"] == run and steps[0].get("cycle") == 1
                     and steps[0]["parent"] == manual[1] and steps[0]["outcome"] == "PASSED",
@@ -130,8 +131,9 @@ def render(packet, raw):
     if previous:
         lines.append(f"Compared with review {packet['source_review']} in original list order. "
                      "Reported resolved: " + (", ".join(map(str, resolved)) or "none") + ".")
+    notes = []
     for finding in findings:
-        fields(finding, "severity", "tree", "path", "line", "detail", "prior")
+        fields(finding, "basis", "severity", "tree", "path", "line", "detail", "prior")
         prior = finding["prior"]
         require(type(prior) is int and (prior == 0 or prior in previous - accounted), "Unknown prior finding")
         if prior:
@@ -139,9 +141,19 @@ def render(packet, raw):
         require(finding["tree"] in ("base", "head") and evidence_path(finding["path"])
                 and finding["severity"] in ("blocker", "major", "minor")
                 and number(finding["line"]) <= 1000000, "Invalid finding")
-        lines.append(f"- **{finding['severity']}** \x60{finding['tree']}/{finding['path']}#L{finding['line']}\x60 "
-                     + clean(finding["detail"])
-                     + ((f" (previous item {prior})" if prior else " (new)") if previous else ""))
+        basis = finding["basis"]
+        require(basis in ("trace", "recorded", "uncertain"), "Invalid review basis")
+        location = f"\x60{finding['tree']}/{finding['path']}#L{finding['line']}\x60"
+        detail = clean(finding["detail"])
+        suffix = (f" (previous item {prior})" if prior else " (new)") if previous else ""
+        if basis == "uncertain" or finding["severity"] == "minor":
+            label = "Check" if basis == "uncertain" else "Suggestion"
+            notes.append(f"- {label} at {location} {detail}{suffix}")
+        else:
+            source = "Recorded failure" if basis == "recorded" else "Code trace"
+            lines.append(f"- **{finding['severity']}** {location} {source} - {detail}{suffix}")
+    if notes:
+        lines.append("**For owner judgment. No retry or acknowledgment required.**\n\n" + "\n".join(notes))
     require(accounted == previous, "Unaccounted prior finding")
     lines.append("Advisory source review only. No tests, edits, approvals or operations were performed by the reviewer.")
     return "\n\n".join(lines)
@@ -161,35 +173,21 @@ def publish(api, env, packet, ticket, raw, now):
     require(row.get("cycle") == packet.get("cycle"), "Mismatched pass")
     body = render(packet, raw)
     body += f"\n\nAt review reservation, {remaining} model calls remained in the shared window."
-    again = False
-    findings = _json(raw)["findings"]
-    through = packet.get("through", len(packet["plan"]))
-    from .path_policy import correction_paths
-    scope = correction_paths(packet["plan"][:through], packet.get("accepted", []))
-    if findings:
-        from .manual_review import instructions
-        body += "\n\n" + instructions(packet["pr"], packet["head"], packet["base"], scope)
+    from .manual_review import FINDING, instructions
+    if FINDING.search(body):
+        from .path_policy import correction_paths
+        through = packet.get("through", len(packet["plan"]))
+        scope = correction_paths(packet["plan"][:through], packet.get("accepted", []))
+        body += "\n\n<details><summary>Optional correction and handoff commands</summary>\n\n"
+        body += instructions(packet["pr"], packet["head"], packet["base"], scope) + "\n\n</details>"
+    else:
+        body += "\n\n**No correction requested.** Inspect the verified draft and decide whether to proceed."
+    if packet.get("manual"):
+        body += "\n\n**Owner handoff reviewed.**"
+    elif packet.get("recovery"):
+        body += "\n\n**Recovery reviewed.**"
     if "cycle" in packet:
-        from .repair import marker
-        actionable = any(f["tree"] == "head" and f["path"] in scope
-                         and f["severity"] in ("major", "blocker") for f in findings)
-        cycle = packet["cycle"]
-        previous = {f["id"] for f in packet["previous"] if f["tree"] == "head"
-                    and f["path"] in scope and f["severity"] in ("major", "blocker")}
-        open_ids = {f["prior"] for f in findings if f["severity"] != "minor"}
-        stalled = not (previous - open_ids)
-        again = cycle == 1 and remaining >= 2 and actionable and not stalled and not (packet.get("recovery") or packet.get("manual"))
-        reason = ("A second correction is eligible, subject to budget and authorization." if again else
-                  "No progress on prior serious findings. Owner review required." if stalled and actionable else
-                  "Pass limit reached. Owner review required." if actionable and cycle == 2 else
-                  "Insufficient allowance for another correction and review." if actionable else
-                  "Stopped. No in-scope blocker or major finding remains.")
-        if packet.get("manual"):
-            body += f"\n\n**Owner handoff reviewed** at \x60{packet['manual']}\x60. No further attempts scheduled."
-        elif packet.get("recovery"):
-            body += "\n\n**Recovery reviewed.** No further attempts scheduled."
-        else:
-            body += f"\n\n**Correction pass {cycle} of 2.** {reason}\n\n{marker(row['run'], cycle)}"
+        body += "\n\nNo further attempts scheduled."
     if len(body.encode()) > 16000 and "**Finish locally" in body:
         start = body.rindex("Approved paths: ")
         end = body.find("\n\n**", start)
@@ -199,7 +197,7 @@ def publish(api, env, packet, ticket, raw, now):
             and live["state"] == "open" and live["draft"] and live["base"]["ref"] == "main"
             and live["head"]["sha"] == packet["head"], "Review superseded")
     comment = api(f"/issues/{packet['pr']}/comments", "POST", body=body)
-    return number(comment["id"]) if again else None
+    number(comment["id"])
 
 
 def main(mode, env):
@@ -214,9 +212,7 @@ def main(mode, env):
         output("packet", packet)
         output("review_ticket", claim(api, env, packet, time.time()))
     elif mode == "publish":
-        followup = publish(api, env, packet, _json(env["TICKET"]), env["ANSWER"], time.time())
-        if followup:
-            output("followup", followup)
+        publish(api, env, packet, _json(env["TICKET"]), env["ANSWER"], time.time())
     else:
         raise ValueError("Unknown review action")
 

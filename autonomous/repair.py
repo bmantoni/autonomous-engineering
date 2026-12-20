@@ -93,7 +93,9 @@ def assignment(state, items, head, owner, comments, *, accepted=(), run=None, ba
                 <= {"inspect", "edit", "test"}, "Only approved edits can be corrected")
     extra = {}
     if manual:
-        extra.update(manual=manual[2], cycle=1)
+        extra.update(manual=manual[2])
+        if owner["body"].startswith("/handoff-review "):
+            extra["cycle"] = 1
     elif resume:
         extra.update(cycle=1, recovery_of=state["repairs"][-1]["receipt"])
         if resume[2]:
@@ -104,9 +106,12 @@ def assignment(state, items, head, owner, comments, *, accepted=(), run=None, ba
             require(body.startswith(f"### Independent Codex review\n\nDraft `{head}` against main `{base}`.")
                     and body.endswith(marker(run, 1)), "Unrelated review")
         extra["cycle"] = cycle
+    # Give workers only the actionable section, including for mixed reports.
+    findings = body.split("\n\n**Finish locally")[0].split("\n\n<details>")[0]
+    findings = findings.split("\n\n**For owner judgment.")[0]
     return dict(title="Address in-scope findings and add regression tests. Report out-of-scope work separately.",
                 scope=sorted(set(scope)), approval="review", capabilities=["inspect", "edit", "test"],
-                repair=cid, requested_by=owner["id"], findings=body.split("\n\n**Finish locally")[0], **extra)
+                repair=cid, requested_by=owner["id"], findings=findings, **extra)
 
 
 def marker(run, cycle):

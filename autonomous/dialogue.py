@@ -162,14 +162,14 @@ def completion(head, items, state, record):
         else:
             lines.append("**From the plan** · Check what the hosted tests may have missed.\n\n> "
                          + prose(items[-1]["risk"]))
-        lines.append("Verification leaves independent code review and the merge decision to the owner.")
+        lines.append("Inspect the verified diff and decide whether to merge. Paid review is optional.")
     stats = record.get("usage")
     if stats:
         lines.append(f"{stats['remaining']} of {stats['limit']} calls remained at verification.")
     if stats and not stats["remaining"]:
         lines.append("Review the changes manually or renew the budget before requesting an independent review.")
         return "\n\n".join(lines)
-    lines.append(f"For an independent review (one budgeted call), open "
+    lines.append(f"For extra scrutiny of a specific risk (one optional independent review call), open "
                  f"[Review engineering plans]({repo}/actions/workflows/plan-review.yml) on main. "
                  f"Select `code-review`, enter PR `{pr}` and draft SHA `{head}`, "
                  "and leave the comment field blank.")

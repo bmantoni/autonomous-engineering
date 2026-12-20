@@ -7,9 +7,6 @@ on:
         default: ''
     secrets:
       OPENAI_API_KEY: {required: true}
-    outputs:
-      followup:
-        value: ${{ jobs.post_review.outputs.followup }}
 permissions: {}
 jobs:
   review_claim:
@@ -31,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           persist-credentials: false
       - id: claim
         env:
@@ -53,7 +50,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -86,8 +83,14 @@ jobs:
           permission-profile: ':read-only'
           safety-strategy: drop-sudo
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          output-schema: '{"type":"object","additionalProperties":false,"required":["summary","findings","resolved"],"properties":{"resolved":{"type":"array","items":{"type":"integer"}},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["severity","tree","path","line","detail","prior"],"properties":{"prior":{"type":"integer"},"severity":{"type":"string","enum":["blocker","major","minor"]},"tree":{"type":"string","enum":["head","base"]},"path":{"type":"string"},"line":{"type":"integer"},"detail":{"type":"string"}}}}}}'
+          output-schema: '{"type":"object","additionalProperties":false,"required":["summary","findings","resolved"],"properties":{"resolved":{"type":"array","items":{"type":"integer"}},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["basis","severity","tree","path","line","detail","prior"],"properties":{"basis":{"type":"string","enum":["recorded","trace","uncertain"]},"prior":{"type":"integer"},"severity":{"type":"string","enum":["blocker","major","minor"]},"tree":{"type":"string","enum":["head","base"]},"path":{"type":"string"},"line":{"type":"integer"},"detail":{"type":"string"}}}}}}'
           prompt: |
+            On first review, cover the whole change in one pass. Trace normal use first,
+            then related failure paths together. Group symptoms by cause and give one
+            remedy per cause. Do not hold back findings for another pass.
+            On follow-up, check previous findings and regressions introduced by the fix.
+            Do not reopen the entire design. Surface any evident serious harm even if
+            unrelated, but do not go hunting for new edge cases in unchanged behavior.
             Start with request.json. What outcome did the owner ask for? Review changes.diff
             against the acceptance criteria for completed milestones. Trace the intended user
             workflow, including documented commands, dependencies and platform assumptions.
@@ -102,6 +105,13 @@ jobs:
             Report a finding only for a specific unmet requirement or a credible regression
             in that model. Give the triggering scenario and observable impact. Missing tests
             alone, speculative hardening, deferred features and preferences are not findings.
+            Set basis independently of impact. Use recorded only for a matching failed
+            check in the supplied evidence. Use trace only for an inevitable failure
+            from a concrete supported input through specific code to a wrong result.
+            Include that evidence in detail. A missing property alone does not prove
+            a command fails. If runtime behavior, platform support or preconditions are
+            unknown, or a matching successful check contradicts the claim, use uncertain
+            and give a short optional check only if useful. Never claim to have run tests.
             Use blocker for an unusable core path or imminent serious harm, major for material
             errors in supported use, minor for a bounded actionable defect. If uncertain,
             summarize a useful validation step without asserting a defect. Zero findings is valid.
@@ -121,8 +131,6 @@ jobs:
             relative to the named snapshot and positive line numbers. Explain impact and a remedy.
             Each text field at most 700 characters. Omit secrets, private data and raw logs.
   post_review:
-    outputs:
-      followup: ${{ steps.post.outputs.followup }}
     needs: [review_claim, reviewer]
     if: github.run_attempt == 1 && needs.reviewer.outputs.answer != ''
     runs-on: ubuntu-latest
@@ -135,7 +143,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 68480c0caf47fe2b83a4d53d8b0712f36f3af12d
+          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
           persist-credentials: false
       - id: post
         env:

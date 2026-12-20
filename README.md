@@ -279,7 +279,7 @@ If an older installation left a generic completion message, the owner can post `
 
 When an approved group of milestones is verified, the owner can run **Review engineering plans** on main, select **code-review**, enter the open draft PR number and full draft SHA, and leave the comment field blank. This spends one shared budget slot. There is no automatic paid retry for the same PR, draft and main revision.
 
-A fresh read-only Codex agent reviews the cumulative diff, fork point, current main and draft alongside the issue, acceptance criteria, saved answers, plan and verified handoffs. It looks for cross-file problems including packaging, workflow pins, integration and missing tests. Review is limited to eligible text files. A separate publisher rechecks the pinned revisions before posting advisory findings on the PR. This does not count as a GitHub approval, test pass or merge.
+A fresh read-only Codex agent reviews the cumulative diff, fork point, current main and draft alongside the issue, acceptance criteria, saved answers, plan and verified handoffs. It looks for cross-file problems including packaging, workflow pins, integration and concrete regressions. Missing tests alone do not establish a defect. Review is limited to eligible text files. A separate publisher rechecks the pinned revisions before posting advisory findings on the PR. This does not count as a GitHub approval, test pass or merge.
 
 For pre-merge operations see [checking a pinned draft](OPERATIONS.md#checking-a-pinned-draft).
 
@@ -291,11 +291,12 @@ AE publishes edits only after verification passes. The original milestones stay 
 
 ### Choosing how to finish a review
 
-An independent review lists findings in priority order. On follow-up, the reviewer accounts for every previous item by number, checks changed files, and checks the cumulative integration for regressions. Read the evidence before accepting a resolution. Minor findings alone never restart the loop.
+**Paid review is optional.** Inspect the verified draft and decide whether to merge. Request a review when it will inform that decision. The first review groups related failures. Follow-ups check the fixes and regressions they introduce. Uncertain concerns and minor suggestions require no response and cannot initiate a correction.
 
 | Owner choice on the draft | What happens |
 | --- | --- |
 | `/review-options DRAFT_SHA` | Get local commands for an existing review, including one posted before this upgrade. No model call. |
+| `/handoff-fix DRAFT_SHA FIX_SHA` | Import and independently verify a local correction. Publish passing edits and stop. Zero model calls. |
 | `/handoff-review DRAFT_SHA FIX_SHA` | Import one commit, independently verify it, publish passing edits, then use one available review call. Always stop for owner judgment. |
 | `/proceed-review DRAFT_SHA MAIN_SHA` | Acknowledge **all** remaining findings from the latest matching review and show the next owner decision. No model call. |
 
@@ -303,13 +304,13 @@ Use the full commit IDs in a new owner comment. The plain wording `Proceed despi
 
 For a manual pass, use the exact fetch and branch commands in the review. Give Codex the findings and approved paths, or edit them yourself. Keep protected changes on a separate PR against main. Stage only the intended changes and inspect the diff. With a trusted sibling checkout of this AE version and Docker running Linux containers, run `python -B ../autonomous-engineering/check_staged.py DRAFT_SHA MAIN_SHA` from the project root. This checks the Git index against the trusted main policy. Image setup may download pinned dependencies. Checks run offline. Without Docker, run the project's local tests and rely on hosted verification before publication.
 
-Push a single direct child commit to a new branch in the same repository. Only regular text additions and edits in the approved prefix are supported, within the usual proposal limits. Never push directly to the signed draft. Use the printed fix SHA for the handoff reply. The controller records the import in the shared ledger with zero implementation calls. One review slot must be available. A failed check stops publication of edits and the review. Inspect the receipt before requesting recovery.
+Push a single direct child commit to a new branch in the same repository. Only regular text additions and edits in the approved prefix are supported, within the usual proposal limits. Never push directly to the signed draft. Use the printed fix SHA for the handoff reply. The controller records the import in the shared ledger with zero implementation calls. Only `/handoff-review` requires a spare review slot. Both commands require a valid budget window. A failed check stops publication of edits and the review. Inspect the receipt before requesting recovery.
 
 ### Automatic correction and independent review
 
-On an open verified draft, the repository owner can comment `/review-loop FULL_DRAFT_SHA REVIEW_COMMENT_ID` to start from an existing independent review. Select the exact review on that draft, including when main has advanced. Only a blocker or major finding on a draft file within the approved scope qualifies. A worker may address accompanying minor findings within that scope. Use `/fix-review` for a single correction without follow-up review.
+On an open verified draft, the repository owner can comment `/review-loop FULL_DRAFT_SHA REVIEW_COMMENT_ID` to start from an existing independent review. Select the exact review on that draft, including when main has advanced. Only a blocker or major finding on a draft file within the approved scope qualifies. The controller leaves optional checks and suggestions out of the repair request. Use `/fix-review` for a single correction without follow-up review.
 
-Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. It repeats once only if a prior serious in-scope finding was resolved or downgraded, another eligible serious finding remains and two calls were still available at review reservation. The maximum is four calls. Check the final review for minor and out-of-scope findings even when the loop stops early.
+Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. The workflow stops after one pair even if a new serious finding appears. The maximum is two calls per owner request.
 
 A newer owner comment, changed approval, moved head or main, failed verification or exhausted budget stops further work. The loop does not retry failed calls, advance milestones, approve operations or merge. Review existing operation evidence against the exact commit and request fresh evidence for a changed draft.
 
