@@ -164,7 +164,8 @@ def publish(api, env, packet, ticket, raw, now):
     again = False
     findings = _json(raw)["findings"]
     through = packet.get("through", len(packet["plan"]))
-    scope = {p for item in packet["plan"][:through] for p in item["scope"]}
+    from .path_policy import correction_paths
+    scope = correction_paths(packet["plan"][:through], packet.get("accepted", []))
     if findings:
         from .manual_review import instructions
         body += "\n\n" + instructions(packet["pr"], packet["head"], packet["base"], scope)

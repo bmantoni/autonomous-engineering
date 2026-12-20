@@ -34,7 +34,10 @@ def load_policy(api, revision, request):
                     "Invalid trusted script")
             from .planner import read_file
             script = read_file(api, ".engineering/" + name, revision, 8192)
-            check["python"] = f"EDITABLE = {policy['editable']!r}\n" + script
+            variable = "PROTECTED" if "protected" in policy else "EDITABLE"
+            check["python"] = f"{variable} = {policy[variable.lower()]!r}\n" + script
+    if "scope" not in request and "path_policy" in request["milestone"]:
+        request["protected"] = policy.get("protected")
     validate(policy, request)
     return policy
 
@@ -54,9 +57,9 @@ def publish(api, env, request, raw, handoff, report):
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         from .progression import authorize_run, recover, select
         state, items, accepted = recover(api, review, head, row["pr"], env["GITHUB_SHA"])
-        repair = authorize_run(api, env, state, head, items)
+        repair = authorize_run(api, env, state, head, items, accepted)
         def guard():
-            require(authorize_run(api, env, state, head, items) == repair, "Review changed")
+            require(authorize_run(api, env, state, head, items, accepted) == repair, "Review changed")
         expected = state["plan_review"]["through"] if repair else select(state, items)
         require(row.get("interrupted") == (repair or {}).get("interrupted")
                 and row.get("cycle") == (repair or {}).get("cycle")
@@ -77,8 +80,16 @@ def publish(api, env, request, raw, handoff, report):
     rows = reservation(api, repo, request)
     policy = load_policy(api, env["GITHUB_SHA"], request)
     originals = {}
-    require(request["targets"] == targets(api, head, item["scope"], originals=originals),
-            "Edit authority changed")
+    paths = set(item["scope"])
+    if "path_policy" in item:
+        from .path_policy import allowed
+        actual = handoff["paths"]
+        require(type(actual) is list and len(actual) <= 24
+                and all(allowed(p, policy["protected"]) for p in actual), "Protected edit")
+        # Fetch every actual source, including paths discovered after approval.
+        paths.update(actual)
+    pinned = targets(api, head, sorted(paths), originals=originals)
+    require(request["targets"] == {p: pinned[p] for p in item["scope"]}, "Edit authority changed")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name, data in originals.items():

@@ -16,16 +16,28 @@ from .worker import IMAGE
 
 
 def validate(policy, request):
-    """The project owner defines exact writable paths and independent checks on main."""
-    fields(policy, "editable", "checks", *(k for k in ("wheels", "accept_history", "test_context") if k in policy))
+    """Require exactly one reviewed policy. Old approvals keep exact targets."""
+    from .path_policy import allowed, exclusions
+    mode = "protected" if "protected" in policy else "editable"
+    fields(policy, mode, "checks", *(k for k in ("wheels", "accept_history", "test_context") if k in policy))
     prior = policy.get("accept_history", [])
     require(type(prior) is list and len(prior) <= 16 and all(
         re.fullmatch("[0-9a-f]{40}", sha) for sha in prior), "Invalid historical revision")
     validate_wheels(policy.get("wheels", []))
-    paths, checks = policy["editable"], policy["checks"]
-    require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) for p in paths)
-            and len(set(paths)) == len(paths) and set(request["targets"]) <= set(paths),
-            "Scope exceeds project policy")
+    paths, checks = policy[mode], policy["checks"]
+    item = request["milestone"]
+    if mode == "protected":
+        exclusions(paths)
+        require(all(allowed(p, paths) for p in request["targets"]), "Protected target")
+    else:
+        require(type(paths) is list and 1 <= len(paths) <= 100 and all(safe_path(p) for p in paths)
+                and len(set(paths)) == len(paths) and set(request["targets"]) <= set(paths),
+                "Scope exceeds project policy")
+    if "path_policy" in item:
+        require(mode == "protected" and item["path_policy"] == digest(paths)
+                and request.get("protected") == paths, "Protected path policy changed")
+    else:
+        require("protected" not in request, "Missing flexible approval")
     require("test" in request["milestone"]["capabilities"], "Independent tests require approval")
     require(type(checks) is list and 1 <= len(checks) <= 4 and not SECRET.search(json.dumps(policy)),
             "Invalid verification policy")

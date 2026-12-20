@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
+          ref: cb125f006a79529a6c466ee1f479edbb7c720420
           persist-credentials: false
       - id: reserve
         run: python -B -m autonomous.planner claim
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
+          ref: cb125f006a79529a6c466ee1f479edbb7c720420
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -151,8 +151,11 @@ jobs:
             Propose limits before requesting authorization. All advice is advisory.
             Each briefing field allows up to four single-line strings under 600 characters.
             Order actionable, independently useful work first. Check .engineering/verification.json
-            when present. Prefer an ordinary edit and test prefix within its editable paths.
-            Identify any required policy expansion before work outside those paths. Never assume
+            when present. With editable, list exact editable paths for each step.
+            With protected, scope estimates likely files. Other ordinary files may be
+            discovered while implementing the approved outcome. Respect project exclusions,
+            hidden files, agent instructions, secrets, infrastructure and deployment areas.
+            Identify required policy changes before work outside those bounds. Never assume
             such changes are approved. Use a leading clarification only for a real blocker to
             the next work. Put later gates at the point of need. Keep questions specific to their
             milestone. The owner only sees questions for the first incomplete milestone now.
@@ -203,7 +206,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: a3f1d4e7719835a4e4205fa4321b5a7035a9d391
+          ref: cb125f006a79529a6c466ee1f479edbb7c720420
           persist-credentials: false
       - run: python -B -m autonomous.planner finish
         env:

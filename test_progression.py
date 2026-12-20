@@ -14,6 +14,9 @@ from test_planner import item
 
 class Progression(unittest.TestCase):
     def setUp(self):
+        self.initialize()
+
+    def initialize(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.event = Path(self.tmp.name) / "event.json"
@@ -99,6 +102,55 @@ class Progression(unittest.TestCase):
         self.reviews = [dict(self.f.comment, id=699, user=dict(type="Bot", login="github-actions[bot]"),
                              body=f"### Independent Codex review\n\nDraft `{self.task.head}` against main "
                                   f"`{'b'*40}`.\n\n- **major** incorrect value")]
+
+    def flexible(self):
+        from unittest.mock import patch
+        from test_planner import Service
+        policy = dict(protected=["vendor", "docs/frozen.md"], checks=self.policy["milestones"][0]["checks"])
+        with patch.object(Service, "extra", {".engineering/verification.json": json.dumps(policy).encode()},
+                          create=True):
+            # Rebuild the initial signed task using the trusted policy at intake.
+            self.initialize()
+        self.policy = policy
+
+    def test_discovery_verified_and_published_from_pinned_tree(self):
+        from autonomous.path_policy import correction_paths
+        self.flexible()
+        request = self.claim()
+        self.assertEqual(list(request["targets"]), ["main.py"])
+        self.assertEqual(request["protected"], self.policy["protected"])
+        raw = json.dumps(dict(summary="Fix input fixture and test it", blockers=[], edits=[
+            dict(path="input.json", before="4", after="5"),
+            dict(path="tests/test_input.py", before="", after="assert True\n")]))
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / "input.json").write_text(self.chain.files()["input.json"])
+            hand = implementation.handoff(project, request, raw)
+            report = independent.verify(project, self.check, request, raw, hand, lambda *_: "passed")
+        self.assertEqual(report["outcome"], "PASSED")
+        with self.assertRaises(ValueError):
+            verified_publication.publish(self.api, self.env, request, raw, dict(hand, paths=["vendor/x"]), report)
+        verified_publication.publish(self.api, self.env, request, raw, hand, report)
+        self.assertEqual(self.chain.files()["input.json"], '{"value": 5}')
+        self.assertIn("tests/test_input.py", self.chain.files())
+        next_request = self.claim()
+        self.assertEqual(next_request["number"], 2)
+        self.assertEqual(correction_paths([request["milestone"]], next_request["accepted"]),
+                         {"input.json", "main.py", "tests/test_input.py"})
+
+    def test_changed_protection_requires_new_plan(self):
+        self.flexible()
+        self.policy["protected"] = []
+        with self.assertRaisesRegex(ValueError, "policy changed"):
+            self.claim()
+        self.assertIsNone(self.chain.ledger.head)
+
+    def test_no_retroactive_expansion(self):
+        self.policy = dict(protected=[], checks=self.policy["milestones"][0]["checks"])
+        request = self.claim()
+        self.assertNotIn("protected", request)
+        with self.assertRaisesRegex(ValueError, "unapproved edit"):
+            implementation.changes(Path(self.tmp.name), request, [dict(path="new.py", before="", after="x")])
 
     def test_correction_routes_once_and_rejects_failed_edits(self):
         from autonomous import collaboration

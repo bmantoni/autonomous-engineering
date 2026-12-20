@@ -43,7 +43,7 @@ def history(state, run, command):
     return steps
 
 
-def assignment(state, items, head, owner, comments, *, run=None, base=None, followup=""):
+def assignment(state, items, head, owner, comments, *, accepted=(), run=None, base=None, followup=""):
     from .manual_review import HANDOFF, latest
     manual = HANDOFF.fullmatch(owner["body"])
     command = LOOP.fullmatch(owner["body"])
@@ -86,11 +86,11 @@ def assignment(state, items, head, owner, comments, *, run=None, base=None, foll
     require(len(body.encode()) <= 16000 and re.match(
         rf"### Independent Codex review\n\nDraft `{reviewed}` against main `[0-9a-f]{{40}}`\.", body)
         and re.search(r"(?m)^- \*\*(blocker|major|minor)\*\* ", body), "Missing matching findings")
-    scope = []
+    from .path_policy import correction_paths
+    scope = correction_paths(items[:n], accepted)
     for item in items[:n]:
         require(item["approval"] == "review" and {"edit", "test"} <= set(item["capabilities"])
                 <= {"inspect", "edit", "test"}, "Only approved edits can be corrected")
-        scope.extend(item["scope"])
     extra = {}
     if manual:
         extra.update(manual=manual[2], cycle=1)

@@ -77,6 +77,10 @@ def validate(raw, count, *, sources=None, operations=None):
         extra = DETAILS if extended else ()
         if extended and isinstance(item, dict) and "operation" in item:
             extra += ("operation",)
+        if extended and sources is None and isinstance(item, dict) and "path_policy" in item:
+            require(isinstance(item["path_policy"], str) and re.fullmatch("[a-f0-9]{64}", item["path_policy"])
+                    and item.get("approval") == "review", "Invalid path policy binding")
+            extra += ("path_policy",)
         fields(item, "title", "criterion", "depends_on", "verification", "risk", "approval", *extra)
         # Keep a small margin above the prompt targets. Never truncate instructions.
         title = line(item["title"], 120, f"Milestone {index} title").casefold()
@@ -142,6 +146,8 @@ def milestone_title(item):
              f"Risk: {item['risk']} Review: {item['approval']}")
     if "scope" in item:
         title += " " + " ".join(f"{key.title()}: {', '.join(item[key]) or 'none'}" for key in DETAILS)
+    if "path_policy" in item:
+        title += " Paths are estimates. Project protections apply."
     if item.get("operation"):
         title += " Operation: " + item["operation"]
     return title
@@ -154,6 +160,8 @@ def propose(task, raw, run, *, api, base, recovered=False, **snapshot):
     entries = evidence(api, base)
     raw, briefing = unpack_proposal(raw)
     items = validate(raw, len(state["criteria"]), sources=set(entries), operations=discover(api, entries))
+    from .path_policy import stamp
+    stamp(api, entries, items)
     for path in sorted({p for item in items for p in item["evidence"]}):
         read_blob(api, entries[path])
     serialized = json.dumps({"milestones": items}, indent=2) + "\n"
