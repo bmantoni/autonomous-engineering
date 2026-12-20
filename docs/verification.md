@@ -54,4 +54,4 @@ Trusted test runners may extend a diagnostic with a recognized exception type an
 
 An interrupted response can hide a successful commit. Compare the live branch with the run before retrying. A [failed milestone handoff](handoffs.md#recover-a-failed-step) retains the original failure and exposes only accepted files to later workers.
 
-[Independent verifier tests](../test_independent.py) · [Publication workflow](../.github/workflows/reusable-implementation.yml)
+[Independent verifier tests](../tests/test_independent.py) · [Publication workflow](../.github/workflows/reusable-implementation.yml)

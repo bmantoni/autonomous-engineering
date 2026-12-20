@@ -41,7 +41,7 @@ Use `--revision` with any command to select the examples from a specific reviewe
 ## Configure GitHub
 
 1. Allow the pinned reusable workflows and their actions in the adopter's Actions policy. Enable GitHub Actions to create pull requests. No model key or budget is needed for intake.
-2. For a free acceptance check, leave planning approval unchecked and manually dispatch **Engineering intake** twice against the same open issue with [unchecked acceptance criteria](INTAKE.md). Expect one task branch, draft PR and progress comment. Do not change the issue between attempts.
+2. For a free acceptance check, leave planning approval unchecked and manually dispatch **Engineering intake** twice against the same open issue with [unchecked acceptance criteria](docs/trials/INTAKE.md). Expect one task branch, draft PR and progress comment. Do not change the issue between attempts.
 3. The owner can also apply the `autonomous` label. With a configured repository `AUTONOMY_BUDGET`, this can spend a planning slot. Review [planning](PLANNING.md) and [budget settings](BUDGET.md) before enabling it. Use the protected main-only `engineering-planner` environment and the documented named secret. Keep credentials out of the configuration file.
 4. Before approving work, review [the verification policy](docs/verification.md) and commit `.engineering/verification.json` on main. Allow `bmantoni/autonomous-engineering/.github/workflows/reusable-implementation.yml` at the same revision as the review workflow. The installer leaves project policies untouched.
 5. Follow [plan review](README.md#record-a-plan-decision). Leave a new owner comment on the task draft. Approval can immediately consume execution slots. Before approval, feedback can reserve interpretation and replanning slots. The existing project-specific [worker trials](EXECUTION.md) need their own configuration and authorization.
@@ -68,7 +68,7 @@ For an upgrade, fetch and review the new AE revision in the framework checkout. 
 
 The [adopter smoke issue](https://github.com/bmantoni/thematic-evolution-ai-video-generator/issues/25) used the earlier manual-only caller. [Initial intake](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49260806539) created revision 1 but Actions received 403 opening the PR. Codex opened the draft through the connector. [Recovery](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49260950121) attached [draft #26](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/26) and posted [the progress comment](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/26#issuecomment-7694818731). [Repeat intake](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49261087289) kept head `4bd3e1c` and the same comment. [A later manual dispatch](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/49265019293) verified automatic draft creation after the permission change.
 
-Run `python -m unittest test_reusable test_intake` with PyYAML installed on a trusted checkout. The tests execute the workflow's Python against simulated GitHub endpoints.
+Run `python -m unittest tests.test_reusable tests.test_intake` with PyYAML installed on a trusted checkout. The tests execute the workflow's Python against simulated GitHub endpoints.
 
 ## Retry an owner reply
 

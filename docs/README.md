@@ -33,3 +33,4 @@ The specifications describe the standard hosted path. Each distinguishes control
 - **Installing or operating AE** · [User guide](../README.md), [adoption](../REUSABLE.md) and [project operations](../OPERATIONS.md)
 - **Changing AE** · [Contributor instructions](../AGENTS.md) and [development journal](development-journal.md)
 - **Tracking delivery** · [Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) and [adoption trial #73](https://github.com/bmantoni/autonomous-engineering/issues/73)
+- **Working locally** · [Controller API](controller.md), [test suite](../tests/README.md) and [earlier hosted trials](trials/README.md)

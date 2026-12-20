@@ -24,4 +24,4 @@ A branch preserves work between runners. The PR keeps questions and decisions be
 
 ## Current integration and earlier trials
 
-[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) tracks the reusable integration. [Roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9) covers the earlier fixed-policy experiments. For historical behavior, see the [trial guides](../README.md#review-the-execution-trials), [checkpoint CLI trial](../CLI-TRIAL.md) and [execution adapters](../EXECUTION.md). Use the feature specs for the current hosted path.
+[Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) tracks the reusable integration. [Roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9) covers the earlier fixed-policy experiments. For historical behavior, see the [trial guides](../README.md#review-the-execution-trials), [checkpoint CLI trial](trials/CLI-TRIAL.md) and [execution adapters](../EXECUTION.md). Use the feature specs for the current hosted path.

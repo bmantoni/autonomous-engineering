@@ -26,4 +26,4 @@ A model allowance cannot stop a compute job already running. A provider spending
 
 **Regression checks.** Race two issues for the last slot, reject an expired window and show that a manual import plus one review consumes one slot. Verify that a positive balance alone never starts an operation.
 
-[Allowance implementation](../autonomous/autonomy_pool.py) · [Budget tests](../test_autonomy_pool.py) · [Operation tests](../test_operations.py)
+[Allowance implementation](../autonomous/autonomy_pool.py) · [Budget tests](../tests/test_autonomy_pool.py) · [Operation tests](../tests/test_operations.py)

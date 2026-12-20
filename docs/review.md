@@ -39,4 +39,4 @@ The controller checks the selected unedited review and the owner's request again
 
 For a local handoff, the publisher compares both file trees and reconstructs the patch from verified blobs. The task receives a controller commit containing verified edits and evidence. The owner's source commit stays on the handoff branch.
 
-[Review tests](../test_candidate_review.py) · [Manual import tests](../test_manual_review.py)
+[Review tests](../tests/test_candidate_review.py) · [Manual import tests](../tests/test_manual_review.py)

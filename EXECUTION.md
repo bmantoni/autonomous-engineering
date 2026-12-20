@@ -39,7 +39,7 @@ maintainer can plan archival without discarding replay protection.
 
 ## Scoped worker
 
-Run `python -B -m unittest test_scoped_worker` from the repository root with PyYAML
+Run `python -B -m unittest tests.test_scoped_worker` from the repository root with PyYAML
 installed. Tests use in-memory GitHub responses and an injected model stub. They
 make no paid calls. Keep the repository variable unset for these checks.
 
@@ -154,7 +154,7 @@ the worker. The test adapters are examples for offline use only.
 | Lost response after publication | Read the latest branch head and recover from that commit. Verified work is skipped. |
 | Missing check, changed approval, unverifiable history or exception | Stop and reconcile the discrepancy before scheduling work. |
 
-Run `python -B -m unittest test_handoffs` to exercise chained verification,
+Run `python -B -m unittest tests.test_handoffs` to exercise chained verification,
 interrupted runs and scope boundaries without external services. The hosted workflow instead uses fresh jobs in a single dispatch.
 
 ## Owner steering

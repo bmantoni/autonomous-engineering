@@ -1,6 +1,6 @@
 # Autonomous Engineering
 
-[Design principles and feature specs](docs/README.md) · [Project overview](docs/project-context.md) · [Development journal](docs/development-journal.md)
+[Design principles and feature specs](docs/README.md) · [Project overview](docs/project-context.md) · [Testing AE](tests/README.md) · [Development journal](docs/development-journal.md)
 
 Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The [reusable intake workflow](REUSABLE.md) opens a tracked draft in a second repository. Hosted coding remains limited to reviewed task policies.
 
@@ -102,7 +102,7 @@ with TemporaryDirectory() as root:
 
 The report should show the active milestone and next action. The branch name is recorded as metadata. This example creates no Git branch and runs no coding agent.
 
-For your project, use a persistent working directory, your repository name and the issue number. Call `create` once. On subsequent runs, call `load()` and use the returned revision for the next transition. If another writer wins, reload and reassess before repeating any work. See the [controller guide](CONTROLLER.md) for verification, suspension and recovery.
+For your project, use a persistent working directory, your repository name and the issue number. Call `create` once. On subsequent runs, call `load()` and use the returned revision for the next transition. If another writer wins, reload and reassess before repeating any work. See the [controller guide](docs/controller.md) for verification, suspension and recovery.
 
 ## Inspect a local task
 
@@ -116,7 +116,7 @@ python -m autonomous validate --issue 15 --json
 
 All commands support `--json` and `--repository OWNER/REPO`. Specify the repository when an issue number occurs in multiple stores. Status shows the revision, verified and total milestones and next action. History lists revisions, timestamps and actions in order. Both use the replayed checkpoint even when the Markdown report is stale.
 
-Validation additionally compares `progress.md` with the reconstructed report, allowing platform line endings. No command repairs files. Exit codes are 0 for success, 1 for inconsistent data or ambiguous selection, 2 for argument errors and 3 for missing or unreadable checkpoints. With `--json`, result and checkpoint error objects go to stdout. Argument errors use stderr. Run `python -m unittest test_cli test_inspection` to check the interface.
+Validation additionally compares `progress.md` with the reconstructed report, allowing platform line endings. No command repairs files. Exit codes are 0 for success, 1 for inconsistent data or ambiguous selection, 2 for argument errors and 3 for missing or unreadable checkpoints. With `--json`, result and checkpoint error objects go to stdout. Argument errors use stderr. Run `python -m unittest tests.test_cli tests.test_inspection` to check the interface.
 
 ## Start a hosted task in the trial repository
 
@@ -128,7 +128,7 @@ Validation additionally compares `progress.md` with the reconstructed report, al
    - [ ] Read it back without losing characters.
    ```
 
-2. The repository owner applies the `autonomous` label or dispatches **Engineering issue intake** on main with the issue number. Check [intake permissions and setup](INTAKE.md) first.
+2. The repository owner applies the `autonomous` label or dispatches **Engineering issue intake** on main with the issue number. Check [intake permissions and setup](docs/trials/INTAKE.md) first.
 3. Open the resulting draft PR on `task/issue-N` and follow its progress link. Intake stops at `PLANNING`. It uses GitHub Actions and makes no paid model calls.
 
 A new issue needs its own reviewed plan, permitted files, independent checks and spending authorization before hosted execution. For intake in a second repository, install the [pinned caller](examples/engineering.yml) using the [adoption guide](REUSABLE.md).
@@ -206,29 +206,31 @@ If a run stops, inspect the draft and [ledger](BUDGET.md#audit-and-revocation) b
 The [execution guide](EXECUTION.md) describes how workers reserve slots from
 the same allowance as planning, steering and replanning. The [scoped worker](EXECUTION.md#scoped-worker)
 can be exercised locally with a simulated adapter. The standard review workflow invokes the multi-file worker automatically.
-Run `python -B -m unittest test_verification` to exercise the [independent
+Run `python -B -m unittest tests.test_verification` to exercise the [independent
 verifier and task writer](EXECUTION.md#independent-verification). Docker and the
 preloaded pinned image are required for the isolated integration test.
 
-Run `python -B -m unittest test_handoffs` to simulate [automatic milestone
+Run `python -B -m unittest tests.test_handoffs` to simulate [automatic milestone
 continuation](EXECUTION.md#automatic-continuation). A second worker reads the file
 accepted from the first. The controller stops at the end of the approved scope.
 This test uses in-memory GitHub and worker adapters. Hosted scheduling is opt-in.
 
-Run `python -B -m unittest test_owner_replies` for [owner steering at milestone
+Run `python -B -m unittest tests.test_owner_replies` for [owner steering at milestone
 boundaries](EXECUTION.md#owner-steering). A fresh reply can pause or stop work,
 request a revision or resume an existing approval. These tests simulate GitHub
 comments and model interpretation. For decisions after the approved prefix, use the separate consultation workflow below.
 
 ## Review the execution trials
 
-- [Worker](WORKER.md) covers one proposed code change, isolated checks and publication.
-- [Continuation](CONTINUATION.md) covers two milestones and interruption recovery.
-- [Steering](STEERING.md) covers owner replies, expiration and invocation limits.
+The [trial index](docs/trials/README.md) maps each earlier experiment to its workflow and tests. Use the [adoption guide](REUSABLE.md) to install AE in another repository.
+
+- [Worker](docs/trials/WORKER.md) covers one proposed code change, isolated checks and publication.
+- [Continuation](docs/trials/CONTINUATION.md) covers two milestones and interruption recovery.
+- [Steering](docs/trials/STEERING.md) covers owner replies, expiration and invocation limits.
 
 For paid trials, restrict the `codex-spike` environment to main, store `OPENAI_API_KEY` there and confirm an external spend limit. Workflow timeouts and invocation counts cannot guarantee a dollar ceiling. A review-ready checkpoint still requires human review and explicit merge approval.
 
-For the current hosted path, see the [feature specs](docs/README.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](TRACKER.md) and [cross-run recovery](RECOVERY.md).
+For the current hosted path, see the [feature specs](docs/README.md). The [development journal](docs/development-journal.md) links the live results, including the original [hosted experiment](docs/trials/TRACKER.md) and [cross-run recovery](docs/trials/RECOVERY.md).
 
 ## Hosted milestone execution
 
@@ -261,7 +263,7 @@ Wait for the bot before following up. Never post credentials.
 Simple pause, stop and revision requests are handled without inference. A model
 can record yes, no or unclear per question, pause or flag a revision. All outcomes
 leave execution closed. Inspect the tracker and ledger after failures. There are
-no automatic paid retries. Run `python -m unittest test_consultation` for offline tests.
+no automatic paid retries. Run `python -m unittest tests.test_consultation` for offline tests.
 
 ### Planning reply corrections
 

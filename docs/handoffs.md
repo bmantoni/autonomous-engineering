@@ -58,4 +58,4 @@ A [review handoff](review.md#return-a-local-fix) instead addresses a completed d
 
 Start a second worker with an empty conversation after a verified first step. It should recover the accepted change and work on the next approved milestone. Repeat with a failed candidate. The next worker must see the failure without inheriting its unverified code. Move the draft between verification and publication and confirm that the stale result cannot land.
 
-[Planning tests](../test_planner.py) · [Independent checks](../test_independent.py) · [Continuation tests](../test_progression.py) · [Project overview](project-context.md)
+[Planning tests](../tests/test_planner.py) · [Independent checks](../tests/test_independent.py) · [Continuation tests](../tests/test_progression.py) · [Project overview](project-context.md)

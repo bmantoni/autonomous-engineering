@@ -1,6 +1,6 @@
 # Keeping the owner oriented
 
-[Design guide](README.md) · [Original tracker trial](../TRACKER.md) · [Project overview](project-context.md)
+[Design guide](README.md) · [Original tracker trial](trials/TRACKER.md) · [Project overview](project-context.md)
 
 The owner should be able to return after a week and answer four questions. What has been verified? What remains? What is blocked? What happens next, and does it need my approval?
 
@@ -45,4 +45,4 @@ A checksum detects corruption. Hosted readers also authenticate signed history a
 
 `READY_FOR_REVIEW` describes task state. It neither changes GitHub's draft flag nor authorizes a merge.
 
-[Inspect a local task](../README.md#inspect-a-local-task) · [Controller tests](../test_controller.py) · [Recovery tests](../test_recovery.py)
+[Inspect a local task](../README.md#inspect-a-local-task) · [Controller tests](../tests/test_controller.py) · [Recovery tests](../tests/test_recovery.py)

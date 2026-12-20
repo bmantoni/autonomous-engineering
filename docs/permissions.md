@@ -28,4 +28,4 @@ The controller binds the exclusion policy to the proposal, checks it before rese
 
 **Regression checks.** Accept a newly discovered helper, reject a protected sibling change in the same patch and block a stale approval after a policy change. Demonstrate that successful publication leaves main unchanged.
 
-[Policy tests](../test_path_policy.py) · [Operation approval](../OPERATIONS.md) · [Review decisions](review.md)
+[Policy tests](../tests/test_path_policy.py) · [Operation approval](../OPERATIONS.md) · [Review decisions](review.md)
