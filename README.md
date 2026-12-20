@@ -1,5 +1,7 @@
 # Autonomous Engineering
 
+[Design principles and feature specs](docs/README.md) · [Implementation map](docs/project-context.md) · [Development journal](docs/development-journal.md)
+
 Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The [reusable intake workflow](REUSABLE.md) opens a tracked draft in a second repository. Hosted coding remains limited to reviewed task policies.
 
 ## From issue to review

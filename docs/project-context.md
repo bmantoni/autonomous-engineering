@@ -1,6 +1,6 @@
 # Project context
 
-This is the engineering handoff for [roadmap #9](https://github.com/bmantoni/autonomous-engineering/issues/9). The [README](../README.md) covers use, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence. Updated December 17, 2026.
+Start with the [design guide and feature specs](README.md) for the current contracts and rationale. This implementation map covers both the [original trials](https://github.com/bmantoni/autonomous-engineering/issues/9) and the [reusable integration](https://github.com/bmantoni/autonomous-engineering/issues/65). The [user guide](../README.md) covers operation, [AGENTS.md](../AGENTS.md) covers collaboration and the [journal](development-journal.md) records evidence.
 
 ## Why GitHub holds the state
 
