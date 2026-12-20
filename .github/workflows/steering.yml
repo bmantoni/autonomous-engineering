@@ -42,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
       - if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'inspect' || inputs.operation == 'start')
-        run: python -m unittest test_steering test_controller
+        run: python -m unittest tests.test_steering tests.test_controller
       - id: route
         env:
           GH_TOKEN: ${{ github.token }}

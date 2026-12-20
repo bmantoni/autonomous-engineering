@@ -1,0 +1,61 @@
+# Independent agents and explicit handoffs
+
+[Design guide](README.md) · [Review convergence](review.md) · [Progress records](supervision.md)
+
+A second agent should be able to take over without the first agent's chat history. A reviewer should be able to disagree with the implementer. Use a fresh run for each role and pass the smallest durable record that explains what was authorized, what changed and how to check it.
+
+## What crosses each boundary
+
+| Participant | Reads | Hands forward |
+| --- | --- | --- |
+| Planning agent | Issue, owner answers, repository instructions and a read-only checkout | Proposed milestones, dependencies, suggested scope, risks, verification and questions |
+| Controller and owner | Validated proposal and current draft | Authenticated decision covering a specific set of milestones and policy |
+| Implementation agent | Approved step, checked source revision and verified prior results | Candidate edits, summary and blockers |
+| Independent verifier | Reconstructed edits and trusted project checks | Pass or failure evidence tied to the candidate |
+| Trusted publisher | Verified result, current draft, approval and policy | Accepted changes and a checkpoint, or failure evidence without failed edits |
+| Review agent | Cumulative draft against main, approved scope and prior findings when available | Prioritized findings and the disposition of earlier findings |
+
+The verifier runs configured checks. The reviewer evaluates behavior, integration and omissions that passing tests may miss. A review is a distinct requested step or part of an authorized correction flow. Completing implementation alone does not establish that review took place.
+
+## What the controller must establish
+
+- Validate the initiating identity and the current issue or PR event. Public comments and repository text can supply context. They cannot grant permissions.
+- Allow a model to interpret ordinary owner language. Check the resulting decision against the actual proposal, current revision, policy and budget before acting.
+- Keep publication credentials away from model workers. Reconstruct and verify proposed edits independently. Recheck the destination before writing.
+- Continue through approved steps using fresh workers. Stop at an approval boundary, conflicting state, failed verification or unresolved claim. A worker's statement of success cannot advance the checkpoint.
+
+## Owner decisions
+
+The standard hosted path supports personally owned repositories on main. [Intake](../autonomous/intake.py) checks issue authorship and who applied the label. Manual intake also checks authorship. A collaborator role alone does not authorize a run.
+
+The [reply controller](../autonomous/collaboration.py) matches a new top-level owner comment to the live issue, PR, current bot question and signed checkpoint. Standard replies can contain up to 10,000 characters. A later edit cannot grant authority. A newer reply can invalidate a pending decision.
+
+| Owner input | Effect on the task |
+| --- | --- |
+| Answer one of several questions | Record the comment ID and digest against the answered questions. Unanswered questions can remain open. A revised proposal needs fresh approval. |
+| Approve a plan or a prefix | Bind the decision to the exact proposal and milestone boundary. An interpreted decision still goes through the controller. |
+| Pause or resume | Preserve verified files and the approved boundary. A pause can prevent publication while a reserved call remains consumed. |
+| Change approved scope | Stop for a new plan. Automatic replanning applies to unapproved proposals. |
+
+For a lost reply, distinguish [retrying interpretation](../REUSABLE.md#retry-an-owner-reply) from [reconsidering recorded answers](../REUSABLE.md#reconsider-recorded-answers). A proposal briefing offers advice. Only the validated decision can schedule work.
+
+## Automatic milestone continuation
+
+The [review workflow](../.github/workflows/reusable-plan-review.yml) schedules one active worker at a time. Matrix slots bound attempts. The [controller](../autonomous/progression.py) selects work from the live draft, independently of matrix ordering. Older review-only approvals do not become execution grants on upgrade.
+
+1. Replay signed history to the approved proposal. Match receipts and reservations. When several steps edit the same file, check its latest accepted bytes.
+2. Select the first unfinished approved step in plan order. Confirm its dependencies passed and its capabilities and project policy permit edits and tests.
+3. Reserve against the exact head. Pass prior evidence, check names and approved context to the [implementation worker](../autonomous/implementation.py). It returns bounded text replacements and blockers. The controller checks that each replacement matches exactly once. A new file uses an empty anchor. See the [candidate limits](../EXECUTION.md#multi-file-worker-preview).
+4. Use the [verified publication](verification.md) as the next worker's base. Stop at a failed check, uncertain claim, changed authority, exhausted allowance or separate operation gate.
+
+## Recover a failed step
+
+A [local milestone fix](../README.md#hand-off-a-failed-implementation-milestone) must be a direct child of the failed draft. Manual milestone imports stay within the named targets even on flexible projects. The controller verifies the fix at claim and publication, links the failed run and manual commit, and retains the failed receipt. Only the imported step skips generation. Later approved steps may continue automatically.
+
+A [review handoff](review.md#return-a-local-fix) instead addresses a completed draft and returns control after review. For a paid retry, inspect the [failed draft and ledger](../BUDGET.md#audit-and-revocation) first. Never rewind the branch to reuse an authorization.
+
+## A handoff worth testing
+
+Start a second worker with an empty conversation after a verified first step. It should recover the accepted change and work on the next approved milestone. Repeat with a failed candidate. The next worker must see the failure without inheriting its unverified code. Move the draft between verification and publication and confirm that the stale result cannot land.
+
+[Planning tests](../tests/test_planner.py) · [Independent checks](../tests/test_independent.py) · [Continuation tests](../tests/test_progression.py) · [Project overview](project-context.md)

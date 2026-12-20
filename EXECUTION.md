@@ -39,7 +39,7 @@ maintainer can plan archival without discarding replay protection.
 
 ## Scoped worker
 
-Run `python -B -m unittest test_scoped_worker` from the repository root with PyYAML
+Run `python -B -m unittest tests.test_scoped_worker` from the repository root with PyYAML
 installed. Tests use in-memory GitHub responses and an injected model stub. They
 make no paid calls. Keep the repository variable unset for these checks.
 
@@ -154,7 +154,7 @@ the worker. The test adapters are examples for offline use only.
 | Lost response after publication | Read the latest branch head and recover from that commit. Verified work is skipped. |
 | Missing check, changed approval, unverifiable history or exception | Stop and reconcile the discrepancy before scheduling work. |
 
-Run `python -B -m unittest test_handoffs` to exercise chained verification,
+Run `python -B -m unittest tests.test_handoffs` to exercise chained verification,
 interrupted runs and scope boundaries without external services. The hosted workflow instead uses fresh jobs in a single dispatch.
 
 ## Owner steering
@@ -205,3 +205,16 @@ path. The scoped adapters do not automatically promote a proposed revision.
 The ledger binds each purpose to the question and reply. If the allowance is
 missing or exhausted, the adapter stops before the next model call. Inspect
 the draft and ledger after an interruption. Never retry a paid attempt automatically.
+
+
+## Multi-file worker preview
+
+The [standard handoff](docs/handoffs.md) uses the [reusable implementation workflow](.github/workflows/reusable-implementation.yml) with independent verification enabled. The standalone preview below is a separate integration option for the first approved edit step.
+
+For a standalone preview, run a reviewed caller on main from an owner workflow dispatch with `mode` set to `execute`. Supply string inputs `issue`, `pr`, `proposal` (approved proposal SHA), `head` (signed review checkpoint SHA) and `check` (`none` or `python-unittest`). Pin the workflow by full commit SHA. Use the planning environment and shared allowance. Pass only the named model secret. The caller must permit contents write for the reservation job, plus issue and PR read access.
+
+The worker receives a [filtered workspace](PLANNING.md#repository-aware-planning) at the task head without persisted checkout credentials. It can propose up to 24 ordered replacements in 48,000 UTF-8 bytes. The edited files are limited to 128 KiB each and the unified diff to 64,000 bytes. Deletions, renames and executable changes are unsupported.
+
+A separate job reconstructs the candidate. The optional Python check runs unittest discovery under `tests/` in the pinned offline image without installing project dependencies. An empty or wholly skipped suite fails. The JSON `handoff` contains the request digest, reservation and ledger identifiers, paths, diff, summary, checks and blockers. A failing check can return a blocked diff. Treat all output as untrusted.
+
+Standalone publication defaults to off. To enable it, the owner dispatch must expose a boolean `publish` and pass it through to the reusable workflow. Both values must be true. Publication requires edit and test capabilities and [independent verification](docs/verification.md).

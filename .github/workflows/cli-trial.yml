@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SLOT: '1'
-      - run: python -m unittest test_cli_trial test_continuation test_worker test_controller
+      - run: python -m unittest tests.test_cli_trial tests.test_continuation tests.test_worker tests.test_controller
         env:
           TEST_CONTAINER: '1'
   first:

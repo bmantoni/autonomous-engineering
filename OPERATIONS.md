@@ -7,7 +7,7 @@ A **project operation** is a named task that AE can propose in a plan, pause for
 | What you want | Where it belongs |
 | --- | --- |
 | Compile and run tests on every pull request | Existing CI |
-| Require a supported offline check before AE commits a change | [Project verification policy](docs/project-context.md#independent-verification-and-publication) |
+| Require a supported offline check before AE commits a change | [Project verification policy](docs/verification.md) |
 | Build a temporary package to check that it compiles | CI or a supported verification check |
 | Produce and retain a release archive for a specific revision, then independently check its contents and checksum | A project operation if you want AE to coordinate the release |
 | Keep automatic deployment on merge | Existing deployment workflow |

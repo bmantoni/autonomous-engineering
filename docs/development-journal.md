@@ -317,3 +317,11 @@ Protected mode lets the controller enforce exclusions and verify the files actua
 ## 2026-12-20 · Handing back a failed step
 
 A local fix passed offline tests while the draft remained blocked. A normal retry would discard that work. The existing review handoff could import a fix only after all milestones finished. We extended that mechanism to one failed milestone, retaining the original approval and preserving the failed verification receipt. A simulation rejected an extra file and exercised manual import followed by normal execution.
+
+## 2026-12-20 · Where to give the agent room
+
+The [adoption trial](https://github.com/bmantoni/autonomous-engineering/issues/73) exposed a supervision gap. The latest draft had verified all four steps, yet the overall project had finished only eight of sixteen. Each report was accurate. A returning owner still had to reconstruct the plan across issues. We restored a single parent roadmap and linked the individual tasks. Keeping that roadmap current across tasks remains a human responsibility.
+
+An [independent review](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/88#issuecomment-7885481155) also found a case the passing tests missed. Two stored records could agree after an entire record was substituted. We required an independent identifier, added regression coverage and included a portability fix in the same local handoff. [Verification and follow-up review](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50616943861) passed. The initial and follow-up reviews used two model slots in total. Importing the local correction used none. The owner then authorized the merge.
+
+The lesson for future changes is to put each control where it can answer a specific question. A path rule constrains edits. Tests check known behavior. An independent reviewer can question an assumption shared by the implementation and its tests. A bounded handoff lets the owner resolve the issue without paying for repeated attempts. We captured these decisions in the [design guide](README.md) so future contributors can evaluate new restrictions against real failures.
