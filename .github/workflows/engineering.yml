@@ -1,0 +1,53 @@
+name: Engineering intake
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Open issue number
+        required: true
+        type: string
+      approve:
+        description: Request a plan using one shared autonomy slot
+        required: true
+        type: boolean
+        default: false
+      check_only:
+        description: Check planner credential availability only (overrides approval)
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  intake:
+    if: >-
+      !inputs.check_only &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.label.name == 'autonomous' && github.event.issue.user.login == github.repository_owner &&
+        github.event.sender.login == github.repository_owner))
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@f8afc4d8a78855adfd1698aaaa1ae2e6aabcbd9c
+    with:
+      issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}
+  plan:
+    needs: intake
+    if: >-
+      ${{ !cancelled() && github.run_attempt == 1 && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      ((github.event_name == 'workflow_dispatch' && inputs.check_only) ||
+       (needs.intake.result == 'success' && vars.AUTONOMY_BUDGET != '' &&
+        ((github.event_name == 'workflow_dispatch' && inputs.approve) ||
+         github.event_name == 'issues'))) }}
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: write
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@f8afc4d8a78855adfd1698aaaa1ae2e6aabcbd9c
+    secrets:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    with:
+      issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}

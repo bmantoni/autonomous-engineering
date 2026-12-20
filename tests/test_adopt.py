@@ -157,3 +157,22 @@ class Adoption(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsafe"):
             self.run_command("install")
         self.assertFalse(list(outside.iterdir()))
+
+
+
+class FrameworkInstallation(unittest.TestCase):
+    def test_installed_pair_matches_recorded_release(self):
+        # The working examples may already target a future release.
+        record = json.loads((ae.SOURCE / ae.CONFIG).read_bytes())
+        for path, expected in ae.bundle(record["revision"]).items():
+            with self.subTest(path=path):
+                self.assertEqual(ae.normalized(ae.read(ae.SOURCE, path)), expected)
+
+    def test_standard_intake_replaces_trial_listener(self):
+        import yaml
+
+        self.assertFalse((ae.SOURCE / ".github/workflows/intake.yml").exists())
+        workflow = ae.SOURCE / ".github/workflows/engineering.yml"
+        triggers = yaml.load(workflow.read_bytes(), Loader=yaml.BaseLoader)["on"]
+        self.assertIn("labeled", triggers["issues"]["types"])
+        self.assertEqual(triggers["workflow_dispatch"]["inputs"]["approve"]["default"], "false")

@@ -2,7 +2,18 @@
 
 [Design principles and feature specs](docs/README.md) · [Project overview](docs/project-context.md) · [Testing AE](tests/README.md) · [Development journal](docs/development-journal.md)
 
-Track an engineering issue across processes, give reviewers a readable progress report and resume from the last verified checkpoint. The Python controller works locally with any GitHub repository identifier. The [reusable intake workflow](REUSABLE.md) opens a tracked draft in a second repository. Hosted coding remains limited to reviewed task policies.
+Turn a GitHub issue into a reviewed plan and verified changes on a draft PR. Follow progress, answer questions and decide when to merge from GitHub.
+
+## Install in another repository
+
+Start with a personally owned GitHub repository on `main`. You can test intake without a model key or paid calls. The installer prepares two pinned workflows and one version record for review.
+
+| Choose a setup path | First step |
+| --- | --- |
+| [Use your coding agent](REUSABLE.md#set-up-with-a-coding-agent) | Give it both checkouts and the copyable setup request. Review its diff and settings checklist. |
+| [Install manually](REUSABLE.md#install-on-a-review-branch) | From a trusted AE checkout, run `python -B -m autonomous.adopt install ../project` against a clean project branch, then `python -B -m autonomous.adopt check ../project`. |
+
+After review and merge, [configure Actions](REUSABLE.md#configure-github) and [try one issue](#try-intake-without-a-model-call). Add a [model budget](BUDGET.md) for planning and [verification checks](docs/verification.md) before implementation. [Upgrades](REUSABLE.md#recovery-and-upgrades) use the same installer and preserve project-specific policy.
 
 ## From issue to review
 
@@ -64,17 +75,6 @@ For a [runner-only build or release package](OPERATIONS.md#try-a-local-package),
 
 Registration is optional. AE reads the operations you declare in `.engineering/operations.json`. It cannot register an existing GitHub Actions workflow by filename alone. See [how to reuse existing automation](OPERATIONS.md#reusing-an-existing-workflow) and [agent-assisted setup](OPERATIONS.md#agent-assisted-setup).
 
-## Install in another repository
-
-From a reviewed AE checkout, run the following against a topic branch in your project. See [installation, upgrade and rollback](REUSABLE.md) for permissions and compatibility.
-
-```sh
-python -B -m autonomous.adopt install ../project
-python -B -m autonomous.adopt check ../project
-```
-
-Review the two workflows and `.engineering/ae.json` together in the project's PR. To adopt a later reviewed version, run `python -B -m autonomous.adopt upgrade ../project` from that AE checkout. Local edits to managed files block upgrades.
-
 ## Try a task locally
 
 From the root of a trusted checkout, run this example with Python 3.11 or newer. It uses the standard library, makes no network requests and removes its scratch files when it exits.
@@ -118,7 +118,7 @@ All commands support `--json` and `--repository OWNER/REPO`. Specify the reposit
 
 Validation additionally compares `progress.md` with the reconstructed report, allowing platform line endings. No command repairs files. Exit codes are 0 for success, 1 for inconsistent data or ambiguous selection, 2 for argument errors and 3 for missing or unreadable checkpoints. With `--json`, result and checkpoint error objects go to stdout. Argument errors use stderr. Run `python -m unittest tests.test_cli tests.test_inspection` to check the interface.
 
-## Start a hosted task in the trial repository
+## Try intake without a model call
 
 1. Give an open, unlocked issue a clear description and a checklist like this one.
 
@@ -128,10 +128,10 @@ Validation additionally compares `progress.md` with the reconstructed report, al
    - [ ] Read it back without losing characters.
    ```
 
-2. The repository owner applies the `autonomous` label or dispatches **Engineering issue intake** on main with the issue number. Check [intake permissions and setup](docs/trials/INTAKE.md) first.
-3. Open the resulting draft PR on `task/issue-N` and follow its progress link. Intake stops at `PLANNING`. It uses GitHub Actions and makes no paid model calls.
+2. As the repository owner, open **Actions > Engineering intake > Run workflow** on main. Enter the number of your own issue. Leave **Request a plan** and **Check planner credential availability only** unchecked.
+3. Open the resulting draft PR on `task/issue-N` and follow its progress link. Expect a planning checkpoint and one intake comment. Repeat the dispatch with the issue unchanged to check that it reuses the same draft.
 
-A new issue needs its own reviewed plan, permitted files, independent checks and spending authorization before hosted execution. For intake in a second repository, install the [pinned caller](examples/engineering.yml) using the [adoption guide](REUSABLE.md).
+Use a fresh issue for this check. Avoid applying the `autonomous` label for the test because labeling can trigger planning when a shared allowance is configured.
 
 ## Request a milestone plan
 

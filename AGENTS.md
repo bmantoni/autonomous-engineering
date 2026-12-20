@@ -20,6 +20,7 @@ When asked to implement an issue, proceed independently with implementation, tes
 
 # Engineering principles
 
+- Keep adoption easy for both a person and their coding agent. Keep both paths prominent in the [README](README.md) and maintain one [setup guide](REUSABLE.md). When changing installation or workflow contracts, exercise fresh install, repeat check and upgrade on a separate checkout. Document required settings, any new cost or permission and a way to verify intake without a model call. Keep the standard callers replaceable and project choices outside them.
 - Never push directly to main. Merge a PR only with explicit owner approval.
 - Keep autonomous execution functional within explicit authorization and cost limits.
 - Verify the identity and permissions of project maintainers before allowing them to trigger autonomous execution.

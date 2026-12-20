@@ -8,7 +8,7 @@
 | Versioned storage and Markdown | Tested locally | Corrupt history, incompatible versions, wrong task and interrupted tracker replacement |
 | Concurrency and restart | Tested locally on Windows | A second Python process loses the writer race. A different task can proceed. A fresh process repairs the tracker. |
 
-[Issue intake](trials/INTAKE.md) builds on this local controller and coordinates hosted runs.
+[Standard intake](../REUSABLE.md) builds on this local controller and coordinates hosted runs.
 
 ## Use the controller
 
