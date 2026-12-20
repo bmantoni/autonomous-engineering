@@ -33,6 +33,11 @@ class OwnerReview(unittest.TestCase):
             dict(summary="Checked", resolved=[1], findings=[]))))
 
     def test_check_staged_uses_index_and_trusted_policy(self):
+        for mode, paths in (("editable", ["a.py"]), ("protected", ["release"])):
+            with self.subTest(mode=mode):
+                self.check_index(mode, paths)
+
+    def check_index(self, mode, paths):
         with tempfile.TemporaryDirectory() as tmp:
             previous = os.getcwd()
             os.chdir(tmp)
@@ -41,8 +46,9 @@ class OwnerReview(unittest.TestCase):
                     return subprocess.check_output(["git", *args]).decode().strip()
                 git("init", "-q")
                 Path(".engineering").mkdir()
-                Path(".engineering/verification.json").write_text(json.dumps(dict(
-                    editable=["a.py"], checks=[dict(name="test", python="print('ok')", stdout="ok\n")])))
+                Path(".engineering/verify.py").write_text("print('ok')")
+                Path(".engineering/verification.json").write_text(json.dumps({
+                    mode: paths, "checks": [dict(name="test", script="verify.py", stdout="ok\n")]}))
                 path = Path("a.py")
                 path.write_text("old")
                 git("add", ".")
@@ -55,6 +61,7 @@ class OwnerReview(unittest.TestCase):
                 Path(".engineering/verification.json").write_text("{}")
                 def run(root, spec, image):
                     self.assertEqual((root / "a.py").read_text(), "staged")
+                    self.assertEqual(spec["python"], f"{mode.upper()} = {paths!r}\nprint('ok')")
                     return "passed"
                 with patch("check_staged.independent.isolated", side_effect=run) as runner, patch(
                         "subprocess.run", side_effect=self.intercept(subprocess.run)):

@@ -1,0 +1,29 @@
+{
+  "protected": [
+    "examples",
+    "tests/fixtures",
+    "check_staged.py",
+    "autonomous/adopt.py",
+    "autonomous/autonomy_pool.py",
+    "autonomous/independent.py",
+    "autonomous/path_policy.py",
+    "autonomous/verified_publication.py"
+  ],
+  "wheels": [
+    "PyYAML==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc"
+  ],
+  "test_context": "Offline Linux Python 3.12 with PyYAML. Read-only source, writable /tmp, no .git, Git executable, Docker or network. Run python -B -m unittest discover from a full checkout locally. Hosted checks compile Python and run portable tests including new tests. Keep Git history and nested Docker checks in the full suite.",
+  "checks": [
+    {
+      "name": "syntax",
+      "python": "from pathlib import Path\nfor p in Path('.').rglob('*.py'):\n    compile(p.read_bytes(), str(p), 'exec')\nprint('compiled')",
+      "stdout": "compiled\n"
+    },
+    {
+      "name": "regression",
+      "profile": "extended",
+      "script": "verify.py",
+      "stdout": "passed\n"
+    }
+  ]
+}

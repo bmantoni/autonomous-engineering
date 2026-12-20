@@ -239,8 +239,9 @@ class Tree(unittest.TestCase):
     def test_existing_references_and_test_literals(self):
         code = b'token = token.strip()\nsecret = vault.from_name("example")\nAPI_SECRET="test-secret"'
         self.assertFalse(independent.sensitive("example.py", code))
-        self.assertTrue(independent.sensitive("example.py", code + b'\nsecret="test-secret-other"'))
-        self.assertTrue(independent.sensitive("example.py", code + b'\ntoken="abcdefghijk"'))
+        for key, value in ((b"secret", b"test-secret-other"), (b"token", b"abcdefghijk")):
+            assignment = b'\n%s="%s"' % (key, value)
+            self.assertTrue(independent.sensitive("example.py", code + assignment))
         self.assertTrue(independent.sensitive(".env", code))
         for name in ("key.pem", "config/id_rsa", "account.pfx"):
             self.assertFalse(independent.safe_path(name))

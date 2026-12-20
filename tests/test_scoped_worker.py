@@ -27,8 +27,9 @@ class WorkerTests(TestCase):
             dict(path="fixture.bin", type="blob", mode="100644", size=900000, sha="d"*40)])
         self.ledger = ExecutionLedger()
         self.policy = Policy("org/project", 11, fixture.head, 1, ("demo.json",), ("fixture.bin",), "new.json")
+        gh, ai = "never-forward-this", "never-send-this"
         self.env = dict(fixture.env, GITHUB_SHA="b"*40, AUTONOMY_BUDGET=f"2:{END}",
-                        GH_TOKEN="never-forward-this", OPENAI_API_KEY="never-send-this")
+                        GH_TOKEN=gh, OPENAI_API_KEY=ai)
 
     def api(self, path, method="GET", **data):
         if path == f"/git/trees/{self.head}?recursive=1":

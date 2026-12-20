@@ -6,8 +6,7 @@ on:
         type: string
         default: ''
     secrets:
-      OPENAI_API_KEY:
-        required: true
+      OPENAI_API_KEY: {required: true}
     outputs:
       followup:
         value: ${{ jobs.post_review.outputs.followup }}

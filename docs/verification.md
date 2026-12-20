@@ -37,6 +37,14 @@ On failure a test runner can print lines such as `AE_TEST failure tests.test_exa
 
 Trusted test runners may extend a diagnostic with a recognized exception type and optional test line, for example `AE_TEST error tests.test_job.Case.test_run PermissionError L42`. See `diagnostic_lines` in [the verifier](../autonomous/independent.py) for allowed values. Keep exception messages, local paths, test data and tracebacks out of diagnostics.
 
+## How AE verifies its own changes
+
+AE's [project policy](../.engineering/verification.json) uses [protected paths](permissions.md#protected-paths). The installer and examples determine what other projects install. The shared allowance, path rules, staged checker, independent checks and verified publisher determine what a worker can spend, edit and publish. Those components and archived executable fixtures require a separate contributor PR. Built-in exclusions also cover workflows, task records, policy and agent instructions. Ordinary features, documentation and tests can evolve within the approved outcome.
+
+The first check compiles Python source. The [regression check](../.engineering/verify.py) discovers tests in the candidate, including newly added cases. It rejects failures, unexpected skips and empty discovery. Only test identifiers and categories belong in diagnostics. PyYAML is pinned for the Linux verifier. Tests requiring Git, historical commits or another Docker daemon run in the [full checkout suite](../tests/README.md). Windows rehearsal also omits one symlink privilege case that remains required on Linux.
+
+When changing this policy, test an allowed feature path and a protected path. Rehearse on a tracked snapshot without Git metadata. A successful local test run alone cannot establish that AE can prepare the snapshot or install its dependencies in the hosted image.
+
 ## What makes the result trustworthy?
 
 1. **Claim.** The [policy loader](../autonomous/verified_publication.py) checks the live main revision and the authorized step before paid work. The candidate cannot select its own policy.

@@ -67,7 +67,7 @@ AE is also an adopting project. Its [intake](.github/workflows/engineering.yml),
 
 For upgrades use two separate checkouts. From a trusted AE source clone on the reviewed revision, run `python -B -m autonomous.adopt check ../ae-target` against the second checkout. If needed, upgrade on a branch there using the steps below. The installer rejects targeting its own directory. A framework PR can change the examples without changing the installed version. Review and adopt a released revision separately.
 
-The managed installation alone supports intake. Paid planning requires project credentials and an allowance. Verified execution also requires a reviewed project policy. Keep these decisions separate from the installer.
+The managed installation alone supports intake. Paid planning requires project credentials and an allowance. AE maintains [its own verification policy](docs/verification.md#how-ae-verifies-its-own-changes) separately. Choose checks and protected paths for your project before approving implementation.
 
 ## Trust and permissions
 

@@ -2,8 +2,7 @@ name: Propose engineering milestones
 on:
   workflow_call:
     secrets:
-      OPENAI_API_KEY:
-        required: true
+      OPENAI_API_KEY: {required: true}
     inputs:
       issue:
         type: string
