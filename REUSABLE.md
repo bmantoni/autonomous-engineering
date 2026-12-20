@@ -93,6 +93,12 @@ The [adopter smoke issue](https://github.com/bmantoni/thematic-evolution-ai-vide
 
 Run `python -m unittest tests.test_reusable tests.test_intake` with PyYAML installed on a trusted checkout. The tests execute the workflow's Python against simulated GitHub endpoints.
 
+## Recover a stopped worker
+
+Read the latest comment on the draft. Reply **Try again** as a new top-level owner comment to request one new attempt within the approved plan and budget. To guide the attempt, add a blank line and a paragraph beginning with `Guidance: `. Later approved milestones can continue after verification. For a local correction follow the [manual handoff](README.md#hand-off-a-failed-implementation-milestone).
+
+If a reserved implementation worker stopped without a notice, open **Actions → Review engineering plans → Run workflow** on main. Select **recover**, enter the draft PR number and its current full head SHA, and leave the comment field empty. This records a missing failure or restores a missing notice. It never starts a model. After a workflow upgrade, review any older verification policy revisions before explicitly allowing their history in the project policy.
+
 ## Retry an owner reply
 
 Run **Review engineering plans** on main with **check** selected to test secret availability without contacting the provider. If review rejected a reply before reservation or left a clarification after reserving a slot, inspect the ledger and draft. To retry once, select **retry** and supply the draft PR number, numeric owner comment ID and full current draft commit SHA.
