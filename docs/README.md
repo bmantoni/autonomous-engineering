@@ -4,13 +4,15 @@ Give agents room to solve an approved problem. Put the strongest controls where 
 
 A planner may miss a helper that needs changing. Let the implementer find it, check the actual diff and run independent tests. If that helper controls deployment credentials, stop and ask for a separately reviewed change. The difference is the consequence of the edit.
 
+New to AE? Start with the [project overview](project-context.md) to see how the pieces fit.
+
 ## Seven design decisions
 
 | Feature | Why we chose it | Specification |
 | --- | --- | --- |
 | 1. One repository allowance | Bound paid work across concurrent issues without asking about every call. | [Invocation budget](budgets.md#repository-allowance) |
 | 2. Provider spending controls | Call counts cannot predict token usage, compute time or storage charges. | [Provider limits](budgets.md#provider-controls) |
-| 3. Independent agents | A fresh worker should be able to challenge assumptions and resume from evidence. | [Planning, implementation and review](handoffs.md) |
+| 3. Independent agents | A fresh worker should be able to challenge assumptions and resume from evidence. | [Agent handoffs](handoffs.md) and [verification](verification.md) |
 | 4. Bounded review | Stop when another pass is unlikely to justify its cost. Give the owner a practical way to finish. | [Review convergence](review.md) |
 | 5. Owner-controlled merge | Let useful work accumulate on a draft while the owner retains the decision to ship. | [Publication and merge](permissions.md#publication-and-merge) |
 | 6. Protected paths | Let agents discover ordinary dependencies while keeping control files outside their authority. | [File policy](permissions.md#protected-paths) |
@@ -29,5 +31,5 @@ The specifications describe the standard hosted path. Each distinguishes control
 ## Where to go next
 
 - **Installing or operating AE** · [User guide](../README.md), [adoption](../REUSABLE.md) and [project operations](../OPERATIONS.md)
-- **Changing AE** · [Contributor instructions](../AGENTS.md), [implementation map](project-context.md) and [development journal](development-journal.md)
+- **Changing AE** · [Contributor instructions](../AGENTS.md) and [development journal](development-journal.md)
 - **Tracking delivery** · [Roadmap #65](https://github.com/bmantoni/autonomous-engineering/issues/65) and [adoption trial #73](https://github.com/bmantoni/autonomous-engineering/issues/73)

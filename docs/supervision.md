@@ -1,6 +1,6 @@
 # Keeping the owner oriented
 
-[Design guide](README.md) · [Task records](../TRACKER.md) · [Implementation map](project-context.md)
+[Design guide](README.md) · [Original tracker trial](../TRACKER.md) · [Project overview](project-context.md)
 
 The owner should be able to return after a week and answer four questions. What has been verified? What remains? What is blocked? What happens next, and does it need my approval?
 
@@ -36,5 +36,13 @@ For example, a draft can report **4 of 4 verified** while the parent is only **8
 - Keep secrets and private inputs out of public reports. Link only evidence appropriate to the audience.
 
 **Recovery check.** Start from a fresh checkout and reconstruct the task from validated history. A stale progress report can be regenerated. Editing Markdown cannot authorize work, change a reservation or turn a failed check into a pass.
+
+## How a checkpoint survives a runner
+
+[TaskStore](../autonomous/store.py) keeps the event history and snapshot in `state.json` under `.autonomous/tasks/owner-<owner>/repo-<repo>/issue-<n>/`. It validates identity, version, checksum and the replayed snapshot. The generated `progress.md` shows milestone titles first and keeps verification details available for inspection.
+
+A checksum detects corruption. Hosted readers also authenticate signed history and compare live references. Local writers use a lock and expected revision. Across runners, concurrency controls, head checks and fast-forward updates guard publication. A missing PR notification can coexist with a committed checkpoint. Check the branch before repeating a side effect.
+
+`READY_FOR_REVIEW` describes task state. It neither changes GitHub's draft flag nor authorizes a merge.
 
 [Inspect a local task](../README.md#inspect-a-local-task) · [Controller tests](../test_controller.py) · [Recovery tests](../test_recovery.py)

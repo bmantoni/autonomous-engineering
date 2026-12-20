@@ -31,4 +31,12 @@ For a failed implementation step before review, use [milestone handoff](../READM
 
 **Acceptance is revision-specific.** `/proceed-review DRAFT_SHA MAIN_SHA` acknowledges all remaining findings on the matching review. It cannot clear failed verification, grant an operation or merge. A changed revision needs a new assessment.
 
+## Which revision was reviewed?
+
+Use live main for current project policy and the common ancestor for the cumulative diff. The PR's recorded base can be older than live main. A standalone review reservation is tied to the issue, PR, draft head and main revision.
+
+The controller checks the selected unedited review and the owner's request again at publication. Corrections keep separate evidence under the last approved stage without advancing the milestone count. A failed repair changes the checkpoint while leaving the last verified source intact. [Recovery](../README.md#recovering-a-failed-correction) authenticates the original review against the code before the failed attempts.
+
+For a local handoff, the publisher compares both file trees and reconstructs the patch from verified blobs. The task receives a controller commit containing verified edits and evidence. The owner's source commit stays on the handoff branch.
+
 [Review tests](../test_candidate_review.py) · [Manual import tests](../test_manual_review.py)

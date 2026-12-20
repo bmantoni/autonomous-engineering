@@ -37,6 +37,6 @@ During implementation and before handoff, review the following records. Update t
 
 Maintain the [README](README.md) for developers applying the project to their own repositories. Explain what they can use today and where deployment-specific work remains.
 
-Maintain [project context](docs/project-context.md) for engineers working on this repository. Explain how the implementation works and why significant design decisions were made.
+Keep the [project overview](docs/project-context.md) short. Update it when the purpose, architecture or division of responsibility changes. Keep detailed behavior and rationale in one linked feature spec, operator steps in the user guides and historical evidence in the journal. Link to the authoritative section instead of copying it. Check incoming links when moving material.
 
 The separate blogging project draws on the [development journal](docs/development-journal.md), especially lessons relevant to AI-assisted development. When explicitly requested, capture ideas directly in `_ideas/` in `bmantoni/bmantoni.github.io`. Publishing requires explicit editorial approval.

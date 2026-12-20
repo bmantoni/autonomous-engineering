@@ -22,7 +22,7 @@ The controller binds the exclusion policy to the proposal, checks it before rese
 ## Publication and merge
 
 1. **Plan approval** permits verified changes through the approved milestone on the task draft. Models cannot publish their own edits.
-2. **Publication** is performed by trusted code against the checked draft. A failed candidate stays out of the branch. Preserve the verification evidence so the owner can recover.
+2. **Publication** is performed by trusted code against the checked draft. See [verification and recovery](verification.md) for the evidence recorded on success or failure.
 3. **Project operations** require separate explicit authorization. An owner can approve a registered pre-merge operation against an exact candidate. Its evidence belongs to that revision.
 4. **Merge** belongs to the owner. AE never merges into main. Passing checks, accepting findings and approving an operation leave the PR open. Configure repository protections separately to enforce who can merge outside AE.
 
