@@ -168,6 +168,23 @@ Read the proposal and reply with a new top-level comment on the draft PR. The ow
 
 The planner revisits the proposal as you answer. It explains what changed, recommends a course of action and identifies what someone needs to provide later. It asks about the next milestone only. You can request advice before approval, for example “What limits would you suggest based on the measurements?” Review a revised proposal before approving any work.
 
+### Choose which files AE can change
+
+For a new project, review a single shared .engineering/verification.json policy on main. For example, this small Python project keeps its release scripts, infrastructure and trusted test harness off limits.
+
+~~~json
+{
+  "protected": ["scripts/release", "ops", "tests/trusted"],
+  "checks": [{"name":"smoke","python":"import app\nprint(app.health())","stdout":"ok\n"}]
+}
+~~~
+
+Use your own independent checks. Each entry is a repository-relative file or directory, matched case-insensitively including descendants. Omit trailing slashes. Wildcards are unsupported. An empty array still applies the [built-in exclusions](autonomous/path_policy.py), including hidden paths, agent instructions, common credential names and common infrastructure files. Add your own sensitive paths, CI entry points and trusted scripts. These rules limit writes. They do not hide content from the worker.
+
+The owner approves the milestone outcome. Listed files are estimates. The worker can propose other ordinary text files needed for that step. Actual files appear in the verification receipt and draft diff. Tests cannot determine whether every change serves the goal. Review the diff before merging.
+
+For strict file boundaries keep the existing editable list instead. Never combine the two modes. Before switching, separate test selection from edit permissions. A trusted script receives PROTECTED in the new mode and EDITABLE in the old mode. Existing approvals keep their original file limits. Use a new plan for broader access.
+
 **Approval can start paid work immediately.** Approving through 3 can spend up to three execution slots. The issue must stay open, unchanged and labeled `autonomous`. Each automatic milestone needs edit and test capabilities and must fit `.engineering/verification.json`. No reply authorizes a deployment or merge.
 
 Clear controls take no interpretation slot. An ambiguous reply can spend one [shared slot](BUDGET.md) for interpretation. Before approval, requesting a change or answering even one planning question can spend one more slot on a revised proposal. Once approved, a scope change blocks further work and leaves verified commits intact. For example, “I think we're good to start, although I'm a little concerned about performance” can be interpreted as approval. Interpretation can misread intent. The controller checks the owner, original issue, label, exact proposal, milestone boundary and available budget. Each worker reserves its own slot. A resume keeps the original boundary. Project operations and merges require separate explicit authorization.

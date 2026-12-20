@@ -73,6 +73,8 @@ def finish(api, env, root, event, now, revision, raw):
     entries = evidence(api, head)
     raw, briefing = unpack_proposal(raw)
     items = validate(raw, len(state["criteria"]), sources=set(entries), operations=discover(api, entries))
+    from .path_policy import stamp
+    stamp(api, entries, items)
     for path in {path for item in items for path in item["evidence"]}:
         read_blob(api, entries[path])
     proposal = task.directory / "proposal.json"

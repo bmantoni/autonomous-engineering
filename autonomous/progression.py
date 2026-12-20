@@ -103,7 +103,7 @@ def select(state, items):
     return n
 
 
-def authorize_run(api, env, state, head, items=None):
+def authorize_run(api, env, state, head, items=None, accepted=()):
     """Bind fresh workers to the actual owner event and this run's contiguous suffix."""
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
     comment = event["comment"]
@@ -131,7 +131,7 @@ def authorize_run(api, env, state, head, items=None):
     if live["body"].startswith(("/fix-review", "/review-loop", "/resume-review", "/handoff-review")):
         from .repair import assignment
         require(head == env["ANCHOR"] and items, "Stale repair")
-        return assignment(state, items, head, live, comments, run=int(env["GITHUB_RUN_ID"]),
+        return assignment(state, items, head, live, comments, accepted=accepted, run=int(env["GITHUB_RUN_ID"]),
                           base=env["GITHUB_SHA"], followup=env.get("FOLLOWUP", ""))
     last = state.get("dialogue", [{}])[-1]
     resumed = (last.get("intent") == "resume" and last["comment"] == cid

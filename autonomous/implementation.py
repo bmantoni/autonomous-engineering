@@ -72,7 +72,7 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
         head = api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"]
         failures = {}
         state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"], failures=failures)
-        repair = authorize_run(api, env, state, head, items)
+        repair = authorize_run(api, env, state, head, items, accepted)
         require(state["status"] != "BLOCKED" or (repair and repair.get("recovery_of")),
                 "Explicit owner recovery required")
         if repair:
@@ -96,15 +96,18 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
             and (check == "none" or "test" in caps), "Missing approved capabilities")
     request = dict(requirements=state["requirements"], milestone=item, check=check,
                    targets=targets(api, head, item["scope"]), **context)
-    require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
-            "Unsafe or oversized request")
     if item.get("manual"):
         from .manual_review import proposal
         manual_answer = proposal(api, head, request)
     if preflight:
         preflight(request)
+    if "path_policy" in item:
+        require("protected" in request and digest(request["protected"]) == item["path_policy"],
+                "Flexible execution requires trusted preflight")
+    require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
+            "Unsafe or oversized request")
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
-        require(authorize_run(api, env, state, head, items) == repair,
+        require(authorize_run(api, env, state, head, items, accepted) == repair,
                 "Review changed")
     receipt = reserve(api, env, state, head, n, clock(), repair=item.get("repair"),
                       cycle=item.get("cycle"), interrupted=item.get("interrupted"), manual=item.get("manual"))
@@ -125,25 +128,37 @@ def difference(path, original, updated):
 def changes(project, request, edits):
     """Compute the diff ourselves. Never apply an agent-provided patch or command."""
     require(type(edits) is list and len(edits) <= 24, "Too many edits")
+    from .path_policy import allowed
+    flexible = "path_policy" in request.get("milestone", {})
+    if flexible:
+        from .path_policy import exclusions
+        require(digest(exclusions(request.get("protected"))) == request["milestone"]["path_policy"],
+                "Protected paths changed")
     originals, updated = {}, {}
     for edit in edits:
         fields(edit, "path", "before", "after")
         path, before, after = edit["path"], edit["before"], edit["after"]
-        require(safe_path(path) and path in request["targets"] and type(before) is str
+        authorized = allowed(path, request["protected"]) if flexible else safe_path(path) and path in request["targets"]
+        require(authorized and type(before) is str
                 and type(after) is str and before != after, "Invalid or unapproved edit")
         if path not in originals:
             target = project / path
             require(not target.is_symlink() and target.resolve() == project.resolve() / path,
                     "Redirected target")
-            sha = request["targets"][path]
-            if sha is None:
+            sha = request["targets"].get(path)
+            discovered = path not in request["targets"]
+            missing = not target.exists() if discovered else sha is None
+            if missing:
                 require(not target.exists(), "Target already exists")
                 original = ""
             else:
                 require(target.is_file() and target.stat().st_size <= FILE_LIMIT, "Missing target")
                 data = target.read_bytes()
-                require(hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() == sha
-                        and usable(data), "Wrong source blob")
+                # Discovered originals come from the pinned checkout. Publication
+                # independently reconstructs them from verified Git blobs.
+                require(usable(data) and (discovered or
+                        hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() == sha),
+                        "Wrong source blob")
                 original = data.decode()
             originals[path] = updated[path] = original
         current = updated[path]

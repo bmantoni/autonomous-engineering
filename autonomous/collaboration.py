@@ -159,7 +159,7 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     if proceed or body.startswith(("/proceed-review", "Proceed despite findings on", "/review-options")):
         from .draft import authenticated
         base = env["GITHUB_SHA"]
-        _, _, items, _ = authenticated(api, repo, base, pr, head)
+        _, _, items, accepted = authenticated(api, repo, base, pr, head)
         comments, _ = thread(api, state, comment)
         source, reviewed_base = latest(comments, head)
         require(source["id"] < cid, "Superseded review decision")
@@ -172,7 +172,8 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
                       f"on {head} against {base}. Findings remain on record.\n\n" + next_step)
         else:
             require(body == f"/review-options {head}", "Stale review options")
-            scope = {p for item in items[:state["plan_review"]["through"]] for p in item["scope"]}
+            from .path_policy import correction_paths
+            scope = correction_paths(items[:state["plan_review"]["through"]], accepted)
             prompt = instructions(pr, head, base, scope)
             if reviewed_base != base:
                 prompt = (prompt.split("**Accept remaining")[0] + "Main moved. Refresh review before accepting risk.\n\n"
@@ -186,10 +187,10 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     if body.startswith(("/fix-review", "/review-loop", "/resume-review", "/handoff-review")):
         from .repair import assignment
         from .draft import authenticated
-        _, _, items, _ = authenticated(api, repo, env["GITHUB_SHA"], pr, head,
+        _, _, items, accepted = authenticated(api, repo, env["GITHUB_SHA"], pr, head,
                                        recovering=body.startswith("/resume-review"))
         comments, _ = thread(api, state, comment)
-        assignment(state, items, head, comment, comments, run=int(env["GITHUB_RUN_ID"]))
+        assignment(state, items, head, comment, comments, accepted=accepted, run=int(env["GITHUB_RUN_ID"]))
         return dict(schedule(head, state), slots=[1])
     retry = state["activity"] == "fail" and not state.get("repairs") and body == f"/resume-plan {head}"
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:

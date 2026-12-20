@@ -88,6 +88,9 @@ def overview(items, notes):
     section("changes", "Summary", highlight=True)
     visible.append("\n".join(f"{i}. {item['title']}" for i, item in enumerate(items, 1)))
     section("recommendations", "Recommendation", highlight=True)
+    if any("path_policy" in item for item in items):
+        visible.append("Approval covers other unprotected files needed for these steps. "
+                       "The listed paths are estimates.")
     section("handoffs", "Inputs and access")
     section("deferred", "Later decisions")
     return visible, extra

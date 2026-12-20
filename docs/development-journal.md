@@ -307,3 +307,9 @@ Recovery retains the failed checkpoint and original reservation. The owner's sup
 A four-step proposal produced fourteen briefing entries. The progress table repeated the checks, risks, files and permissions inside every title. We moved that detail behind disclosures and gave both planning prompts the same guidance on everyday language and decisions.
 
 Replaying the existing draft locally reproduced the previous report exactly and preserved all four verification descriptions in the compact layout. The preview uses hand-written summaries to exercise presentation without another model call. A future fresh plan will show how well the revised prompt works.
+
+## 2026-12-20 · Letting a worker discover files
+
+An integration trial exposed two separate sources of friction. Predicting every file during planning constrained workers, while one project also used its writable list to select tests. Broadening edit access without reviewing the test harness could change test coverage.
+
+Protected mode lets the controller enforce exclusions and verify the files actually changed. A simulated worker edited a fixture and added a test outside the suggested paths, then the next worker recovered the verified result. Separate tests rejected a changed exclusion list before budget reservation and preserved older approvals. Existing projects opt in through a reviewed policy change.
