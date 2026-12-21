@@ -122,6 +122,8 @@ def interpret(api, env, now, task, state, items, head, ref, comment, ticket, ans
                    previous=[dict(questions=d["answers"], reply=d["reply"])
                              for d in state.get("dialogue", []) if d["answers"]][-3:],
                    milestone_titles=[i["title"] for i in items])
+    if not review:
+        payload["milestone_checks"] = [i["verification"] for i in items]
     # The checkpoint stores both the event and its replayed state. Leave room for
     # usage, decision metadata and answer references before spending a slot.
     if pending:
