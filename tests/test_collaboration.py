@@ -366,6 +366,8 @@ class Discussion(unittest.TestCase):
         self.env["GITHUB_SHA"] = "e"*40
         base = self.base
         allowed = []
+        self.flow.main_files[old] = {".engineering/verification.json": json.dumps(
+            dict(self.flow.policy, editable=["previous.py"]))}
         def upgraded(path, *args, **kwargs):
             if path.startswith("/contents/.engineering/verification.json?"):
                 data = json.dumps(dict(accept_history=allowed)).encode()

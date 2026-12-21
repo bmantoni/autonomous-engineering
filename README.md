@@ -314,7 +314,7 @@ On an open verified draft, the repository owner can comment `/review-loop FULL_D
 
 Each pass uses one worker slot and one fresh read-only reviewer slot if verification succeeds. The worker must have room for both in the shared budget. Each call is charged separately, so concurrent work can still exhaust the budget. The controller publishes only verified changes. The workflow stops after one pair even if a new serious finding appears. The maximum is two calls per owner request.
 
-A newer owner comment, changed approval, moved head or main, failed verification or exhausted budget stops further work. The loop does not retry failed calls, advance milestones, approve operations or merge. Review existing operation evidence against the exact commit and request fresh evidence for a changed draft.
+A newer owner comment, changed approval, moved draft head, failed verification or exhausted budget stops further work. [Unrelated advances on main](docs/verification.md#when-main-advances) can preserve verified draft work. Independent review still requires its exact main revision. The loop does not retry failed calls, advance milestones, approve operations or merge. Review existing operation evidence against the exact commit and request fresh evidence for a changed draft.
 
 ### Recovering a failed correction
 

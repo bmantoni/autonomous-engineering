@@ -28,6 +28,7 @@ class Progression(unittest.TestCase):
                         GITHUB_EVENT_PATH=str(self.event), ANCHOR=self.task.head, PUBLISH="true")
         self.event.write_text(json.dumps(self.f.event))
         self.blobs = {}
+        self.main_files = {}
         self.policy = dict(milestones=[
             dict(editable=["main.py"], checks=[dict(name=f"check-{n}", python="print(1)", stdout="1\n")])
             for n in (1, 2)])
@@ -45,8 +46,12 @@ class Progression(unittest.TestCase):
             return self.resume_comment
         if path.startswith("/git/trees/"):
             head = path.split("/")[-1].split("?")[0]
-            files = ({".engineering/verification.json": json.dumps(self.policy)}
-                     if head == self.env["GITHUB_SHA"] else self.task.trees[self.task.commits[head]])
+            if head in self.main_files:
+                files = self.main_files[head]
+            elif head == self.env["GITHUB_SHA"]:
+                files = {".engineering/verification.json": json.dumps(self.policy)}
+            else:
+                files = self.task.trees[self.task.commits[head]]
             tree = []
             for name, content in files.items():
                 raw = content.encode()
@@ -164,6 +169,33 @@ class Progression(unittest.TestCase):
         self.assertEqual(self.chain.files()["main.py"], "value = 2\n")
         with self.assertRaises(ValueError):
             self.claim()
+
+    def test_forward_main_change_between_claim_and_publish_then_replay(self):
+        old, new = self.env["GITHUB_SHA"], "d"*40
+        policy = {".engineering/verification.json": json.dumps(self.policy)}
+        self.main_files[old] = policy
+        self.main_files[new] = dict(policy, README="unrelated")
+        api = self.api
+        def advanced(path, *args, **kwargs):
+            if path.startswith("/contents/.engineering/verification.json?"):
+                data = json.dumps(self.policy).encode()
+                return dict(type="file", encoding="base64", size=len(data),
+                            content=base64.b64encode(data).decode())
+            if path == "/git/ref/heads/main":
+                return dict(object=dict(sha=new))
+            return api(path, *args, **kwargs)
+        # Move main after the first worker reserves its slot.
+        claim = self.claim
+        def move_main():
+            req = claim()
+            self.api = advanced
+            return req
+        self.claim = move_main
+        self.step()
+        receipt = next(v for k,v in self.chain.files().items() if k.endswith("/verification/1-202.json"))
+        self.assertEqual(json.loads(receipt)["policy_revision"], old)
+        self.env["GITHUB_SHA"] = new
+        self.assertEqual(self.step()["number"], 2)
 
     def test_repair_publishes_and_replays_without_advancing(self):
         self.correction()

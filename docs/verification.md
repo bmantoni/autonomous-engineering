@@ -27,7 +27,19 @@ Commit `.engineering/verification.json` as a regular file on main. Start with th
 
 ## Upgrades and dependencies
 
-For an upgrade during execution, list the exact trusted older main SHAs in `accept_history` in the project's verification policy. Review the historical checks before doing so. New work always uses current policy. The optional `wheels` list takes binary dependencies pinned as `package==1.2.3 --hash=sha256:FULL_DIGEST` for Linux amd64 CPython 3.12. Include all dependencies.
+### When main advances
+
+A running worker verifies the approved draft with the policy pinned at the start of its run. When main advances, AE compares that revision with live main at claim and publication, including a final check before updating the draft. A later run can reuse the receipt under the same rules. The receipt keeps the actual revision used for verification.
+
+- A forward change outside `.engineering/` or an update to the adoption record `.engineering/ae.json` can proceed. The running workflow keeps its original version. This checks the draft only. It does not test the combined result with newer work on main.
+- The verification configuration must match after JSON parsing. Shared policies can add entries to `accept_history`. Other files under `.engineering/` must retain their modes and contents because checks can depend on scripts, helpers or fixtures. A changed policy, removed history entry, incomplete tree or divergent branch stops automatic continuation.
+- For an intentional migration to different checks, review historical evidence before explicitly listing trusted older main SHAs in `accept_history`. This permits replay of those receipts. It cannot authorize in-flight publication under different checks. Restart from the recorded checkpoint under the new policy.
+
+Draft identity, owner authorization, scope, budget, review and operation revision checks still apply. See [policy comparison tests](../tests/test_policy_revision.py).
+
+### Dependencies
+
+The optional `wheels` list takes binary dependencies pinned as `package==1.2.3 --hash=sha256:FULL_DIGEST` for Linux amd64 CPython 3.12. Include all dependencies.
 
 ## Offline test diagnostics
 
