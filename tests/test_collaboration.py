@@ -440,7 +440,8 @@ class Discussion(unittest.TestCase):
         base = self.base
         def remote(path, *args, **kwargs):
             if path.startswith(f"/actions/runs/{run}/attempts/1/jobs"):
-                return {"jobs": [{"name": "review / Approved worker 2 / check", "conclusion": "failure"}]}
+                return {"jobs": [{"name": "review / Approved worker 2 / check", "conclusion": "failure",
+                                  "steps": [{"name": "Rejected edit - credential", "conclusion": "success"}]}]}
             return base(path, *args, **kwargs)
         self.base = remote
         env = dict(self.env, PR="18", ISSUE="11")
@@ -463,6 +464,10 @@ class Discussion(unittest.TestCase):
         count = len(self.comments)
         interruption.main(self.api, env)
         self.assertEqual(len(self.comments), count)
+        self.assertIn("credential scan", self.comments[-1]["body"])
+        self.assertEqual(self.reply("Guidance: Check edge cases."), {})
+        self.assertIn("Guidance alone", self.comments[-1]["body"])
+        self.assertEqual(len(self.flow.chain.ledger.records()), 2)
         self.assertEqual(self.reply("Try again.\n\nGuidance: Check edge cases.")["slots"], [1])
         result = self.flow.step()
         self.assertEqual(result["scope"]["retry_of"], run)
@@ -500,6 +505,17 @@ class Discussion(unittest.TestCase):
         self.assertEqual(len(self.comments), count)
         self.assertEqual(self.reply("Try again")["slots"], [1, 2])
         self.assertEqual(self.flow.step()["number"], 1)
+
+    def test_conflicting_guidance_stays_paused_until_fresh_command(self):
+        self.budget()
+        self.reply("Approve")
+        self.flow.step("mismatch")
+        self.post(f"<!-- ae-review {self.task.head} -->\n")
+        self.reply("Guidance: First instruction")
+        self.assertFalse(self.reply("Try again\n\nGuidance: Different instruction"))
+        self.assertIn("No retry started", self.comments[-1]["body"])
+        self.assertEqual(self.state()["status"], "BLOCKED")
+        self.assertEqual(self.reply("Try again")["slots"], [1, 2])
 
     def test_natural_retry_requires_current_notice(self):
         self.budget()

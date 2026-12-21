@@ -60,6 +60,12 @@ The [review workflow](../.github/workflows/reusable-plan-review.yml) schedules o
 
 ## Recover a failed step
 
+If a proposal fails the credential scan, scope check, edit matching or size limits, the PR comment names the check and offers a guided retry. Copy the entire block into one new comment. A credential warning can come from a test fixture. Use mocked access and keep credentials out of comments.
+
+Guidance alone reserves no call. A new `Try again` command can include the same guidance unchanged after a blank line. When instructions conflict, AE pauses and asks for a single fresh decision. Existing approval and budget limits still apply.
+
+Recovery reads only recognized step names and conclusions from the failed check job. Each marker maps to fixed public advice. This keeps matched values, proposed source, paths and logs out of the message. Older runs or missing or ambiguous markers retain the general handoff warning.
+
 A [local milestone fix](../README.md#hand-off-a-failed-implementation-milestone) must be a direct child of the failed draft. Manual milestone imports stay within the named targets even on flexible projects. The controller verifies the fix at claim and publication, links the failed run and manual commit, and retains the failed receipt. Only the imported step skips generation. Later approved steps may continue automatically.
 
 A [review handoff](review.md#return-a-local-fix) instead addresses a completed draft and returns control after review. For a paid retry, inspect the [failed draft and ledger](../BUDGET.md#audit-and-revocation) first. Never rewind the branch to reuse an authorization.

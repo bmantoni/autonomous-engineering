@@ -96,6 +96,19 @@ class Implementation(unittest.TestCase):
     def answer(self, **changes):
         return json.dumps(dict(dict(summary="Added a test", edits=self.edits, blockers=[]), **changes))
 
+    def test_rejection_output_contains_only_category(self):
+        request = self.claim()
+        for code, raw in [
+                ("credential", self.answer(edits=[dict(self.edits[0], after='SECRET="synthetic-example"')])),
+                ("credential", self.answer(summary="secret=synthetic-example")),
+                ("scope", self.answer(edits=[dict(self.edits[0], path="unapproved.py")])),
+                ("anchor", self.answer(edits=[dict(self.edits[0], before="missing")])),
+                ("size", "a" * (worker.ANSWER_LIMIT + 1))]:
+            with self.subTest(code=code), patch.object(worker, "prepare"), patch.object(worker, "output") as out:
+                with patch.object(worker, "Path", return_value=self.project), self.assertRaises(worker.RejectedEdit):
+                    worker.main("handoff", dict(REQUEST=json.dumps(request), ANSWER=raw))
+                out.assert_called_once_with("rejection", code)
+
     def test_review_to_diff(self):
         request = self.claim()
         self.assertNotIn("never-", json.dumps(request))

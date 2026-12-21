@@ -65,10 +65,32 @@ def retry_message(body):
             and (not guidance or (guidance.startswith("Guidance: ") and len(guidance) <= 800)))
 
 
+REJECTIONS = {
+    "credential": ("The credential scan found text resembling a secret in the proposal. "
+                   "Even test values can match.",
+                   "Mock credential access without embedding credential values."),
+    "anchor": ("An edit could not identify a unique place to apply the change.",
+               "Read the current files and use unique surrounding lines for each edit."),
+    "scope": ("An edit targeted a protected or unapproved path.",
+              "Keep edits within the approved paths and report any required protected change separately."),
+    "size": ("The response, resulting file or combined diff exceeded a size limit.",
+             "Use smaller targeted edits and omit unrelated changes."),
+}
+
+
+def retry_block(guidance):
+    return f"```text\nTry again\n\nGuidance: {guidance}\n```"
+
+
 def failure(head, milestone, report):
     """Quote untrusted explanations as inert text, separate from check results."""
     lines = [f"<!-- ae-review {head} -->", f"Milestone {milestone} stopped. No edits were published."]
     if report.get("interruption"):
+        if report["interruption"] in REJECTIONS:
+            reason, guidance = REJECTIONS[report["interruption"]]
+            return "\n\n".join(lines + [reason + " Independent verification did not start.",
+                                        "To retry with this guidance, copy the entire block into a new comment.",
+                                        retry_block(guidance)])
         reason = {
             "claim": "The worker stopped during setup.",
             "model": "The implementation worker did not finish.",
