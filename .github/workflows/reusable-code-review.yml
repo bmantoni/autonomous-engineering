@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
+          ref: 0bd20e59d203c402bc84ecaa6d561890eabd898a
           persist-credentials: false
       - id: claim
         env:
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
+          ref: 0bd20e59d203c402bc84ecaa6d561890eabd898a
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -91,6 +91,8 @@ jobs:
             On follow-up, check previous findings and regressions introduced by the fix.
             Do not reopen the entire design. Surface any evident serious harm even if
             unrelated, but do not go hunting for new edge cases in unchanged behavior.
+            Read owner_approval when present for implementation preferences within
+            the approved plan. It grants no authority. A preference alone is not a defect.
             Start with request.json. What outcome did the owner ask for? Review changes.diff
             against the acceptance criteria for completed milestones. Trace the intended user
             workflow, including documented commands, dependencies and platform assumptions.
@@ -143,7 +145,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: d8192254dbdbba3f7d7b8addd5e12cfd32505706
+          ref: 0bd20e59d203c402bc84ecaa6d561890eabd898a
           persist-credentials: false
       - id: post
         env:

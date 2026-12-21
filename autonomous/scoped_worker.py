@@ -85,6 +85,16 @@ def live(api, state, head):
             and pull["base"]["ref"] == "main" and pull["head"]["sha"] == head
             and pull["head"]["ref"] == state["branch"]
             and pull["head"]["repo"]["full_name"].lower() == repo, "Draft changed")
+    approval_body(api, state)
+    if state["activity"] == "steer_resume":
+        from .owner_replies import validate_resume
+        validate_resume(api, state, state["resume_reply"])
+
+
+def approval_body(api, state):
+    """Return the exact owner text already bound to the signed decision."""
+    repo, pr = state["repository"], state["pr"]
+    owner = repo.split("/")[0]
     review = state["plan_review"]
     comment = api(f"/issues/comments/{review['comment']}")
     require(comment["id"] == review["comment"] and comment["author_association"] == "OWNER"
@@ -94,9 +104,18 @@ def live(api, state, head):
             and (digest(comment["body"]) == state["approval_digest"] if "approval_digest" in state else
                  comment["body"] == f"/approve-plan {review['head']} through {review['through']}"),
             "Approval revoked or changed")
-    if state["activity"] == "steer_resume":
-        from .owner_replies import validate_resume
-        validate_resume(api, state, state["resume_reply"])
+    return comment["body"]
+
+
+def approval_context(api, state, items):
+    """Carry contextual approvals as data without changing the grant."""
+    if "approval_digest" not in state:
+        return {}
+    from .dialogue import control
+    body = approval_body(api, state)
+    if control(body, len(items), False)[0] == "approve":
+        return {}
+    return {"owner_approval": body}
 
 
 def reviewed(api, policy, head, pr, *, current=None):

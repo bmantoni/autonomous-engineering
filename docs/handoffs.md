@@ -8,6 +8,8 @@ A second agent should be able to take over without the first agent's chat histor
 
 Start with who will use the change, where they will use it and the result they can observe. For each safeguard, explain a realistic failure and its consequence. A personal tool might need to prevent accidental overwrites. A public service may also need to isolate users. Preserve explicit requirements and existing guardrails. Keep optional hardening out of the acceptance criteria. Cover the ordinary path and related edge cases together in the smallest useful milestone. Apply the same standard when revising a plan.
 
+On both initial planning and revision, trace the entry point through implementation, configuration and tests. Check for other names and distinguish deployed behavior from simulations. Cite the relevant source in milestone evidence and put the reuse point in verification so it reaches the implementer. When reuse matters, explain the existing behavior and the gap in one sentence. Explain why a replacement is needed if extension would fail.
+
 ## What crosses each boundary
 
 | Participant | Reads | Hands forward |
@@ -40,6 +42,8 @@ The [reply controller](../autonomous/collaboration.py) matches a new top-level o
 | Approve a plan or a prefix | Bind the decision to the exact proposal and milestone boundary. An interpreted decision still goes through the controller. |
 | Pause or resume | Preserve verified files and the approved boundary. A pause can prevent publication while a reserved call remains consumed. |
 | Change approved scope | Stop for a new plan. Automatic replanning applies to unapproved proposals. |
+
+For approval with implementation advice, the interpreter sees milestone titles and checks. A clear grant can carry an in-scope preference. A changed deliverable calls for revision. A condition on starting calls for clarification. For interpreted approvals the worker and optional reviewer receive the exact owner comment in `owner_approval` after checking its author, PR, edit status and signed digest. It is untrusted context. It cannot change the approved prefix, paths, permissions or budget. Plain approval needs no extra context.
 
 For a five-milestone plan, “I approve all five milestones” and “Approve all 5 milestones” need no interpretation call. If you add context, AE can ask the model to interpret your intent. The controller checks that the stated total and proposed approval both cover the current plan. A conflicting count or another milestone limit requires clarification. A counted approval cannot extend an earlier grant or bypass a separate operation gate.
 

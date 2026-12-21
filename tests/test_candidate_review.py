@@ -221,3 +221,6 @@ class Isolation(unittest.TestCase):
             text = Path(f".github/workflows/{name}.yml").read_text()
             self.assertIn("shortest supported user journey", text)
             self.assertIn("Defer optional hardening", text)
+            self.assertIn("trace the existing user path", text)
+            self.assertIn("reuse point", text)
+            self.assertIn("what exists and what will change", text)

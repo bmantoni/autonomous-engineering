@@ -15,7 +15,7 @@ from .controller import fields, identity, number, require, text
 from .execution_pool import reserve
 from .intake import GitHub
 from .planning_context import SECRET, prepare, read_blob, safe_path, usable
-from .scoped_worker import _json, digest, live, reviewed_plan
+from .scoped_worker import _json, approval_context, digest, live, reviewed_plan
 from .worker import IMAGE
 
 FILE_LIMIT = 128 * 1024
@@ -90,6 +90,7 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
                 "Expected manual dispatch with a known check")
         state, items = reviewed_plan(api, policy, head, number(pr))
         n = 1
+    context.update(approval_context(api, state, items))
     from .manual_review import implementation_item
     item = repair or implementation_item(state, items[n-1])
     if state["activity"] == "dialogue" and state.get("failures") and not repair:

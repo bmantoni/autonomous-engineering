@@ -152,6 +152,8 @@ the caller token. This version supports personal repositories owned by the revie
 
 Before the first reply, run **Review engineering plans** on main with **check** selected.
 This checks whether the protected environment supplies the key without reserving a call.
+When an existing feature covers part of the request, the planner should explain what already works and what it will extend. You can approve and add a preference in one comment, for example "Approved. Please reuse the existing timeout mechanism." A contextual reply can use one interpretation call. If accepted as approval, the original wording goes to each worker without replanning. A change to what must be delivered needs a revision. Conditional consent may need clarification.
+
 Answer in your own words, in any order. Each standard review comment can contain up to 10,000 characters including whitespace. If it is longer, AE asks for a shorter new comment without reserving a slot. One comment can address several questions.
 The model identifies which questions you answered using one budget slot, even for a list.
 For recovery after a failed interpretation, see [retry an owner reply](REUSABLE.md#retry-an-owner-reply).

@@ -647,6 +647,32 @@ class Discussion(unittest.TestCase):
         self.assertIsNone(self.flow.chain.ledger.head)
         self.assertEqual(self.flow.step()["number"], 1)
 
+    def test_approval_guidance_follows_each_worker_without_replanning(self):
+        self.budget()
+        body = "Yes, approved. Just make sure you reuse the existing timeout mechanisms."
+        request = self.reply(body)
+        self.assertEqual(len(request["payload"]["milestone_checks"]), 2)
+        self.assertEqual(self.resolve(request)["slots"], [1, 2])
+        for number in (1, 2):
+            request = self.flow.step()
+            self.assertEqual(request["number"], number)
+            self.assertEqual(request["owner_approval"], body)
+        self.assertEqual([row["purpose"] for row in self.flow.chain.ledger.records()],
+                         ["steering", "execution", "execution"])
+
+    def test_edited_guidance_is_not_forwarded(self):
+        self.budget()
+        self.resolve(self.reply("Approved. Please use the existing helper."))
+        self.comments[-1]["body"] = "Approved. Use a replacement."
+        with self.assertRaisesRegex(ValueError, "Approval revoked"):
+            self.flow.claim()
+
+    def test_advice_cannot_expand_an_approved_prefix(self):
+        self.budget()
+        body = "Approve the first milestone. Please reuse the current helper."
+        self.assertFalse(self.resolve(self.reply(body), 2))
+        self.assertNotIn("plan_review", self.state())
+
     def test_counted_approval_with_context(self):
         self.budget()
         body = "Yes, I approve all five milestones. Let's proceed with the recommended approach."

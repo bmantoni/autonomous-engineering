@@ -1,5 +1,11 @@
 # Development journal
 
+## December 21, 2026 · Preserve working behavior and owner advice
+
+In [the adopter trial](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/100), a request to extend existing limits sounded like a new implementation. The owner had to ask what already existed and request another plan. The approval digest also survived handoff while the accompanying advice did not.
+
+[AE #110](https://github.com/bmantoni/autonomous-engineering/issues/110) makes both planning prompts trace the existing implementation and explain the gap. Use the original authenticated comment so each worker gets the same preference without asking a planner to restate it. Interpretation can still cost one slot. Scope and spending remain controller decisions. The ongoing adopter task already had approval, so live evaluation belongs to a later task.
+
 ## December 20, 2026 · Make review optional in practice
 
 [AE #108](https://github.com/bmantoni/autonomous-engineering/issues/108) followed a trial where each correction revealed another [predicted failure](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/93#issuecomment-7894692660). A missing property was real. The predicted failure did not reproduce in either installed shell. We had also written a broader requirement than the owner needed. Each local handoff incurred a review call, even when the owner could verify the fix directly.
