@@ -1,5 +1,11 @@
 # Development journal
 
+## December 21, 2026 · Preserve verified drafts when main advances
+
+[An adoption upgrade](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/101) moved main while the final worker on [a draft](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/100) was still running. Comparing commit IDs alone stopped publication. The owner returned the documentation through a zero-call milestone handoff.
+
+[AE #112](https://github.com/bmantoni/autonomous-engineering/issues/112) separates the revision that produced evidence from the rules that make that evidence usable. Compare the policy and supporting files on forward changes, preserve the run revision in the receipt and keep migrations explicit when checks differ. The offline comparison accepted the actual upgrade commit pair. This does not establish merge compatibility or authorize operations.
+
 ## December 21, 2026 · Preserve working behavior and owner advice
 
 In [the adopter trial](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/100), a request to extend existing limits sounded like a new implementation. The owner had to ask what already existed and request another plan. The approval digest also survived handoff while the accompanying advice did not.

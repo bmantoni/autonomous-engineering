@@ -41,11 +41,14 @@ def recover(api, policy, head, pr, revision, *, failures=None):
         record = json.loads(read_file(api, f"{base}/{receipt_name(event)}", head, 32000))
         row, report = record["scope"], record["report"]
         if record["policy_revision"] not in revisions:
-            # Only a reviewed project migration may carry historical receipts forward.
+            # Explicit migrations can also accept receipts from different policies.
             from .scoped_worker import _json
             config = _json(read_file(api, ".engineering/verification.json", revision, 32000))
             prior = config.get("accept_history", [])
-            require(type(prior) is list and record["policy_revision"] in prior, "Unapproved policy migration")
+            require(type(prior) is list, "Invalid policy history")
+            if record["policy_revision"] not in prior:
+                from .policy_revision import equivalent
+                require(equivalent(api, record["policy_revision"], revision), "Unapproved policy migration")
             revisions.add(record["policy_revision"])
         require(event["receipt"] == digest(record) and outcome == report["outcome"]
                 and record["policy_revision"] in revisions and parent == event["parent"] == row["head"]

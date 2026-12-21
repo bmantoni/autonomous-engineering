@@ -8,18 +8,13 @@ from .controller import identity, number, require
 from .implementation import Review, targets
 from .independent import rebuild, receipt, validate
 from .intake import GitHub
-from .planning_context import read_blob
 from .publication import commit_record, reservation
 from .scoped_worker import _json, digest, reviewed_plan
 
 
 def load_policy(api, revision, request):
-    require(api("/git/ref/heads/main")["object"]["sha"] == revision, "Project policy revision moved")
-    tree = api(f"/git/trees/{revision}?recursive=1")
-    entry = next((e for e in tree["tree"] if e["path"] == ".engineering/verification.json"), None)
-    require(tree["truncated"] is False and entry and entry["mode"] == "100644"
-            and entry["type"] == "blob" and entry["size"] <= 32000, "Missing trusted policy")
-    policy = _json(read_blob(api, entry).decode())
+    from .policy_revision import current_policy
+    policy = current_policy(api, revision)
     if set(policy) == {"milestones"}:
         require("repair" not in request.get("milestone", {}), "Repairs require a shared verification policy")
         index = number(request.get("number", 1)) - 1
@@ -110,7 +105,13 @@ def publish(api, env, request, raw, handoff, report):
         if suggestion:
             # Advisory only. Bind to the signed checkpoint, outside the test report.
             record["next_step"] = suggestion
-    return commit_record(api, state, record, files if trusted["outcome"] == "PASSED" else {}, guard=guard)
+    def before_update():
+        if guard:
+            guard()
+        from .policy_revision import check_main
+        check_main(api, env["GITHUB_SHA"])
+
+    return commit_record(api, state, record, files if trusted["outcome"] == "PASSED" else {}, guard=before_update)
 
 
 if __name__ == "__main__":
