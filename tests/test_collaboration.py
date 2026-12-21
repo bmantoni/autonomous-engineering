@@ -338,6 +338,30 @@ class Discussion(unittest.TestCase):
         self.assertFalse(self.reply("Looks good, go ahead"))
         self.assertEqual(self.reply("Let's do the first one milestone")["slots"], [1])
 
+    def test_guided_retry_reaches_next_milestone_and_its_retry(self):
+        self.budget()
+        self.reply("I approve the plan.")
+        first = self.flow.step("mismatch")
+        self.assertNotIn("prior_guidance", first)
+        self.post(f"<!-- ae-review {self.task.head} -->\n")
+        self.reply("Try again\r\n\r\nGuidance: Use the shared fixture.")
+        source = self.event["comment"]["id"]
+        retry = self.flow.step()
+        self.assertEqual(retry["retry_guidance"], "Guidance: Use the shared fixture.")
+        self.assertNotIn("prior_guidance", retry)
+        second = self.flow.step("mismatch")
+        self.assertNotIn("retry_guidance", second)
+        prior = [dict(milestone=1, comment=source, guidance=retry["retry_guidance"])]
+        self.assertEqual(second["prior_guidance"], prior)
+        self.post(f"<!-- ae-review {self.task.head} -->\n")
+        self.reply("Try again\n\nGuidance: Use the new fixture for this case.")
+        latest = self.flow.step()
+        self.assertEqual(latest["retry_guidance"], "Guidance: Use the new fixture for this case.")
+        self.assertEqual(latest["prior_guidance"], prior)
+        self.assertEqual(latest["milestone"], second["milestone"])
+        self.assertEqual(len(self.flow.chain.ledger.records()), 4)
+        self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")
+
     def test_recover_failed_last_milestone(self):
         self.budget()
         self.reply("Looks good, go ahead")
@@ -350,6 +374,8 @@ class Discussion(unittest.TestCase):
         self.assertEqual(self.reply("/resume-plan " + head)["slots"], [1])
         retry = self.flow.step()
         self.assertEqual(retry["number"], 2)
+        self.assertNotIn("retry_guidance", retry)
+        self.assertNotIn("prior_guidance", retry)
         self.assertEqual(len(retry["accepted"]), 1)
         self.assertEqual(retry["scope"]["retry_of"], self.state()["failures"][0]["run"])
         self.assertEqual(self.state()["status"], "READY_FOR_REVIEW")

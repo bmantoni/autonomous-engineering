@@ -1,5 +1,11 @@
 # Development journal
 
+## December 21, 2026 · Carry the lesson beyond the retry
+
+[One guided retry](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50782251527) fixed a test fixture. A later milestone repeated the same mistake because only the immediate retry received the owner’s advice. The verified code alone did not explain why the owner had chosen that pattern.
+
+For [#116](https://github.com/bmantoni/autonomous-engineering/issues/116), the controller reuses recorded advice from the same approved task and the implementation agent judges relevance. This avoids a project-specific rule or an extra model call. Local replay covers a guided retry, a fresh worker and a second retry with different advice. Hosted behavior requires adoption.
+
 ## December 21, 2026 · Explain rejected edits at the point of recovery
 
 [An implementation attempt](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50779315175) stopped on a synthetic credential. The owner saw only a generic warning. A guidance-only comment then went unanswered and the [complete retry](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50780585814) conflicted with the same guidance.
