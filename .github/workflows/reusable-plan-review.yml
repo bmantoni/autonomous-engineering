@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
+          ref: e2a1db7a6740f282031de9a0124410f93bc2ed9f
           persist-credentials: false
       - id: decision
         name: Validate and route the current owner reply
@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
+          ref: e2a1db7a6740f282031de9a0124410f93bc2ed9f
           persist-credentials: false
       - id: resolve
         run: python -B -m autonomous.collaboration
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
+          ref: e2a1db7a6740f282031de9a0124410f93bc2ed9f
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -309,7 +309,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
+          ref: e2a1db7a6740f282031de9a0124410f93bc2ed9f
           persist-credentials: false
       - run: python -B -m autonomous.reproposal
         env:
@@ -367,7 +367,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
+          ref: e2a1db7a6740f282031de9a0124410f93bc2ed9f
           persist-credentials: false
       - run: python -B -m autonomous.interruption
         env:
@@ -390,7 +390,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
+          ref: e2a1db7a6740f282031de9a0124410f93bc2ed9f
           persist-credentials: false
       - run: python -B -m autonomous.collaboration
         env:
