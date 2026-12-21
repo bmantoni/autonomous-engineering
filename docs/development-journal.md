@@ -1,5 +1,17 @@
 # Development journal
 
+## December 21, 2026 · A verified plan can still leave the user waiting
+
+The owner wanted to choose a storyboard and images on a laptop and retrieve a finished video. [The trial](https://github.com/bmantoni/autonomous-engineering/issues/73) demonstrated planning, fresh workers, independent verification, guided retries and owner supervision. [Five verified milestones](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/104) later, the application still had no command to perform that task.
+
+We helped create the gap. We authorized offline implementation, accepted a plan built around components and deferred the connections between them. The tests supplied storage and a worker in one process. The real workflow had neither. A green result answered the test question accurately but left the product question unresolved. Each additional handoff also made it easier to forget why a decision mattered. On one retry a worker fixed a test fixture, only for another worker to repeat the mistake.
+
+For the next project, ask what the user can do after the first milestone. Start with one small real input through the actual entry point. Implement the production connection where permitted, replace the costly dependency in tests, and identify the exact protected change or live approval still needed. Keep the owner in control of spending and merging. Prioritize risks that could actually lose work, disclose private data or incur cost. Defer speculative hardening until the ordinary path works.
+
+Give each worker the end goal, the current gap and relevant prior decisions. Check the result from the user's perspective. State what works, how to try it, what is simulated and what still blocks use. Milestone counts alone cannot convey this.
+
+We are ending this trial and finishing the product directly in Codex. [#118](https://github.com/bmantoni/autonomous-engineering/issues/118) carries the lessons into a fresh use case. It stays independent of the original application's design.
+
 ## December 21, 2026 · Carry the lesson beyond the retry
 
 [One guided retry](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50782251527) fixed a test fixture. A later milestone repeated the same mistake because only the immediate retry received the owner’s advice. The verified code alone did not explain why the owner had chosen that pattern.
