@@ -1,5 +1,11 @@
 # Development journal
 
+## December 21, 2026 · Explain rejected edits at the point of recovery
+
+[An implementation attempt](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50779315175) stopped on a synthetic credential. The owner saw only a generic warning. A guidance-only comment then went unanswered and the [complete retry](https://github.com/bmantoni/thematic-evolution-ai-video-generator/actions/runs/50780585814) conflicted with the same guidance.
+
+[Issue #114](https://github.com/bmantoni/autonomous-engineering/issues/114) keeps detection strict and sends a fixed reason through GitHub step metadata. The owner can copy a complete retry or fix the proposal locally. An earlier copy of the same guidance adds no authority. Only a fresh retry on the current failed draft can resume work. Hosted confirmation awaits adoption.
+
 ## December 21, 2026 · Preserve verified drafts when main advances
 
 [An adoption upgrade](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/101) moved main while the final worker on [a draft](https://github.com/bmantoni/thematic-evolution-ai-video-generator/pull/100) was still running. Comparing commit IDs alone stopped publication. The owner returned the documentation through a zero-call milestone handoff.

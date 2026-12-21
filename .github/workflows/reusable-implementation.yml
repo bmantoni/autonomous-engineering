@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9d197a193cbfa52361c63dfabe45eae94784684e
+          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
           path: controller
           persist-credentials: false
       - id: reserve
@@ -96,7 +96,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9d197a193cbfa52361c63dfabe45eae94784684e
+          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -185,7 +185,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9d197a193cbfa52361c63dfabe45eae94784684e
+          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -206,6 +206,19 @@ jobs:
         env:
           REQUEST: ${{ needs.claim.outputs.request }}
           ANSWER: ${{ needs.model.outputs.answer }}
+      # Recovery reads only these fixed step names and conclusions from the jobs API.
+      - name: Rejected edit - credential
+        if: failure() && steps.result.outputs.rejection == '"credential"'
+        run: echo "Handoff rejected"
+      - name: Rejected edit - anchor
+        if: failure() && steps.result.outputs.rejection == '"anchor"'
+        run: echo "Handoff rejected"
+      - name: Rejected edit - scope
+        if: failure() && steps.result.outputs.rejection == '"scope"'
+        run: echo "Handoff rejected"
+      - name: Rejected edit - size
+        if: failure() && steps.result.outputs.rejection == '"size"'
+        run: echo "Handoff rejected"
   verify:
     needs: [claim, model, check]
     if: >-
@@ -221,7 +234,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9d197a193cbfa52361c63dfabe45eae94784684e
+          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
           path: controller
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -258,7 +271,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bmantoni/autonomous-engineering
-          ref: 9d197a193cbfa52361c63dfabe45eae94784684e
+          ref: 94f76c0b05c88d563dce2a8edd107090f5cebac4
           path: controller
           persist-credentials: false
       - id: writer

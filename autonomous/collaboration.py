@@ -207,6 +207,14 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
     failed = state["activity"] == "fail" and state["status"] == "BLOCKED" and not state.get("repairs")
     if body.startswith("/handoff-milestone"):
         require(failed and manual and manual[1] == head and not ticket, "Expected the failed draft head")
+    if failed and body.strip().startswith("Guidance:"):
+        thread(api, state, comment)
+        require(api(f"/git/ref/heads/{branch}")["object"]["sha"] == head, "Draft advanced")
+        api(f"/issues/{pr}/comments", "POST", body=(
+            "Guidance alone did not start a retry. No model call was used. "
+            "Copy this entire block into a new comment and replace the example guidance.\n\n"
+            + dialogue.retry_block("Add your instructions here.")))
+        return {}
     natural = failed and dialogue.retry_message(body)
     retry = failed and (manual or natural or body == f"/resume-plan {head}")
     if state["status"] in ("READY_FOR_REVIEW", "BLOCKED", "CANCELLED") and not retry:
@@ -296,7 +304,26 @@ def route(api, root, env, event, now, *, ticket=None, answer=""):
                 return dispatch(api, sha, updated, extra)
             choice = "clarify"
         elif retry:
-            require(review and single, "Conflicting recovery instructions")
+            require(review, "Missing recovery approval")
+            if not single and natural:
+                # A guidance-only reply never authorizes work. A fresh command can repeat
+                # it verbatim, including after an earlier routing failure on this head.
+                command = body.strip().replace("\r\n", "\n")
+                guidance = command.partition("\n\n")[2]
+                single = guidance and all(
+                    c["created_at"] == c["updated_at"]
+                    and c["body"].strip().replace("\r\n", "\n") in (command, guidance)
+                    for c in replies if c["id"] > boundary)
+            if not single and qid:
+                thread(api, state, comment)
+                require(api(f"/git/ref/heads/{branch}")["object"]["sha"] == head, "Draft advanced")
+                api(f"/issues/{pr}/comments", "POST", body=(
+                    f"<!-- ae-review {head} -->\n\n"
+                    "Different recovery instructions were received. No retry started. "
+                    "Send one new comment with your final instructions, replacing the example guidance.\n\n"
+                    + dialogue.retry_block("Add your instructions here.")))
+                return {}
+            require(single, "Conflicting recovery instructions")
             if manual:
                 from .implementation import targets
                 from .manual_review import proposal
@@ -389,12 +416,15 @@ def notify(api, root, env, *, recorded_head=None):
         done = step["milestone"] - 1
         preserved = (f"Milestones 1–{done} remain verified. " if done > 1 else
                      "Milestone 1 remains verified. " if done else "")
+        if record["report"].get("interruption") in dialogue.REJECTIONS:
+            retry_help = "You can also reply **Try again** without guidance."
+        else:
+            retry_help = "Reply **Try again** in a new comment. For guidance, add a blank line followed by `Guidance: …`."
         body += (f"\n\n{preserved}"
                  f"[Workflow run](https://github.com/{repo}/actions/runs/{step['run']})"
                  f"\n\n{summary(record['usage'])} at checkpoint."
-                 "\n\n**To continue** reply **Try again** in a new PR comment. This requests one new "
-                 "implementation attempt, then later approved milestones can continue within budget. "
-                 "For guidance, add a blank line followed by `Guidance: …`. No automatic retry."
+                 f"\n\n{retry_help} This requests one new implementation attempt, then later approved "
+                 "milestones can continue within budget. No automatic retry."
                  f"\n\nFor a local fix, branch from `{head}`, push one child commit within the approved paths "
                  f"and reply `/handoff-milestone {head} FIX_SHA` with the full commit ID. "
                  "AE verifies it without a generation call."

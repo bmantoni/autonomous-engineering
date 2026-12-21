@@ -7,6 +7,7 @@ import tempfile
 
 from .autonomy_pool import BRANCH, PATH, _check, _read, usage
 from .controller import number, require
+from .dialogue import REJECTIONS
 from .handoffs import _load
 from .implementation import Review
 from .intake import GitHub
@@ -44,6 +45,12 @@ def failed_phase(api, run):
             match = re.search(r"Approved worker [0-9]+ / (credential|claim|model|check|verify|publish)$",
                               job["name"])
             if match and job["conclusion"] in ("failure", "timed_out", "cancelled"):
+                if match[1] == "check" and job["conclusion"] == "failure":
+                    allowed = {f"Rejected edit - {code}": code for code in REJECTIONS}
+                    markers = [allowed[s["name"]] for s in job.get("steps", [])
+                               if s.get("conclusion") == "success" and s.get("name") in allowed]
+                    if len(markers) == 1:
+                        return markers[0]
                 return match[1]
         if len(jobs) < 100:
             break

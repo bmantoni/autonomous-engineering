@@ -30,7 +30,7 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@64a9990117d1523c49ca10b14cb804f61ba404a1
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-intake.yml@00ee923b9d365faad45fed341977328fb011344d
     with:
       issue: ${{ inputs.issue || format('{0}', github.event.issue.number) }}
   plan:
@@ -46,7 +46,7 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
-    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@64a9990117d1523c49ca10b14cb804f61ba404a1
+    uses: bmantoni/autonomous-engineering/.github/workflows/reusable-plan.yml@00ee923b9d365faad45fed341977328fb011344d
     secrets:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
     with:

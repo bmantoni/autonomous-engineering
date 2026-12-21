@@ -132,6 +132,14 @@ def difference(path, original, updated):
                    for line in lines)
 
 
+class RejectedEdit(ValueError):
+    """Only fixed check identifiers cross the read-only job boundary."""
+
+    def __init__(self, code):
+        self.code = code
+        super().__init__("Invalid or unapproved edit" if code == "scope" else code)
+
+
 def changes(project, request, edits):
     """Compute the diff ourselves. Never apply an agent-provided patch or command."""
     require(type(edits) is list and len(edits) <= 24, "Too many edits")
@@ -146,8 +154,9 @@ def changes(project, request, edits):
         fields(edit, "path", "before", "after")
         path, before, after = edit["path"], edit["before"], edit["after"]
         authorized = allowed(path, request["protected"]) if flexible else safe_path(path) and path in request["targets"]
-        require(authorized and type(before) is str
-                and type(after) is str and before != after, "Invalid or unapproved edit")
+        if not authorized:
+            raise RejectedEdit("scope")
+        require(type(before) is str and type(after) is str and before != after, "Invalid edit")
         if path not in originals:
             target = project / path
             require(not target.is_symlink() and target.resolve() == project.resolve() / path,
@@ -169,14 +178,20 @@ def changes(project, request, edits):
                 original = data.decode()
             originals[path] = updated[path] = original
         current = updated[path]
-        require((not before and not current) or (before and current.find(before) >= 0
-                and current.find(before) == current.rfind(before)), "Missing or ambiguous edit anchor")
+        unique = before and before in current and current.find(before) == current.rfind(before)
+        if not unique and (before or current):
+            raise RejectedEdit("anchor")
         replacement = current.replace(before, after, 1)
-        require(len(replacement.encode()) <= FILE_LIMIT and usable(replacement.encode()), "Unsafe change")
+        if len(replacement.encode()) > FILE_LIMIT:
+            raise RejectedEdit("size")
+        if SECRET.search(replacement):
+            raise RejectedEdit("credential")
+        require(usable(replacement.encode()), "Unsafe change")
         updated[path] = replacement
     require(all(updated[p] != originals[p] for p in updated), "Empty change")
     diff = "".join(difference(p, originals[p], updated[p]) for p in sorted(updated))
-    require(len(diff.encode()) <= DIFF_LIMIT, "Oversized diff")
+    if len(diff.encode()) > DIFF_LIMIT:
+        raise RejectedEdit("size")
     return updated, diff
 
 
@@ -202,13 +217,16 @@ def isolated(project):
 
 
 def candidate(project, request, raw):
-    require(len(raw.encode()) <= ANSWER_LIMIT and not raw.startswith("\ufeff"), "Invalid response size")
+    if len(raw.encode()) > ANSWER_LIMIT:
+        raise RejectedEdit("size")
+    require(not raw.startswith("\ufeff"), "Invalid response encoding")
     response = _json(raw)
     fields(response, "summary", "edits", "blockers", *(["next_step"] if "next_step" in response else []))
     blockers = response["blockers"]
     require(type(blockers) is list and len(blockers) <= 4 and
-            all(text(s).isprintable() and len(s) <= 400 for s in [response["summary"], *blockers])
-            and not SECRET.search(json.dumps(response)), "Unsafe handoff")
+            all(text(s).isprintable() and len(s) <= 400 for s in [response["summary"], *blockers]), "Unsafe handoff")
+    if SECRET.search(json.dumps(response)):
+        raise RejectedEdit("credential")
     updated, diff = changes(project, request, response["edits"])
     require(updated or blockers, "Missing changes or blocker")
     return response, updated, diff
@@ -276,7 +294,11 @@ def main(mode, env):
     if mode == "workspace":
         require(time.time() + 480 <= request["scope"]["expires"], "Worker window expired")
     else:
-        output("handoff", handoff(project, request, env["ANSWER"]))
+        try:
+            output("handoff", handoff(project, request, env["ANSWER"]))
+        except RejectedEdit as exc:
+            output("rejection", exc.code)
+            raise
 
 
 if __name__ == "__main__":
