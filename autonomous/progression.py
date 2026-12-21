@@ -12,7 +12,7 @@ from .publication import reservation
 from .scoped_worker import digest, reviewed_plan
 
 
-def recover(api, policy, head, pr, revision, *, failures=None):
+def recover(api, policy, head, pr, revision, *, failures=None, guidance=None):
     """Walk signed parents, validate receipts and check the last accepted bytes for each path."""
     repo, issue = policy.repository, policy.issue
     with tempfile.TemporaryDirectory() as tmp:
@@ -84,6 +84,19 @@ def recover(api, policy, head, pr, revision, *, failures=None):
     for path, expected in latest.items():
         content = read_file(api, path, head, 128 * 1024)
         require(hashlib.sha256(content.encode()).hexdigest() == expected, "Accepted file changed")
+    if guidance is not None:
+        # Only a checked recovery directly after a failed milestone supplies advice.
+        # No new checkpoint fields, so older signed histories work after adoption.
+        from .dialogue import retry_message
+        for previous, current in zip(events[start:], events[start+1:]):
+            if previous["action"] != "fail" or current["action"] != "dialogue":
+                continue
+            data = current["data"]
+            reply = (data.get("reply") or "").strip().replace("\r\n", "\n")
+            note = reply.partition("\n\n")[2]
+            if note and data["intent"] == "resume" and retry_message(reply):
+                guidance.append(dict(milestone=previous["data"]["milestone"],
+                                     comment=data["comment"], guidance=note))
     return state, items, list(reversed(accepted))
 
 

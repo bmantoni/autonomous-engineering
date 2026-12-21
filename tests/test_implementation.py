@@ -47,6 +47,9 @@ class Workflow(unittest.TestCase):
         self.assertIn("AGENTS.md", args["prompt"])
         self.assertEqual(set(json.loads(args["output-schema"])["required"]), {"edits", "summary", "blockers", "next_step"})
         self.assertIn("outside hosted coverage", args["prompt"])
+        self.assertIn("retry_guidance", args["prompt"])
+        self.assertIn("prior_guidance", args["prompt"])
+        self.assertIn("advice relevant to this milestone", args["prompt"])
         self.assertNotIn("environment", check)
         self.assertFalse(flow[True]["workflow_call"]["inputs"]["publish"]["default"])
         self.assertIn("github.event.inputs.publish == 'true'", gate["if"])
@@ -95,6 +98,23 @@ class Implementation(unittest.TestCase):
 
     def answer(self, **changes):
         return json.dumps(dict(dict(summary="Added a test", edits=self.edits, blockers=[]), **changes))
+
+    def test_prior_guidance_is_optional_newest_first_and_never_truncated(self):
+        entries = [dict(milestone=i, comment=i+5, guidance="Guidance: " + note)
+                   for i, note in enumerate(["older", "shared", "current", "shared", "latest"], 1)]
+        required = dict(retry_guidance="Guidance: current", requirements="Keep the public API.")
+        request = required.copy()
+        worker.add_prior_guidance(request, entries)
+        self.assertEqual(request["prior_guidance"], [entries[4], entries[3], entries[0]])
+        limit = len(json.dumps(dict(required, prior_guidance=[entries[4]])))
+        with patch.object(worker, "REQUEST_LIMIT", limit):
+            request = required.copy()
+            worker.add_prior_guidance(request, entries)
+            self.assertEqual(request, dict(required, prior_guidance=[entries[4]]))
+        with patch.object(worker, "REQUEST_LIMIT", limit - 1):
+            request = required.copy()
+            worker.add_prior_guidance(request, entries)
+            self.assertEqual(request, required)
 
     def test_recovery_markers_are_closed_and_fail_safe(self):
         from autonomous import dialogue, interruption

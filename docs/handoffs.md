@@ -58,6 +58,14 @@ The [review workflow](../.github/workflows/reusable-plan-review.yml) schedules o
 3. Reserve against the exact head. Pass prior evidence, check names and approved context to the [implementation worker](../autonomous/implementation.py). It returns bounded text replacements and blockers. The controller checks that each replacement matches exactly once. A new file uses an empty anchor. See the [candidate limits](../EXECUTION.md#multi-file-worker-preview).
 4. Use the [verified publication](verification.md) as the next worker's base. Stop at a failed check, uncertain claim, changed authority, exhausted allowance or separate operation gate.
 
+## Carry advice between implementation milestones
+
+If an owner asks a retry to reuse a shared fixture, a later worker testing the same behavior should know about it. A worker writing unrelated documentation can ignore it.
+
+The controller reads guided retries from the approved draft’s verified history. The immediate retry receives the current instruction in `retry_guidance`. Later implementation workers receive distinct earlier notes in `prior_guidance`, newest first, with the original milestone and comment ID. Only complete notes that fit after required inputs are included. A blank retry, standalone suggestion or rejected proposal contributes no new guidance.
+
+The agent checks which advice applies to the current work and prefers newer relevant instructions. The approved outcome and project rules still govern. No guidance can expand scope, authorize a new operation or reserve another call. Manual imports and review corrections use their existing handoffs. This works with earlier signed checkpoints and requires no separate interpretation call.
+
 ## Recover a failed step
 
 If a proposal fails the credential scan, scope check, edit matching or size limits, the PR comment names the check and offers a guided retry. Copy the entire block into one new comment. A credential warning can come from a test fixture. Use mocked access and keep credentials out of comments.

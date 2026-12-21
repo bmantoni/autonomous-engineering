@@ -59,19 +59,40 @@ def targets(api, head, paths, *, originals=None):
     return result
 
 
+REQUEST_LIMIT = 54000
+
+
+def add_prior_guidance(request, history):
+    """Fit the newest distinct notes after all required inputs, including current advice."""
+    seen = {request.get("retry_guidance")}
+    notes = []
+    for entry in reversed(history):
+        if entry["guidance"] in seen:
+            continue
+        candidate = [*notes, entry]
+        if len(json.dumps(dict(request, prior_guidance=candidate))) > REQUEST_LIMIT:
+            break  # Don't carry older advice past a potentially superseding note.
+        notes = candidate
+        seen.add(entry["guidance"])
+    if notes:
+        request["prior_guidance"] = notes
+
+
 def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, preflight=None):
     """Reauthenticate the current task head before reserving exactly one attempt."""
     repo, issue = identity(env["GITHUB_REPOSITORY"], issue)
     require(re.fullmatch("[a-f0-9]{40}", proposal), "Invalid proposal revision")
     policy = Review(repo, issue, proposal)
     context = {}
+    guidance = []
     repair = None
     if env["GITHUB_EVENT_NAME"] == "issue_comment":
         from .progression import authorize_run, recover, select
         require(env.get("PUBLISH") == "true" and check == "none", "Expected verified execution")
         head = api(f"/git/ref/heads/task/issue-{issue}")["object"]["sha"]
         failures = {}
-        state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"], failures=failures)
+        state, items, accepted = recover(api, policy, head, number(pr), env["GITHUB_SHA"],
+                                         failures=failures, guidance=guidance)
         repair = authorize_run(api, env, state, head, items, accepted)
         require(state["status"] != "BLOCKED" or (repair and repair.get("recovery_of")),
                 "Explicit owner recovery required")
@@ -93,11 +114,9 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
     context.update(approval_context(api, state, items))
     from .manual_review import implementation_item
     item = repair or implementation_item(state, items[n-1])
-    if state["activity"] == "dialogue" and state.get("failures") and not repair:
-        from .dialogue import retry_message
-        reply = (state["dialogue"][-1].get("reply") or "").replace("\r\n", "\n")
-        if retry_message(reply) and "\n\n" in reply:
-            context["retry_guidance"] = reply.partition("\n\n")[2]
+    if (guidance and state["activity"] == "dialogue" and not repair
+            and guidance[-1]["comment"] == state["dialogue"][-1]["comment"]):
+        context["retry_guidance"] = guidance.pop()["guidance"]
     caps = set(item.get("capabilities", []))
     require("edit" in caps and caps <= {"inspect", "edit", "test"}
             and (check == "none" or "test" in caps), "Missing approved capabilities")
@@ -108,7 +127,9 @@ def claim(api, env, head, proposal, pr, issue, check, clock=time.time, *, prefli
     if "path_policy" in item:
         require("protected" in request and digest(request["protected"]) == item["path_policy"],
                 "Flexible execution requires trusted preflight")
-    require(len(json.dumps(request)) <= 54000 and not SECRET.search(json.dumps(request)),
+    if not repair and not item.get("manual"):
+        add_prior_guidance(request, guidance)
+    require(len(json.dumps(request)) <= REQUEST_LIMIT and not SECRET.search(json.dumps(request)),
             "Unsafe or oversized request")
     if item.get("manual"):
         from .manual_review import proposal
