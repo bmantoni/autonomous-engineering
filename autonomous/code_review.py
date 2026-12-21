@@ -14,7 +14,7 @@ from .implementation import output
 from .intake import GitHub
 from .operation_question import prose
 from .planning_context import SECRET, evidence_path, prepare
-from .scoped_worker import _json, digest
+from .scoped_worker import _json, approval_context, digest
 
 
 def context(api, env, event):
@@ -40,6 +40,7 @@ def context(api, env, event):
     packet = dict(base=base, common=common, head=head, pr=pr, issue=state["issue"],
                   requirements=state["requirements"], criteria=state["criteria"], accepted=accepted,
                   plan=items, answers=[d["reply"] for d in state.get("dialogue", []) if d["answers"]])
+    packet.update(approval_context(api, state, items))
     if loop:
         from .repair import LOOP, RESUME, history
         from .collaboration import thread
