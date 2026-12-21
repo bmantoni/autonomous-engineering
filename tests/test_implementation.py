@@ -96,6 +96,28 @@ class Implementation(unittest.TestCase):
     def answer(self, **changes):
         return json.dumps(dict(dict(summary="Added a test", edits=self.edits, blockers=[]), **changes))
 
+    def test_recovery_markers_are_closed_and_fail_safe(self):
+        from autonomous import dialogue, interruption
+        flow = yaml.safe_load(Path(".github/workflows/reusable-implementation.yml").read_text())
+        steps = flow["jobs"]["check"]["steps"]
+        markers = {s["name"]: s["if"] for s in steps if s.get("name", "").startswith("Rejected edit - ")}
+        self.assertEqual(set(markers), {"Rejected edit - " + code for code in dialogue.REJECTIONS})
+
+        def phase(names, status="success"):
+            job = dict(name="review / Approved worker 1 / check", conclusion="failure",
+                       steps=[dict(name=name, conclusion=status) for name in names])
+            return interruption.failed_phase(lambda _: {"jobs": [job]}, 1)
+
+        for code in dialogue.REJECTIONS:
+            name = "Rejected edit - " + code
+            self.assertEqual(markers[name], f"failure() && steps.result.outputs.rejection == '{json.dumps(code)}'")
+            self.assertEqual(phase([name]), code)
+            self.assertEqual(phase([name], "skipped"), "check")
+            message = dialogue.failure("a"*40, 1, dict(interruption=code))
+            self.assertTrue(dialogue.retry_message(message.split("```text")[1].split("```")[0]))
+        for names in [[], ["Rejected edit - @owner"], list(markers)]:
+            self.assertEqual(phase(names), "check")
+
     def test_rejection_output_contains_only_category(self):
         request = self.claim()
         for code, raw in [
